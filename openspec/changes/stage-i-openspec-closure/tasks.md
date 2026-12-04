@@ -42,12 +42,6 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 - [x] 4.6 Reconcile `events-independent-foundation` (#49–#54, #69–#72, `docs/H3-*`).
 - [x] 4.7 Reconcile `events-ticketing-sales-state` (#55–#65, #72–#81, #101, #103, `docs/H4-*`), and update the ADR-0013 status line with the recorded outcome (design D9). Verify the two standard checks and that the new ADR status line cites PRs. Result: two descoped (team ADR acceptance; data migration/rollback validation) and seven checked.
 - [x] 4.8 Reconcile `ticketing-ruff-format` (#88). Inspect `gh pr diff 88` for behavior changes and record what was found on the task line. Result: running `ruff format` on the pre-PR tree reproduces the merged tree exactly.
-- [ ] 4.9 Reconcile `h5-gateway-stage-i-cutover` (#84–#109):
-  - Descope the operational rollback/backfill task and the production-cutover approval task, citing the deferred-scope table and the NO-GO decision.
-  - Ask the independent technical and QA reviewers to enter their own names, dates and decisions in `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`.
-
-  Once the sign-off is in, check the archive task of `microservices-hexagonal-migration` and of `h5-gateway-stage-i-cutover`, then archive both with the same checks as 5.1, and point the four remaining H5 references (from 7.1) to the archive path. Verify that the formal decision table holds entries made by the reviewers. If no sign-off arrives, keep the change active, move this task to this change's `## Descoped / deferred` section, and say so in `README.md` and the journal.
-
 ## 5. Archive
 
 - [x] 5.1 Archive the reconciled changes in merge order with `openspec archive <name> --yes`, in a commit separate from the reconciliation commits. Before archiving, check each change's own archive task with "Archived 2026-12-04 via stage-i-openspec-closure (PR #<n>)". Verify the following with 2.1.1:
@@ -92,11 +86,19 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 - [x] 8.1 Push `chore/stage-i-openspec-closure` and open one PR to `main`. A draft is allowed early so review can start. The description must cover the reconciliation summary per change, the descope list and the 6.2 outputs. Verify that all 12 CI jobs are green on the PR head. Result: [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110). [Run 47365574373](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47365574373) on head `28dede6` passed 12/12; its `openspec` job reported `--all --strict` 24/24 and `--archived` 22/22.
 - [ ] 8.2 Obtain approval from a reviewer who did not author this PR. Verify that the approval is recorded on GitHub.
 
+## Descoped / deferred
+
+These items are not done. Each one lists the reason and the evidence that exists.
+
+- 4.9 Reconcile `h5-gateway-stage-i-cutover` (#84–#109): descope its rollback/backfill and production-cutover tasks, obtain the technical and QA sign-off, and archive it together with `microservices-hexagonal-migration`. — Deferred 2026-12-04. The descoping part is done: both tasks are in the H5 change's own "Descoped / deferred" section. The reviews arrived on 2026-12-04 from two AI agents in the orq-lite `critic` and `qa` roles ([evidence](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/evidencias/2026-12-04-h5-agent-review/README.md)). The technical review requires more tests, because the race tests do not detect removal of the gate-row locks (F-001). The QA review accepts with conditions. Both decisions are recorded in `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`. H5 and `microservices-hexagonal-migration` therefore stay active, and their archive moves to the work tracked in [#112](https://github.com/CipollaLucas/ticketing-tp/issues/112). The four H5 references from 7.1 stay valid while H5 is active.
+
 ## Workflow follow-up
 
 - After approval and green CI, archive this change as the final commit of the same PR with `openspec archive stage-i-openspec-closure --yes`. Then run `validate --all --strict` and `--archived` with 2.1.1, push, re-request approval if GitHub dismissed it, and squash-merge.
 - Stage II, first change: consolidate the main specs by bounded context and rewrite their scenarios as Given/When/Then.
-- A separate `fix/` change for Legacy issues found during exploration:
+- A separate `fix/` change for the Legacy issues found during exploration, tracked in [#111](https://github.com/CipollaLucas/ticketing-tp/issues/111):
   - the HTTP request log is never emitted, because no logging configuration exists;
-  - `/health` creates a database engine on every call;
-  - publishing an event requires an empty `{}` body.
+  - `/health` creates a database engine on every call.
+
+  The empty `{}` body required by publish and unpublish was also listed here at first. It is the documented contract (`docs/API-ETAPA-I.md:82`), not a defect.
+- The H5 review conditions, tracked in [#112](https://github.com/CipollaLucas/ticketing-tp/issues/112): fix F-001 first, then archive `h5-gateway-stage-i-cutover` and `microservices-hexagonal-migration` in that change's own PR.

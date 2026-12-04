@@ -41,6 +41,10 @@ PR #105 is merged at `ff3c3a49fa01897a0921cbc4d1363698fa52712f`; [CI run 4566001
 
 On 2026-11-25, the project owner explicitly accepted the **bounded academic H5 architecture** and its stated limitations. This approval does **not** constitute independent QA review, green-light the operational rollback/backfill task, or authorize production cutover. The remaining unchecked tasks retain their actual state; see `docs/H5-OPENSPEC-ARCHIVE-READINESS.md` for the controlled archive procedure and deferred follow-up. Only archive after the required independent review/explicit disposition, without rewriting missing tests as passed.
 
+## Review result (2026-12-04)
+
+Two AI agents (Claude Opus 5.5) reviewed `main` at `ca40c92` in the orq-lite `critic` (technical) and `qa` roles; they are not human team members. Technical: REQUIRE MORE TESTS, because the race tests do not detect removal of the gate-row locks (F-001). QA: ACCEPT BOUNDED H5 WITH CONDITIONS. Both confirm the five scope dispositions. Evidence: [docs/evidencias/2026-12-04-h5-agent-review/](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/evidencias/2026-12-04-h5-agent-review/README.md). The archive task above stays unchecked until F-001 and the archive conditions in [#112](https://github.com/CipollaLucas/ticketing-tp/issues/112) are met.
+
 ## Descoped / deferred
 
 Recorded by stage-i-openspec-closure. These items are not done; they are listed with the reason and the evidence that exists.

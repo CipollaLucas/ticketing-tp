@@ -1,0 +1,4 @@
+registered 201 customer
+after UI change, /auth/me role = event_owner js_errors = []
+PASS: administrator changed a real user's role in the React UI; Identity persisted it
+ADMIN_BROWSER_EXIT=0

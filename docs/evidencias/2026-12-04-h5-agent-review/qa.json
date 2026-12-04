@@ -1,0 +1,122 @@
+{
+ "version": 2,
+ "status": "complete",
+ "decision": "warn",
+ "approved": false,
+ "summary": "ACCEPT BOUNDED H5 WITH CONDITIONS. All CI-equivalent h5-gateway-stage-i steps passed locally on ca40c925 (build, 3 DBs, migrations/seeds, services+gateway without Legacy, OpenAPI ownership, nginx -t, smoke, correlation, Chromium React UAT for owner/customer/administrator, restart, persistence, 3-DB restore, abort guard tests and dry run), matching CI run 45674318417. QA boundary probes through the gateway found no overselling (12-way last-unit race: 1x201/11x409, stock 0), correct same-key idempotency (10 parallel -> 1 order), customer-scoped keys, 401/403 for unauthenticated/wrong-role access, unreachable internal routes including path-normalization tricks, rejected purchases on draft/unpublished events and over-stock, and fail-closed 503 with working replay when Events is down. All 5 scope-disposition rows CONFIRMED. Three low-severity open findings: Ticketing returns 403 instead of the contracted 401 for invalid/revoked bearers; purchase request ID not propagated to the Events lookup; CI administrator journey assertions are near-vacuous. Production cutover remains NO-GO.",
+ "findings": [
+  {
+   "id": "F-QA-01",
+   "category": "api-contract",
+   "severity": "low",
+   "state": "open",
+   "location": "services/ticketing/ticketing_service/purchase_admission.py:98-99; services/ticketing/ticketing_service/purchase_http.py:119-120; services/ticketing/ticketing_service/customer_tickets_http.py:114-115",
+   "trigger": "Authorization: Bearer forged.jwt.value (or a revoked/expired session) on POST /api/v1/orders or GET /api/v1/me/tickets through the H5 Gateway",
+   "impact": "Expected 401 per docs/API-ETAPA-I.md:170 (absent/invalid/expired bearer -> 401, client should re-authenticate) and as Identity/Events return for the same token; observed 403 'Invalid or revoked Identity session'. Clients following the Stage I contract show access-denied instead of prompting re-login on the customer purchase endpoints; inconsistent status semantics across services behind one Gateway. No data or security harm. The smoke accepts {401,403} (h5_gateway_smoke.py:263) and docs/H5-CUSTOMER-TICKETS.md:10 documents 403, contradicting API-ETAPA-I.md.",
+   "evidence": [
+    "qa-artifacts/forged-bearer-matrix.log: /auth/me 401, /owner/events 401, POST /events 401, GET /me/tickets 403, POST /orders 403",
+    "qa-artifacts/step16-boundary.log: 'FAIL forged bearer GET /me/tickets -> 403 expected [401]'",
+    "docs/API-ETAPA-I.md:170 '401 | Login invalido o Bearer ausente/invalido/vencido'"
+   ],
+   "origins": [
+    "qa boundary probe through H5 Gateway (qa-tools/boundary.py, qa-tools/forged.py)"
+   ],
+   "resolution": ""
+  },
+  {
+   "id": "F-QA-02",
+   "category": "observability",
+   "severity": "low",
+   "state": "open",
+   "location": "services/ticketing/ticketing_service/purchase_http.py:112 (admission.public_event called without request id); services/ticketing/ticketing_service/purchase_admission.py:110 (public_event sends no X-Request-ID)",
+   "trigger": "POST /api/v1/orders through the Gateway (request id f7fb58dca257a6ff1b419255597edac6)",
+   "impact": "Expected all hops of one purchase under one request id in the bitacora; observed the id in Gateway, Identity and Ticketing but the Events admission lookup logged under fresh id b770d99956ab4093ad5f4b73d01c534a 4 ms earlier. The audit trail cannot join the Events hop of the core transaction to its request; diagnosing an 'Event is not available' rejection requires timestamp matching. Documented by the team in docs/H5-HTTP-AUDIT-OBSERVABILITY.md.",
+   "evidence": [
+    "qa-artifacts/purchase-correlation.log",
+    "qa-artifacts/correlation-records.log (publication correlation does work across 4 processes)"
+   ],
+   "origins": [
+    "qa log inspection of disposable h5-qa-review containers after boundary probes"
+   ],
+   "resolution": ""
+  },
+  {
+   "id": "F-QA-03",
+   "category": "test-coverage",
+   "severity": "low",
+   "state": "open",
+   "location": "scripts/h5_react_browser_uat.py:126-128; services/ticketing/h5_gateway_smoke.py:103-110",
+   "trigger": "A regression in the React role form wiring (frontend/src/CoreWorkspace.tsx:290) or Gateway role-update path that leaves the role unchanged",
+   "impact": "Expected the H5 CI job to fail; observed that the browser UAT only asserts the 'Asignacion de rol' heading and the smoke performs a no-op customer->customer change, so both would still pass. Identity HTTP tests (test_identity_http.py:253) cover persistence, so the uncovered part is the UI/Gateway end-to-end administrator operation. The only UI evidence of a real role change is this QA run's extra check.",
+   "evidence": [
+    "scripts/h5_react_browser_uat.py:128 expect heading 'Asignacion de rol' only",
+    "services/ticketing/h5_gateway_smoke.py:103-110 role 'customer' -> 'customer'",
+    "qa-artifacts/step18-browser-admin-role.log: real UI change customer->event_owner verified via /auth/me (PASS)"
+   ],
+   "origins": [
+    "qa test-adequacy review of CI journeys"
+   ],
+   "resolution": ""
+  }
+ ],
+ "limitations": [
+  "h4-three-service-live job (lost-ACK fault proxy, purchase-vs-unpublish race) not re-run locally; relied on green CI run 45674318417 for it",
+  "Commit-boundary crash/TCP disconnect, real Legacy cutover/backfill/rollback not tested (deferred by the register)",
+  "No numbered-seat purchases, no multi-item orders, no load beyond 12 parallel requests, single host",
+  "Error/response body parity only spot-checked (Gateway returns HTML 504 on Events outage)",
+  "Browser checks only on Playwright Chromium headless shell 141 (Linux); no other browsers or accessibility review",
+  "Unit-test suites other than test_h5_abort_guard.py not re-run locally",
+  "Deviations from CI: Vite on port 5183 and browser UAT copy with BASE=5183; three scripts run from copies with project name h5-gateway-ci -> h5-qa-review (qa-artifacts/script-deviations.diff); host scripts under Python 3.10 (steps 1,6,9) and 3.12.13 (steps 10-18)",
+  "Harness-only first-attempt failures (shell word-splitting on build, wrong cwd for correlation, Python 3.10 datetime.UTC for browser UAT, missing display_name in my boundary script) were rerun successfully; they are not product defects"
+ ],
+ "reviewed_revision": "ca40c925c7ff23d4410396810d5db32f0dd764a2 (origin/main; tree 79c41518ced40df2a734236efb937f1e5a2073a1); snapshot verified blob-identical for 173 relevant files; sha256 of git ls-tree listing for services,gateway,scripts,frontend,.github,3 compose files,H5 decision doc = 50e6b4f8ba803a27e6198b3deaceb229bd69532749b162a9612d4e28bf2b3d2b",
+ "evidence": [
+  "step 1 python3 scripts/h5_gateway_contract_check.py -> exit 0 (qa-artifacts/step01-static-contract.exit)",
+  "step 2 docker compose -p h5-qa-review -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml build h3-identity h3-events h4-ticketing h5-gateway-smoke -> exit 0 (step02-build.log)",
+  "step 3 ... up -d --wait h3-identity-db h3-events-db h4-ticketing-db -> exit 0 (step03-dbs.log)",
+  "step 4 alembic upgrade head x3 + identity.h3_contract_seed + identity.h5_admin_seed -> exit 0 (step04-migrate-seed.log)",
+  "step 5 ... up -d --wait h3-identity h3-events h4-ticketing h5-gateway -> exit 0, no Legacy (step05-services.log)",
+  "step 6 h5_gateway_contract_check.py + qa-scripts/verify_h5_frontend_openapi.py -> exit 0/0, 12 operations (step06-openapi.log)",
+  "step 7 exec -T h5-gateway nginx -t -> exit 0 (step07-nginx-t.log)",
+  "step 8 run --rm --no-deps h5-gateway-smoke -> exit 0, 6 PASS (h5-smoke.log)",
+  "step 9 scripts/verify_h5_correlation.py h5-qa-review h5-smoke.log -> exit 0 (step09-correlation.log)",
+  "step 10 qa-scripts/h5_react_browser_uat.py (BASE 5183) -> exit 0; screenshots h5-browser/owner-published.png, customer-ticket.png, administrator.png (step10-browser-uat.log)",
+  "step 11 restart apps + recreate gateway + readiness -> exit 0 (step11-restart.log)",
+  "step 12 scripts/verify_h5_restart.py -> exit 0 (step12-restart-verify.log)",
+  "step 13 qa-scripts/verify_h5_three_db_restore.py -> exit 0 (step13-restore.log)",
+  "step 14 unittest test_h5_abort_guard.py -> exit 0, 6 tests OK (step14-abort-guard-unittest.log)",
+  "step 15 qa-scripts/verify_h5_abort_dry_run.py -> exit 0 (step15-abort-dry-run.log)",
+  "step 16 qa-tools/boundary.py -> exit 0, 52 cases, 1 defect deviation (F-QA-01), 2 expectation errors withdrawn (step16-boundary.log, boundary-results.json)",
+  "step 17 Events stopped: new purchase 503, replay 200 same order, /me/tickets 200 -> exit 0 (step17-partial-failure.log)",
+  "step 18 qa-tools/browser_admin_role.py: admin UI role change persisted -> exit 0 (step18-browser-admin-role.log, h5-browser/admin-role-changed.png)",
+  "step 19 docker compose -p h5-qa-review ... down -v -> exit 0; no labelled containers/networks/volumes remain; Vite stopped (step19-cleanup.log)",
+  "CI comparison: gh run view 45674318417 (ca40c925) -> 12/12 jobs success, all h5-gateway-stage-i steps success; PRs 96,97,98,99,100,101,103,105 MERGED (pr-ledger.txt)",
+  "log scan: only 5xx was the intentional 503 in step 17; 0 tracebacks (log-5xx-scan.txt)",
+  "Artifacts directory: /tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-artifacts/; report: /tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-review.md",
+  "orq-lite flow check-result schema:review-result@2 qa.json -> valid (after orq-lite init in scratch dir orq-check to install the built-in development pack v6)"
+ ],
+ "visual": {
+  "requested": "browser",
+  "executed": "browser",
+  "reason": "Assignment roles' journeys are interactive React UI criteria; exercised in Playwright 1.56.0 Chromium headless shell 141.0.7390.37 against Vite on 127.0.0.1:5183 (port deviation from CI's 5173, which is occupied by the user's Legacy frontend) proxied to the disposable H5 Gateway 127.0.0.1:8091.",
+  "url": "http://127.0.0.1:5183/#workspace",
+  "required": [
+   "event owner journey: create draft, add zone, publish",
+   "customer journey: browse catalog, simulated purchase, my tickets",
+   "administrator journey: role management view"
+  ],
+  "checked": [
+   "event owner journey: create draft, add zone, publish",
+   "customer journey: browse catalog, simulated purchase, my tickets",
+   "administrator journey: role management view",
+   "administrator real role change submitted in UI (extra QA check)"
+  ],
+  "pending": [],
+  "artifacts": [
+   "/tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-artifacts/h5-browser/owner-published.png",
+   "/tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-artifacts/h5-browser/customer-ticket.png",
+   "/tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-artifacts/h5-browser/administrator.png",
+   "/tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-artifacts/h5-browser/admin-role-changed.png"
+  ]
+ }
+}
