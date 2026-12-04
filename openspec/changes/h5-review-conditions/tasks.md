@@ -21,17 +21,17 @@
   - the handlers in `purchase_http.py`, `customer_tickets_http.py` and `zone_configuration_http.py`.
 
   Verify with transport-mocked tests that each outgoing call carries `X-Request-ID`, and that an unsafe incoming value is never forwarded.
-- [ ] 3.3 Extend `scripts/verify_h5_correlation.py` to require the purchase's correlation ID in the Events log. Verify by running it against the local H5 stack after the smoke.
+- [x] 3.3 Extend `scripts/verify_h5_correlation.py` to require the purchase's correlation ID in the Events log. Verify by running it against the local H5 stack after the smoke. Verified in CI instead of locally ([run 47387776577](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47387776577), job `h5-gateway-stage-i`), because the local Legacy frontend holds port 5173, which the UAT hardcodes.
 
 ## 4. Real administrator journey in CI (F-QA-03)
 
-- [ ] 4.1 In `services/ticketing/h5_gateway_smoke.py`, replace the customer-to-customer no-op as follows:
+- [x] 4.1 In `services/ticketing/h5_gateway_smoke.py`, replace the customer-to-customer no-op as follows:
   - register a disposable account through the Gateway;
   - change its role to `event_owner` as administrator, and check `/api/v1/auth/me` and that `GET /api/v1/owner/events` answers 200 where it answered 403;
   - set the role back to `customer`, and check that both return to their previous result.
 
-  Verify by running the smoke against the local H5 stack.
-- [ ] 4.2 In `scripts/h5_react_browser_uat.py`, register a disposable account through the Gateway. As administrator, change its role to "Organizador" in the "Asignación de rol" form. Check the confirmation message, then confirm the role through the API. Verify by running the Chromium UAT against the local H5 stack and saving the screenshot.
+  Verify by running the smoke against the local H5 stack. Verified in CI instead of locally ([run 47387776577](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47387776577), job `h5-gateway-stage-i`), because the local Legacy frontend holds port 5173, which the UAT hardcodes.
+- [x] 4.2 In `scripts/h5_react_browser_uat.py`, register a disposable account through the Gateway. As administrator, change its role to "Organizador" in the "Asignación de rol" form. Check the confirmation message, then confirm the role through the API. Verify by running the Chromium UAT against the local H5 stack and saving the screenshot. Verified in CI instead of locally ([run 47387776577](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47387776577), job `h5-gateway-stage-i`), because the local Legacy frontend holds port 5173, which the UAT hardcodes.
 
 ## 5. H5 spec and documentation
 
@@ -46,7 +46,7 @@
 
 ## 6. Verification, re-review and acceptance
 
-- [ ] 6.1 Run Ruff, mypy and `pytest -q -rs` in `services/ticketing` with `TEST_POSTGRES_URL`, then the local H5 stack (smoke, correlation check, Chromium UAT). Verify that all pass and record the commands and results in the PR.
+- [x] 6.1 Run Ruff, mypy and `pytest -q -rs` in `services/ticketing` with `TEST_POSTGRES_URL`, then the local H5 stack (smoke, correlation check, Chromium UAT). Verify that all pass and record the commands and results in the PR. Local: `ruff check .` and `mypy ticketing_service` pass; `pytest -q -rs` with PostgreSQL 16 gives 126 passed. H5 stack: [run 47387776577](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47387776577) passed 12/12, including the smoke, the publish and purchase correlation and the Chromium UAT.
 - [ ] 6.2 Open the PR (base `chore/stage-i-openspec-closure` until #110 merges) with "Closes #112, #33, #34", and verify that its CI run is green.
 - [ ] 6.3 Dispatch the orq-lite `critic` and `qa` re-reviews on the PR head. The two agents run independently, with the #112 conditions and the mutants. Verify that both `review-result@2` files pass `orq-lite flow check-result`, and save the reports under `docs/evidencias/2026-12-04-h5-agent-rereview/`.
 - [ ] 6.4 If both reviews accept, update the following and verify that the decision record shows the new decisions and that no doc still says H5 is waiting on #112:
