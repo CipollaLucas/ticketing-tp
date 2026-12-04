@@ -142,7 +142,9 @@ def test_disabled_or_missing_bearer_cannot_write(scenario, monkeypatch):
     monkeypatch.setattr(settings, "zone_configuration_enabled", False)
     assert post(client, event_id, general()).status_code == 404
     monkeypatch.setattr(settings, "zone_configuration_enabled", True)
-    assert post(client, event_id, general(), token=False).status_code == 401
+    missing = post(client, event_id, general(), token=False)
+    assert missing.status_code == 401
+    assert missing.headers["www-authenticate"] == "Bearer"
     assert owner.calls == []
     with Session(engine) as db:
         assert db.scalars(select(ZoneRow)).all() == []
@@ -199,3 +201,23 @@ def test_zone_creation_forwards_the_sanitized_correlation_id(scenario):
     assert unsafe.status_code == 201, unsafe.text
     assert owner.request_ids == ["zone-trace", unsafe.headers["x-request-id"]]
     assert "bad id" not in owner.request_ids
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_events_rejection_maps_to_challenge_only_for_401(monkeypatch, status):
+    import httpx
+
+    from ticketing_service.zone_configuration_http import DraftOwnerVerifier
+
+    monkeypatch.setattr(settings, "events_service_url", "http://events:8002")
+    verifier = DraftOwnerVerifier(
+        transport=httpx.MockTransport(lambda request: httpx.Response(status))
+    )
+    with pytest.raises(HTTPException) as error:
+        verifier.require_owner_draft(uuid4(), "token", "zone-trace")
+    assert error.value.status_code == status
+    headers = error.value.headers or {}
+    if status == 401:
+        assert headers.get("WWW-Authenticate") == "Bearer"
+    else:
+        assert "WWW-Authenticate" not in headers
