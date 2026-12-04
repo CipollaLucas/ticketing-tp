@@ -1,0 +1,7 @@
+# attempt 1 from wrong cwd failed (relative compose -f paths); attempt 2 from repo root:
+PASS: h5-gateway emits correlated request and duration
+PASS: h3-identity emits correlated request and duration
+PASS: h3-events emits correlated request and duration
+PASS: h4-ticketing emits correlated request and duration
+PASS: H5 publication correlated across four process logs
+CORR_EXIT=0

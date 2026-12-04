@@ -1,0 +1,12 @@
+test_cannot_abort_during_writes (test_h5_abort_guard.AbortGuardTests.test_cannot_abort_during_writes) ... ok
+test_cannot_abort_without_single_writer (test_h5_abort_guard.AbortGuardTests.test_cannot_abort_without_single_writer) ... ok
+test_matching_data_never_automatically_authorizes_rollback (test_h5_abort_guard.AbortGuardTests.test_matching_data_never_automatically_authorizes_rollback) ... ok
+test_new_sale_missing_in_legacy_blocks (test_h5_abort_guard.AbortGuardTests.test_new_sale_missing_in_legacy_blocks) ... ok
+test_partial_reconciliation_blocks (test_h5_abort_guard.AbortGuardTests.test_partial_reconciliation_blocks) ... ok
+test_prewrite_abort (test_h5_abort_guard.AbortGuardTests.test_prewrite_abort) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+OK
+ABORT_GUARD_UNITTEST_EXIT=0

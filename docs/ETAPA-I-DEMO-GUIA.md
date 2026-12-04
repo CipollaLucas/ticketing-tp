@@ -1,5 +1,7 @@
 # Guía de demostración — primera entrega Tópicos II 2026
 
+> Esta guía usa el stack Legacy. Para demostrar la arquitectura de microservicios (H5) en Linux o macOS, ver la [guía de demo de H5](H5-DEMO-GUIA.md).
+
 ## Objetivo
 Demostrar la Etapa I desde el frontend React (además de Swagger), con roles y compra simulada segura, sin atribuir pago real ni funcionalidades de Etapas II/III.
 
@@ -30,7 +32,7 @@ Abrir http://localhost:5173 y elegir **Operar ticketera**.
 ## Aceptación y archivo
 - CI de PR #28 aprobado 4/4 y recorrido funcional desde React comunicado como completo (9/9 pruebas, 24/11/2026).
 - Evidencias de roles, zona, compra, sobreventa y tickets observadas en las capturas del equipo.
-- Mantener como tarea administrativa posterior el archivo de los changes OpenSpec mediante CLI y la revisión de `project-bootstrap`.
+- Mantener como tarea administrativa posterior el archivo de los changes OpenSpec mediante CLI y la revisión de `project-bootstrap`. **Hecho el 2026-12-04** en el change `stage-i-openspec-closure` ([PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)): los changes se archivaron con evidencia y `project-bootstrap` se marcó con `skip_specs`.
 - No se requiere añadir recomendaciones/caché ni pagos reales para esta entrega.
 
 ## Exclusiones explícitas

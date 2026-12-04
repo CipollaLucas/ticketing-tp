@@ -1,0 +1,206 @@
+
+### block 0: ## Requisitos
+df -h "$(docker info --format '{{.DockerRootDir}}')"
+---- output
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda5       822G  776G  4,3G 100% /home
+
+### block 1: ## 1. Secretos descartables (una sola vez)
+[ -f ~/.h5-demo.env ] || (umask 077 && printf 'export H3_INTERNAL_TOKEN=%s\nexport H4_SALES_TOKEN=%s\nexport H3_TEST_PASSWORD=%s\n' \
+"$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 12)" > ~/.h5-demo.env)
+---- output
+
+### block 2: ## 2. En cada terminal nueva
+source ~/.h5-demo.env
+F=(-f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml)
+P=h5-gateway-uat
+G=http://127.0.0.1:8091/api/v1
+---- output
+
+### block 3: ## 3. Levantar H5
+docker compose -p $P "${F[@]}" build h3-identity h3-events h4-ticketing h5-gateway-smoke
+docker compose -p $P "${F[@]}" up -d --wait h3-identity-db h3-events-db h4-ticketing-db
+for s in h3-identity h3-events h4-ticketing; do
+docker compose -p $P "${F[@]}" run --rm --no-deps $s alembic upgrade head
+done
+docker compose -p $P "${F[@]}" run --rm --no-deps h3-identity python -m identity.h3_contract_seed
+docker compose -p $P "${F[@]}" run --rm --no-deps h3-identity python -m identity.h5_admin_seed
+docker compose -p $P "${F[@]}" up -d --wait h3-identity h3-events h4-ticketing h5-gateway
+curl -s http://127.0.0.1:8091/health
+---- output
+Compose can now delegate builds to bake for better performance.
+ To do so, set COMPOSE_BAKE=true.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ h3-events  Built
+ h3-identity  Built
+ h4-ticketing  Built
+ h5-gateway-smoke  Built
+PASS: two disposable H3 Identity test accounts seeded
+PASS: H5-only disposable administrator created
+{"status":"ok","mode":"three-service-preview"}
+### block 4: ## 3. Levantar H5
+docker compose -p $P "${F[@]}" run --rm --no-deps h5-gateway-smoke | tee /tmp/h5-smoke.log
+python3 scripts/verify_h5_correlation.py $P /tmp/h5-smoke.log
+---- output
+H5_PUBLISH_TRACE_ID=46e4278d9a215744ffb0080c3ec56062
+H5_RESTART_EVENT_ID=f435e501-9321-4384-8051-7ca58f904c2f
+H5_RESTART_ORDER_ID=17affa03-b319-4b31-acca-50eb7a68d37e
+H5_RESTART_TICKET_ID=9d9a44b7-63bd-4dc8-9e4c-5252604d35b6
+H5_RESTART_ZONE_ID=e09b833a-7518-40a4-9c40-48f8b0e1edda
+H5_RESTART_KEY=h5-eb9da789-626f-46a3-84cc-2ab71b7d58bf
+PASS: Gateway H5 routes Identity, Events and Ticketing without Legacy
+PASS: administrator, owner and customer RBAC through Gateway
+PASS: inaccessible private endpoints and failed privilege escalation
+PASS: create draft, zone, publish, catalog, inventory, buy and ticket list
+PASS: repeat purchase replays one order, changed payload conflicts
+PASS: confirmed order blocks unpublish; logout invalidates customer token
+PASS: h5-gateway emits correlated request and duration
+PASS: h3-identity emits correlated request and duration
+PASS: h3-events emits correlated request and duration
+PASS: h4-ticketing emits correlated request and duration
+PASS: H5 publication correlated across four process logs
+
+### block 6: ### 5.2 Límites de servicios
+docker compose -p $P "${F[@]}" ps --format 'table {{.Service}}\t{{.Status}}'
+curl -s -o /dev/null -w 'ruta interna desde afuera: %{http_code}\n' $G/internal/sales-gates
+---- output
+SERVICE           STATUS
+h3-events         Up 7 seconds (healthy)
+h3-events-db      Up 16 seconds (healthy)
+h3-identity       Up 7 seconds (healthy)
+h3-identity-db    Up 16 seconds (healthy)
+h4-ticketing      Up 7 seconds (healthy)
+h4-ticketing-db   Up 16 seconds (healthy)
+h5-gateway        Up 3 seconds
+ruta interna desde afuera: 404
+
+### block 7: ### 5.3 Comunicación sincrónica y correlación
+RID=$(docker compose -p $P "${F[@]}" logs --no-log-prefix h5-gateway | grep 'method=POST path=/api/v1/orders' | tail -1 | sed 's/^request_id=\([a-f0-9]*\).*/\1/')
+docker compose -p $P "${F[@]}" logs --no-color | grep "$RID"
+---- output
+h4-ticketing-1     | request_id=7e7973ca21891a0ea198b68cb700a144 method=POST path=/api/v1/orders status=409 duration_ms=14.62
+h3-identity-1      | request_id=7e7973ca21891a0ea198b68cb700a144 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.29
+h5-gateway-1       | request_id=7e7973ca21891a0ea198b68cb700a144 method=POST path=/api/v1/orders status=409 request_time=0.016 upstream_time=0.016
+
+### block 8: ### 5.4 Fallos parciales: Events caído
+TOKEN=$(curl -s -X POST $G/auth/login -H 'Content-Type: application/json' \
+-d "{\"username\":\"h3customer\",\"password\":\"$H3_TEST_PASSWORD\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+read EVENT ZONE <<<"$(python3 -c '
+import json, urllib.request
+g = "http://127.0.0.1:8091/api/v1"
+items = json.load(urllib.request.urlopen(g + "/events?limit=100&offset=0"))["items"]
+event = max(items, key=lambda item: item["created_at"])
+zone = json.load(urllib.request.urlopen(g + "/events/" + event["id"] + "/inventory"))["zones"][0]
+print(event["id"], zone["id"])
+')"
+KEY=demo-$(date +%s)
+BODY="{\"event_id\":\"$EVENT\",\"items\":[{\"zone_id\":\"$ZONE\",\"quantity\":1,\"seat_ids\":[]}]}"
+tickets() { curl -s $G/me/tickets -H "Authorization: Bearer $TOKEN" | python3 -c 'import json,sys; print("tickets:", json.load(sys.stdin)["total"])'; }
+buy() {
+curl -s -D /tmp/h5-buy.headers -o /tmp/h5-buy.json -X POST $G/orders -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: $KEY" -H 'Content-Type: application/json' -d "$BODY"
+head -1 /tmp/h5-buy.headers; grep -i '^idempotent-replayed' /tmp/h5-buy.headers; grep -o '"detail":"[^"]*"' /tmp/h5-buy.json
+}
+tickets
+---- output
+tickets: 1
+
+### block 9: ### 5.4 Fallos parciales: Events caído
+docker compose -p $P "${F[@]}" stop h3-events
+curl -s -o /dev/null -w 'catálogo: %{http_code} en %{time_total}s\n' "$G/events?limit=1&offset=0"
+curl -s -o /dev/null -w 'stock: %{http_code}\n' $G/events/$EVENT/inventory
+buy
+tickets
+---- output
+catálogo: 504 en 2.003354s
+stock: 503
+HTTP/1.1 503 Service Unavailable
+"detail":"Events unavailable"
+tickets: 1
+
+### block 10: ### 5.4 Fallos parciales: Events caído
+docker compose -p $P "${F[@]}" up -d --wait h3-events
+buy
+buy
+tickets
+---- output
+HTTP/1.1 201 Created
+idempotent-replayed: false
+HTTP/1.1 200 OK
+idempotent-replayed: true
+tickets: 2
+
+### block 11: ### 5.5 Despliegue independiente
+curl -s $G/events/$EVENT/inventory | python3 -c 'import json,sys; z=json.load(sys.stdin)["zones"][0]; print("disponibles antes:", z["available"])'
+docker compose -p $P "${F[@]}" up -d --force-recreate --no-deps --wait h4-ticketing
+curl -s -o /dev/null -w 'catálogo (Events): %{http_code}\n' "$G/events?limit=1&offset=0"
+curl -s $G/events/$EVENT/inventory | python3 -c 'import json,sys; z=json.load(sys.stdin)["zones"][0]; print("disponibles después:", z["available"])'
+tickets
+---- output
+disponibles antes: 0
+catálogo (Events): 200
+disponibles después: 0
+tickets: 2
+
+### block 12: ## 6. Bajar H5
+docker compose -p $P "${F[@]}" down
+---- output

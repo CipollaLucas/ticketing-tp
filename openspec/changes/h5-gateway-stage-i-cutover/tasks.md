@@ -15,7 +15,6 @@
 - [x] Add HTTP bitacora/timing validation across gateway/services (PRs #91, #93; publication trace, not all RPCs).
 - [x] Execute three-role Stage I end-to-end API and React journeys while Legacy is stopped (PRs #90, #94, #95).
 - [x] Verify isolated-UAT oversell/idempotency, purchase-vs-unpublish races, simulated lost ACK/retries, app restart and DB restore as separate evidence lines (H4/H5 CI; #90, #96, #97, #101, #103; see final evidence register). This is not a crash-during-commit or full cluster recovery guarantee.
-- [ ] Produce operational rollback/backfill checklist; validate dry-run on disposable data.
 - [x] Reconcile umbrella migration OpenSpec tasks with actual PR/test evidence (verified CI run register in docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md; remaining work stays open).
 
 ## Completion
@@ -23,7 +22,6 @@
 - [x] Record exact CI run IDs, tests, limitations and required team decisions (docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md; explicit team acceptance still pending).
 - [x] Verify H5 implementation/evidence PRs including #106 merged with green CI; project owner separately approved the bounded academic acceptance on 2026-11-25 (technical/QA independent reviews remain pending; see docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md).
 - [ ] Archive this change after acceptance, not during planning.
-- [ ] Obtain explicit separate approval to activate any production cutover.
 
 ## Evidence note (reconciled 2026-11-25)
 
@@ -42,3 +40,14 @@ PR #105 is merged at `ff3c3a49fa01897a0921cbc4d1363698fa52712f`; [CI run 4566001
 ## Owner acceptance and archive preparation
 
 On 2026-11-25, the project owner explicitly accepted the **bounded academic H5 architecture** and its stated limitations. This approval does **not** constitute independent QA review, green-light the operational rollback/backfill task, or authorize production cutover. The remaining unchecked tasks retain their actual state; see `docs/H5-OPENSPEC-ARCHIVE-READINESS.md` for the controlled archive procedure and deferred follow-up. Only archive after the required independent review/explicit disposition, without rewriting missing tests as passed.
+
+## Review result (2026-12-04)
+
+Two AI agents (Claude Opus 5.5) reviewed `main` at `ca40c92` in the orq-lite `critic` (technical) and `qa` roles; they are not human team members. Technical: REQUIRE MORE TESTS, because the race tests do not detect removal of the gate-row locks (F-001). QA: ACCEPT BOUNDED H5 WITH CONDITIONS. Both confirm the five scope dispositions. Evidence: [docs/evidencias/2026-12-04-h5-agent-review/](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/evidencias/2026-12-04-h5-agent-review/README.md). The archive task above stays unchecked until F-001 and the archive conditions in [#112](https://github.com/CipollaLucas/ticketing-tp/issues/112) are met.
+
+## Descoped / deferred
+
+Recorded by stage-i-openspec-closure. These items are not done; they are listed with the reason and the evidence that exists.
+
+- Produce operational rollback/backfill checklist; validate dry-run on disposable data. — Descoped 2026-12-04: the checklist exists as a runbook ([#98](https://github.com/CipollaLucas/ticketing-tp/pull/98)) and [#99](https://github.com/CipollaLucas/ticketing-tp/pull/99) rehearses the abort guard on synthetic data, but no real backfill/rollback dry-run was done. Deferred in [docs/H5-OPENSPEC-ARCHIVE-READINESS.md](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/H5-OPENSPEC-ARCHIVE-READINESS.md) (Deliberately deferred scope); owner-accepted deferral in [docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md).
+- Obtain explicit separate approval to activate any production cutover. — Descoped 2026-12-04: not requested; production cutover is NO-GO ([docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)).
