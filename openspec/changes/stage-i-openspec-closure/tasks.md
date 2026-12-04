@@ -89,7 +89,7 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 
 ## 8. Pull request and review
 
-- [ ] 8.1 Push `chore/stage-i-openspec-closure` and open one PR to `main`. A draft is allowed early so review can start. The description must cover the reconciliation summary per change, the descope list and the 6.2 outputs. Verify that all 12 CI jobs are green on the PR head.
+- [x] 8.1 Push `chore/stage-i-openspec-closure` and open one PR to `main`. A draft is allowed early so review can start. The description must cover the reconciliation summary per change, the descope list and the 6.2 outputs. Verify that all 12 CI jobs are green on the PR head. Result: [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110). [Run 47365574373](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47365574373) on head `28dede6` passed 12/12; its `openspec` job reported `--all --strict` 24/24 and `--archived` 22/22.
 - [ ] 8.2 Obtain approval from a reviewer who did not author this PR. Verify that the approval is recorded on GitHub.
 
 ## Workflow follow-up
