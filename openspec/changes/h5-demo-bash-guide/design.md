@@ -9,7 +9,7 @@ See proposal.md for the motivation. Constraints that shape the guide:
 - The H5 databases use `tmpfs`. Restarting or removing a database container erases its data. Restarting an application container keeps the data.
 - Vite reads `VITE_API_PROXY_TARGET` (`frontend/vite.config.ts`). The local Legacy stack usually holds port 5173.
 - CI's `h5-gateway-stage-i` job runs the same steps on Ubuntu with bash. It is the reference for the build, migration and seed order.
-- `main`'s CI validates OpenSpec changes by name, so it does not validate this change. #110 replaces that with `validate --all --strict`.
+- `main` cannot build the services today. `opentelemetry-api` 1.46.0 (2026-12-04) breaks FastAPI 0.165.1 on every request, and only #110 pins it below 1.46. An attempt to follow the guide on `main` built Events with 1.46.0, so the guide is verified on #110's code.
 
 ## Goals / Non-Goals
 
@@ -49,11 +49,10 @@ See proposal.md for the motivation. Constraints that shape the guide:
 
 **D6. Independent deployment uses `--force-recreate`.** `up -d --build` does not recreate a container whose image and configuration did not change, so the step would show nothing. If NGINX keeps a stale upstream address (502), recreating only the Gateway fixes it, as CI does after restarts.
 
-**D7. The branch is based on `main` and is independent of #110 and #115.**
-- The README hunk (H5 section) does not overlap theirs.
+**D7. The branch is stacked on #110 (`chore/stage-i-openspec-closure`), and the PR targets `main`.** Without #110's `opentelemetry-api` pin, the services built from `main` fail every request, so neither the guide's rehearsal nor the PR's CI can pass on `main` alone. The PR targets `main` because CI only runs for PRs to `main`, as in #115; until #110 merges, its diff includes #110's commits. *Alternative:* base on `main` and wait for #110 to merge before verifying. That would leave the guide unverified for today's demo.
+- The README hunk (H5 section) does not overlap #110's or #115's hunks.
 - `docs/ETAPA-I-DEMO-GUIA.md` gets a line near its top, away from #110's hunk.
-- The BITACORA row appends at the end of the table, as #110 and #115 also do. Whichever PR merges later resolves that one-line conflict.
-- This change follows the course rules from #110's `openspec/config.yaml`, which is not yet on `main`: English artifacts, a rollback plan and sequence diagrams.
+- The BITACORA row appends at the end of #110's table, as #115 also does. Whichever of this PR and #115 merges later resolves that one-line conflict.
 
 ### Partial-failure step
 
