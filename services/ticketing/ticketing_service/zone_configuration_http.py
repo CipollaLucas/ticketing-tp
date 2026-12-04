@@ -20,6 +20,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ticketing_service.http_audit import correlation_id
 from ticketing_service.inventory import SeatSpec, ZoneSpec, validate_seat, validate_zone
 from ticketing_service.inventory_http import (
     NO_STORE,
@@ -228,11 +229,7 @@ def create_zone(
         raise HTTPException(404, "Not found", headers=NO_STORE)
     if credentials is None:
         raise HTTPException(401, "Invalid or expired credentials", headers=NO_STORE)
-    verified.require_owner_draft(
-        event_id,
-        credentials.credentials,
-        request.headers.get("X-Request-ID"),
-    )
+    verified.require_owner_draft(event_id, credentials.credentials, correlation_id(request))
     result = insert_zone(db, event_id, payload)
     response.headers["Cache-Control"] = "no-store"
     return result

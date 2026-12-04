@@ -20,9 +20,11 @@ class OwnerVerifierStub:
     def __init__(self):
         self.allowed = True
         self.calls = []
+        self.request_ids = []
 
     def require_owner_draft(self, event_id, token, request_id):
         self.calls.append((event_id, token))
+        self.request_ids.append(request_id)
         if not self.allowed:
             raise HTTPException(404, "Event unavailable")
 
@@ -179,3 +181,21 @@ def test_closed_existing_gate_is_preserved_on_zone_creation(scenario):
         gate = db.get(SaleGateRow, event_id)
         assert gate is not None
         assert (gate.state, gate.version, gate.event_revision) == ("closed", 2, 2)
+
+
+def test_zone_creation_forwards_the_sanitized_correlation_id(scenario):
+    client, _, owner, event_id = scenario
+    traced = client.post(
+        f"/api/v1/events/{event_id}/zones",
+        json=general("Traced"),
+        headers={"Authorization": "Bearer valid", "X-Request-ID": "zone-trace"},
+    )
+    unsafe = client.post(
+        f"/api/v1/events/{event_id}/zones",
+        json=general("Unsafe"),
+        headers={"Authorization": "Bearer valid", "X-Request-ID": "bad id"},
+    )
+    assert traced.status_code == 201, traced.text
+    assert unsafe.status_code == 201, unsafe.text
+    assert owner.request_ids == ["zone-trace", unsafe.headers["x-request-id"]]
+    assert "bad id" not in owner.request_ids

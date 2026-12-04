@@ -23,6 +23,7 @@ from ticketing_service.persistence import (
 )
 from ticketing_service.purchase_admission import (
     PurchaseAdmissionDenied,
+    PurchaseAdmissionUnauthenticated,
     PurchaseAdmissionUnavailable,
     VerifiedCustomer,
 )
@@ -34,8 +35,10 @@ class IdentityStub:
     def __init__(self, customer_id):
         self.customer_id = customer_id
         self.failure = None
+        self.request_ids = []
 
     def customer(self, token, request_id=None):
+        self.request_ids.append(request_id)
         if self.failure is not None:
             raise self.failure
         return VerifiedCustomer(self.customer_id)
@@ -134,15 +137,24 @@ def test_customer_only_sees_own_tickets_even_when_purchases_off(scenario):
 
 def test_authentication_and_dependency_fail_closed(scenario):
     client, stub, *_ = scenario
-    assert client.get("/api/v1/me/tickets").status_code == 401
-    stub.failure = PurchaseAdmissionDenied("revoked")
-    assert (
-        client.get(
-            "/api/v1/me/tickets",
-            headers={"Authorization": "Bearer revoked"},
-        ).status_code
-        == 403
+    missing = client.get("/api/v1/me/tickets")
+    assert missing.status_code == 401
+    assert missing.headers["www-authenticate"] == "Bearer"
+    stub.failure = PurchaseAdmissionUnauthenticated("revoked")
+    revoked = client.get(
+        "/api/v1/me/tickets",
+        headers={"Authorization": "Bearer revoked", "X-Request-ID": "tickets-trace"},
     )
+    assert revoked.status_code == 401
+    assert revoked.headers["www-authenticate"] == "Bearer"
+    assert stub.request_ids[-1] == "tickets-trace"
+    stub.failure = PurchaseAdmissionDenied("Customer role required")
+    forbidden = client.get(
+        "/api/v1/me/tickets",
+        headers={"Authorization": "Bearer owner"},
+    )
+    assert forbidden.status_code == 403
+    assert "www-authenticate" not in forbidden.headers
     stub.failure = PurchaseAdmissionUnavailable("offline")
     assert (
         client.get(

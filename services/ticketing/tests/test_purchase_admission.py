@@ -9,6 +9,7 @@ import pytest
 from ticketing_service.purchase_admission import (
     HttpPurchaseAdmission,
     PurchaseAdmissionDenied,
+    PurchaseAdmissionUnauthenticated,
     PurchaseAdmissionUnavailable,
 )
 
@@ -62,17 +63,33 @@ def test_verified_identity_and_public_future_event():
 
     port = admission(handler)
     assert port.customer("secret-access", "trace").id == CUSTOMER
-    port.public_event(EVENT, NOW)
+    port.public_event(EVENT, NOW, "trace")
     assert requests[0].headers["X-Internal-Service-Token"] == TOKEN
     assert requests[0].headers["Authorization"] == "Bearer secret-access"
     assert requests[0].headers["X-Request-ID"] == "trace"
     assert requests[1].url.path == f"/api/v1/events/{EVENT}"
+    assert requests[1].headers["X-Request-ID"] == "trace"
+
+
+def test_no_correlation_header_without_request_id():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        if "introspect" in str(request.url):
+            return identity_ok(request)
+        return event_ok(request)
+
+    port = admission(handler)
+    port.customer("secret-access")
+    port.public_event(EVENT, NOW)
+    assert all("X-Request-ID" not in request.headers for request in requests)
 
 
 @pytest.mark.parametrize(
     "status,exception",
     [
-        (401, PurchaseAdmissionDenied),
+        (401, PurchaseAdmissionUnauthenticated),
         (403, PurchaseAdmissionUnavailable),
         (503, PurchaseAdmissionUnavailable),
         (302, PurchaseAdmissionUnavailable),
@@ -82,6 +99,13 @@ def test_identity_denials(status, exception):
     port = admission(lambda request: httpx.Response(status))
     with pytest.raises(exception):
         port.customer("token")
+
+
+def test_rejected_bearer_is_not_a_role_denial():
+    port = admission(lambda request: httpx.Response(401))
+    with pytest.raises(PurchaseAdmissionUnauthenticated) as error:
+        port.customer("revoked-token")
+    assert not isinstance(error.value, PurchaseAdmissionDenied)
 
 
 def test_non_customer_rejected():

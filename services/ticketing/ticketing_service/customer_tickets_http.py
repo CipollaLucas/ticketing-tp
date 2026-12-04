@@ -14,13 +14,15 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ticketing_service.http_audit import correlation_id
 from ticketing_service.persistence import OrderItemRow, OrderRow, TicketRow
 from ticketing_service.purchase_admission import (
     HttpPurchaseAdmission,
     PurchaseAdmissionDenied,
+    PurchaseAdmissionUnauthenticated,
     PurchaseAdmissionUnavailable,
 )
-from ticketing_service.purchase_http import session_scope
+from ticketing_service.purchase_http import UNAUTHENTICATED, session_scope
 from ticketing_service.settings import settings
 
 router = APIRouter(prefix="/api/v1", tags=["Customer tickets"])
@@ -105,12 +107,11 @@ def my_tickets(
 ) -> CustomerTicketPage:
     response.headers["Cache-Control"] = "no-store"
     if credentials is None:
-        raise HTTPException(401, "Invalid or expired credentials", headers=NO_STORE)
+        raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
     try:
-        customer = admission.customer(
-            credentials.credentials,
-            request.headers.get("X-Request-ID"),
-        )
+        customer = admission.customer(credentials.credentials, correlation_id(request))
+    except PurchaseAdmissionUnauthenticated as error:
+        raise HTTPException(401, str(error), headers=UNAUTHENTICATED) from error
     except PurchaseAdmissionDenied as error:
         raise HTTPException(403, str(error), headers=NO_STORE) from error
     except PurchaseAdmissionUnavailable as error:
