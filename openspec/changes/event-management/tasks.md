@@ -42,7 +42,7 @@ propiedad; borradores inaccesibles; orden estable con fechas iguales; conservaci
 de identidad al revertir migración. Cada punto tiene cobertura en tareas 1 o 2.
 
 ## Aceptación posterior
-- [ ] Obtener revisión humana y aprobación del PR.
+- [x] Obtener revisión humana y aprobación del PR. Evidence: [#18](https://github.com/CipollaLucas/ticketing-tp/pull/18) was merged on 2026-11-23 by a team member other than its author, with CI 3/3 green. The events features were accepted in the Stage I acceptance record ([docs/ENTREGA-ETAPA-I.md](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/ENTREGA-ETAPA-I.md)). No written GitHub review was recorded.
 - [ ] Archivar el change en PR documental solo después de aprobación y CI verificado.
 
 ## Registro de ejecución

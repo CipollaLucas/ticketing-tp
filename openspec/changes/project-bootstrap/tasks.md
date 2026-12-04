@@ -9,5 +9,5 @@
 - [x] Ejecutar `docker compose up --build` en una máquina del equipo.
 - [x] Ejecutar todos los checks locales y registrar resultados (backend 2/2, Ruff y mypy OK; frontend validado, ver bitácora).
 - [x] Publicar repositorio remoto, abrir PR #1 de corrección y verificar CI (3/3).
-- [ ] Validar el change con la CLI de OpenSpec.
+- [x] Validar el change con la CLI de OpenSpec. Evidence (2026-12-04): `skip_specs: true` added and `npx @fission-ai/openspec@2.1.1 validate project-bootstrap --strict` passes (stage-i-openspec-closure, task 2.3).
 - [ ] Archivar change tras aprobar y mergear.

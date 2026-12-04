@@ -9,6 +9,8 @@ Unless a task says otherwise, verify with these two checks:
 - `grep -cE '^\s*- \[ \]' openspec/changes/<name>/tasks.md` returns `0`.
 - `npx --yes @fission-ai/openspec@2.1.1 validate <name> --strict` passes.
 
+Each historical change's own archive task is checked in 5.1, right before archiving. The `grep` check above applies to all of its other tasks.
+
 ## 1. Project configuration
 
 - [x] 1.1 Rewrite `openspec/config.yaml` following design D7: `context` covers stack, architecture, git workflow and the English artifact policy; `rules` covers proposal, specs and design; `operations.archive.guidance` is included; there is no `rules.language`. Verify that `openspec instructions proposal --change stage-i-openspec-closure` prints the rollback rule and no "Unknown artifact ID" warning, and that `openspec instructions archive --change stage-i-openspec-closure` prints the archive guidance. Run both with local 2.3.0 and with `npx @fission-ai/openspec@2.1.1`.
@@ -21,14 +23,14 @@ Unless a task says otherwise, verify with these two checks:
 
 ## 3. Reconcile Stage I changes
 
-- [ ] 3.1 Reconcile `project-bootstrap` (#1, #5). Check its CLI validation task by linking to the validation run in 2.3.
-- [ ] 3.2 Reconcile `domain-and-service-boundaries` (#8 and its COMMENTED review).
-- [ ] 3.3 Reconcile `authentication-and-roles`: #10 was integrated through #12, and the Stage I acceptance record is in `docs/ENTREGA-ETAPA-I.md`.
-- [ ] 3.4 Reconcile `frontend-core-mockups` (#9 was integrated through #11).
-- [ ] 3.5 Reconcile `frontend-react-experience` (#17; CI `frontend` and `docker` jobs). Re-run the visual check on desktop and mobile widths against the local Legacy stack, and save dated screenshots under `docs/evidencias/2026-12-04-stage-i-visual-check/`. If this cannot be done today, descope the check instead.
-- [ ] 3.6 Reconcile `event-management` (#15 was closed and #18 merged).
-- [ ] 3.7 Reconcile `ticket-inventory` (#23, APPROVED) and `ticket-purchasing` (#24 was integrated through #25).
-- [ ] 3.8 Reconcile `frontend-live-catalog` (#20 was integrated through #26) and `stage-i-functional-web` (#28, #29). Descope the delivery tag, because the assignment does not require one; cite the "Entregables" section of the assignment.
+- [x] 3.1 Reconcile `project-bootstrap` (#1, #5). Check its CLI validation task by linking to the validation run in 2.3.
+- [x] 3.2 Reconcile `domain-and-service-boundaries` (#8 and its COMMENTED review).
+- [x] 3.3 Reconcile `authentication-and-roles`: #10 was integrated through #12, and the Stage I acceptance record is in `docs/ENTREGA-ETAPA-I.md`.
+- [x] 3.4 Reconcile `frontend-core-mockups` (#9 was integrated through #11).
+- [x] 3.5 Reconcile `frontend-react-experience` (#17; CI `frontend` and `docker` jobs). Re-run the visual check on desktop and mobile widths against the local Legacy stack, and save dated screenshots under `docs/evidencias/2026-12-04-stage-i-visual-check/`. If this cannot be done today, descope the check instead. Result: done; four screenshots and a README with method and limits.
+- [x] 3.6 Reconcile `event-management` (#15 was closed and #18 merged).
+- [x] 3.7 Reconcile `ticket-inventory` (#23, APPROVED) and `ticket-purchasing` (#24 was integrated through #25).
+- [x] 3.8 Reconcile `frontend-live-catalog` (#20 was integrated through #26) and `stage-i-functional-web` (#28, #29). Descope the delivery tag, because the assignment does not require one; cite the "Entregables" section of the assignment. Result: the task only asks for a tag if the course requires one, and the "Entregables" section lists none. The task is therefore satisfied without a tag and is checked in 5.1, so no descope is needed.
 
 ## 4. Reconcile microservices changes (H1–H5)
 

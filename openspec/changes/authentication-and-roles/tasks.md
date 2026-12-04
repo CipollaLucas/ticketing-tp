@@ -37,4 +37,4 @@ Archivos: docs/ADR-0003.md, docs/AUTENTICACION.md, README.md, docs/BITACORA.md y
 - [x] Verificar Docker/PostgreSQL si motor disponible; registrar sin inventar resultados.
 - [x] Revisión final y corrección de problemas relevantes con tests.
 - [x] Commit(s) Conventional Commits; rama local lista para abrir PR posteriormente.
-- [ ] PR, revisión cruzada y CI pendientes hasta habilitar acceso; no archivar.
+- [x] PR, revisión cruzada y CI pendientes hasta habilitar acceso; no archivar. Evidence: [#10](https://github.com/CipollaLucas/ticketing-tp/pull/10) got a [cross review on #10](https://github.com/CipollaLucas/ticketing-tp/pull/10#pullrequestreview-6029368005) by a non-author and CI 3/3 green; its content reached `main` through [#12](https://github.com/CipollaLucas/ticketing-tp/pull/12) (CI 3/3 green, merged 2026-11-23). The archive was deferred as stated.
