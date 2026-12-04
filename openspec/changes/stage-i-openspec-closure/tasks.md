@@ -60,13 +60,19 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 
 ## 6. CI
 
-- [ ] 6.1 In `.github/workflows/ci.yml`, replace the 14 `validate <name>` steps of the `openspec` job with `npx --yes @fission-ai/openspec@2.1.1 validate --all --strict` and `npx --yes @fission-ai/openspec@2.1.1 validate --archived`, and remove `feat/ticket-inventory` from `pull_request.branches`. Verify that both commands exit 0 locally and that `git diff` changes only that job and the trigger.
-- [ ] 6.2 Run the negative checks for the `openspec-governance` scenarios in a scratch copy of `openspec/` (not in the repo). Verify these outcomes:
+- [x] 6.1 In `.github/workflows/ci.yml`, replace the 14 `validate <name>` steps of the `openspec` job with `npx --yes @fission-ai/openspec@2.1.1 validate --all --strict` and `npx --yes @fission-ai/openspec@2.1.1 validate --archived`, and remove `feat/ticket-inventory` from `pull_request.branches`. Verify that both commands exit 0 locally and that `git diff` changes only that job and the trigger. Result: both steps also get `--no-interactive`. Locally with 2.1.1, `--all --strict` exits 0 (24/24) and `--archived` exits 0 (22/22). The diff touches only the trigger line and the `openspec` job steps.
+- [x] 6.2 Run the negative checks for the `openspec-governance` scenarios in a scratch copy of `openspec/` (not in the repo). Verify these outcomes:
   - an unchecked task in an archived change makes `--archived` exit 1;
   - a placeholder Purpose makes `--specs --strict` fail;
   - a new change that the workflow does not name is validated by `--all --strict`.
 
   Record the outputs in the PR description.
+
+  Result 2026-12-04, with 2.1.1:
+  - an injected `- [ ]` in an archived change makes `--archived` exit 1 (21 passed, 1 failed);
+  - an archive placeholder Purpose makes `--specs --strict` exit 1 (20 passed, 1 failed);
+  - an unlisted new change with no delta header makes `--all --strict` exit 1, which shows it is discovered without editing the workflow;
+  - with no active changes, `--all --strict` exits 0 (checked during exploration).
 
 ## 7. Documentation
 
