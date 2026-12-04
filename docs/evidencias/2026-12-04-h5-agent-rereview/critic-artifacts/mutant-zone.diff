@@ -1,0 +1,11 @@
+diff --color -ru -x __pycache__ main-ca40c92/services/ticketing/ticketing_service/zone_configuration_http.py work/mut-zone/ticketing_service/zone_configuration_http.py
+--- main-ca40c92/services/ticketing/ticketing_service/zone_configuration_http.py	2026-11-25 15:21:29.000000000 -0300
++++ work/mut-zone/ticketing_service/zone_configuration_http.py	2026-12-04 12:56:12.144113944 -0300
+@@ -173,7 +173,6 @@
+     gate = db.scalar(
+         select(SaleGateRow)
+         .where(SaleGateRow.event_id == event_id)
+-        .with_for_update()
+         .execution_options(populate_existing=True)
+     )
+     if gate is None or gate.state != "closed":

@@ -122,18 +122,49 @@ def main() -> None:
         page.screenshot(path=str(EVIDENCE / "customer-ticket.png"), full_page=True)
         sign_out(page)
 
-        # Administrator: authenticate in real UI and verify role-management view.
+        # Administrator: change a disposable account's role in the real UI.
+        probe_name = "h5uirole" + datetime.now(UTC).strftime("%H%M%S%f")
+        registered = context.request.post(
+            BASE + "/api/v1/auth/register",
+            data={
+                "username": probe_name,
+                "password": password,
+                "display_name": "H5 UI role probe",
+            },
+        )
+        assert registered.status == 201, registered.text()
+        probe = registered.json()
+        assert probe["role"] == "customer"
         login(page, "h5admin", password)
         expect(page.locator(".core-identity")).to_contain_text("administrator")
         expect(page.get_by_role("heading", name="Asignación de rol")).to_be_visible()
+        page.get_by_label("UUID de otro usuario").fill(probe["id"])
+        page.get_by_label("Nuevo rol").select_option("event_owner")
+        page.get_by_role("button", name="Cambiar rol").click()
+        expect(
+            page.get_by_text(f"Rol de {probe_name} actualizado a event_owner.")
+        ).to_be_visible(timeout=15000)
         page.screenshot(path=str(EVIDENCE / "administrator.png"), full_page=True)
         sign_out(page)
+        # The probe itself must now see the new role through Identity.
+        probe_login = context.request.post(
+            BASE + "/api/v1/auth/login",
+            data={"username": probe_name, "password": password},
+        )
+        assert probe_login.status == 200, probe_login.text()
+        probe_me = context.request.get(
+            BASE + "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {probe_login.json()['access_token']}"},
+        )
+        assert probe_me.status == 200, probe_me.text()
+        assert probe_me.json()["role"] == "event_owner", probe_me.text()
 
         assert not failures, "Browser JavaScript errors: " + "; ".join(failures)
         context.close()
         browser.close()
     print("PASS: Chromium React UI owner, customer and administrator via isolated H5 Gateway")
     print("PASS: draft, zone, publication, simulated purchase and ticket listing without Legacy")
+    print("PASS: administrator changed a role in the UI and Identity reports the new role")
 
 
 if __name__ == "__main__":

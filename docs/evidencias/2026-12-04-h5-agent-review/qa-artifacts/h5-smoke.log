@@ -1,0 +1,13 @@
+H5_PUBLISH_TRACE_ID=9a951eacdc895a043a21e98e7b939533
+H5_RESTART_EVENT_ID=7a196d63-bb86-4fd3-a906-f6c6df85fc7a
+H5_RESTART_ORDER_ID=dc5c5489-61e2-4b9f-a5e0-a8a33c05af50
+H5_RESTART_TICKET_ID=fcb7ddad-d9ca-483f-9ba7-eb1725a4f859
+H5_RESTART_ZONE_ID=8410eefd-baf0-4bb7-9eef-acfc327afee9
+H5_RESTART_KEY=h5-7b0b3ebe-934d-428b-b35c-c798a90408b5
+PASS: Gateway H5 routes Identity, Events and Ticketing without Legacy
+PASS: administrator, owner and customer RBAC through Gateway
+PASS: inaccessible private endpoints and failed privilege escalation
+PASS: create draft, zone, publish, catalog, inventory, buy and ticket list
+PASS: repeat purchase replays one order, changed payload conflicts
+PASS: confirmed order blocks unpublish; logout invalidates customer token
+SMOKE_EXIT=0

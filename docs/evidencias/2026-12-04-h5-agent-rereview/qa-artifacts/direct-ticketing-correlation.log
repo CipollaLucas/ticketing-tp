@@ -1,0 +1,25 @@
+Direct calls to Ticketing 127.0.0.1:8003 from inside the disposable h4-ticketing container (Gateway bypassed on purpose).
+== purchase_safe: sent='qadirect2976ceb4fda2' status=201 returned=qadirect2976ceb4fda2
+  h5-gateway: (none)
+  h3-identity: request_id=qadirect2976ceb4fda2 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.49
+  h3-events: request_id=qadirect2976ceb4fda2 method=GET path=/api/v1/events/71bc42b3-192f-44be-8f97-4f2ed8449b7d status=200 duration_ms=2.86
+  h4-ticketing: request_id=qadirect2976ceb4fda2 method=POST path=/api/v1/orders status=201 duration_ms=68.52
+  raw sent value present in logs (substring count): {'h5-gateway': 0, 'h3-identity': 1, 'h3-events': 2, 'h4-ticketing': 2}
+== inventory_safe: sent='qadirect2976ceb4fda2inv' status=200 returned=qadirect2976ceb4fda2inv
+  h5-gateway: (none)
+  h3-identity: (none)
+  h3-events: request_id=qadirect2976ceb4fda2inv method=GET path=/api/v1/events/71bc42b3-192f-44be-8f97-4f2ed8449b7d status=200 duration_ms=2.31
+  h4-ticketing: request_id=qadirect2976ceb4fda2inv method=GET path=/api/v1/events/71bc42b3-192f-44be-8f97-4f2ed8449b7d/inventory status=200 duration_ms=11.87
+  raw sent value present in logs (substring count): {'h5-gateway': 0, 'h3-identity': 0, 'h3-events': 1, 'h4-ticketing': 1}
+== purchase_unsafe: sent='qa direct unsafe id' status=201 returned=2d274b08893042b490ad4fc80a0641a8
+  h5-gateway: (none)
+  h3-identity: request_id=2d274b08893042b490ad4fc80a0641a8 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.09
+  h3-events: request_id=2d274b08893042b490ad4fc80a0641a8 method=GET path=/api/v1/events/71bc42b3-192f-44be-8f97-4f2ed8449b7d status=200 duration_ms=2.28
+  h4-ticketing: request_id=2d274b08893042b490ad4fc80a0641a8 method=POST path=/api/v1/orders status=201 duration_ms=29.54
+  raw sent value present in logs (substring count): {'h5-gateway': 0, 'h3-identity': 0, 'h3-events': 0, 'h4-ticketing': 0}
+== inventory_unsafe: sent='qa direct unsafe id inv' status=200 returned=6bfe6698d338445493f0c130d9dda4a8
+  h5-gateway: (none)
+  h3-identity: (none)
+  h3-events: request_id=6bfe6698d338445493f0c130d9dda4a8 method=GET path=/api/v1/events/71bc42b3-192f-44be-8f97-4f2ed8449b7d status=200 duration_ms=2.16
+  h4-ticketing: request_id=6bfe6698d338445493f0c130d9dda4a8 method=GET path=/api/v1/events/71bc42b3-192f-44be-8f97-4f2ed8449b7d/inventory status=200 duration_ms=11.48
+  raw sent value present in logs (substring count): {'h5-gateway': 0, 'h3-identity': 0, 'h3-events': 0, 'h4-ticketing': 0}

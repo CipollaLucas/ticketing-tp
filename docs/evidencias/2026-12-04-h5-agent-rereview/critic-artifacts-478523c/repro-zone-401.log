@@ -1,0 +1,2 @@
+POST /api/v1/events/{id}/zones missing bearer: 401 {'detail': 'Invalid or expired credentials'} WWW-Authenticate='Bearer'
+POST /api/v1/events/{id}/zones bearer rejected upstream: 401 {'detail': 'Invalid or expired credentials'} WWW-Authenticate='Bearer'

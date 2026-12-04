@@ -1,0 +1,56 @@
+== stop Vite
+LISTEN 0      511              127.0.0.1:5183       0.0.0.0:*          
+== compose down -v
+ Container h5-qa-rereview-h5-gateway-1  Stopping
+ Container h5-qa-rereview-h5-gateway-1  Stopped
+ Container h5-qa-rereview-h5-gateway-1  Removing
+ Container h5-qa-rereview-h5-gateway-1  Removed
+ Container h5-qa-rereview-h4-ticketing-1  Stopping
+ Container h5-qa-rereview-h3-identity-1  Stopping
+ Container h5-qa-rereview-h3-events-1  Stopping
+ Container h5-qa-rereview-h3-events-1  Stopped
+ Container h5-qa-rereview-h3-events-1  Removing
+ Container h5-qa-rereview-h3-events-1  Removed
+ Container h5-qa-rereview-h3-events-db-1  Stopping
+ Container h5-qa-rereview-h3-identity-1  Stopped
+ Container h5-qa-rereview-h3-identity-1  Removing
+ Container h5-qa-rereview-h3-identity-1  Removed
+ Container h5-qa-rereview-h3-identity-db-1  Stopping
+ Container h5-qa-rereview-h4-ticketing-1  Stopped
+ Container h5-qa-rereview-h4-ticketing-1  Removing
+ Container h5-qa-rereview-h4-ticketing-1  Removed
+ Container h5-qa-rereview-h4-ticketing-db-1  Stopping
+ Container h5-qa-rereview-h3-events-db-1  Stopped
+ Container h5-qa-rereview-h3-events-db-1  Removing
+ Container h5-qa-rereview-h3-events-db-1  Removed
+ Container h5-qa-rereview-h3-identity-db-1  Stopped
+ Container h5-qa-rereview-h3-identity-db-1  Removing
+ Container h5-qa-rereview-h3-identity-db-1  Removed
+ Container h5-qa-rereview-h4-ticketing-db-1  Stopped
+ Container h5-qa-rereview-h4-ticketing-db-1  Removing
+ Container h5-qa-rereview-h4-ticketing-db-1  Removed
+ Network h5-qa-rereview_default  Removing
+ Network h5-qa-rereview_default  Removed
+down exit=0
+== remove project images
+Untagged: h5-qa-rereview-h3-events:latest
+Deleted: sha256:fac322e77c48863757ef04abb5283414161ccadcec100014bb7a9fd37f28e150
+Untagged: h5-qa-rereview-h3-identity:latest
+Deleted: sha256:67fb261fb211663aaafce4385c141872b7ba25e1f6c8734c9ff84e8db563bc29
+Untagged: h5-qa-rereview-h4-ticketing:latest
+Deleted: sha256:0617af585f8fe92169355a5cb66c24fb19614898bc042ed72eb3d505768db0d7
+Untagged: h5-qa-rereview-h5-gateway-smoke:latest
+Deleted: sha256:06f1a98929876603c6a17ca46f328f16e86888fa52dd080e5c42b144741316fc
+rmi exit=0
+== leftovers
+no project images
+port 8091 free
+ticketing-tp-db-1
+ticketing-tp-frontend-1
+ticketing-tp-backend-1
+defensoria-db
+defensoria-mlflow
+defensoria-mlflow-db
+== stop Vite (second attempt: node vite pid 3826683 and its esbuild child)
+port 5183 free
+(pgrep matched only its own shell); ps check: no node vite process under rereview-qa/src remains; the only vite/esbuild processes are /app/... inside the user's ticketing-tp-frontend-1 container (untouched)

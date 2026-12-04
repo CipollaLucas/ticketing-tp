@@ -2,11 +2,13 @@
 
 import os
 from concurrent.futures import ThreadPoolExecutor
+from queue import Queue
 from threading import Event
 from uuid import uuid4
 
 import pytest
 from alembic.config import Config
+from lock_wait import report_pid_then_run, reported_pid, wait_until_waiting_on_lock
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
@@ -67,12 +69,16 @@ def purchase(engine, intent, customer, key):
         return purchase_tickets(intent, customer, key, SqlAlchemyPurchaseUnitOfWork(db))
 
 
+def close_in(db, event):
+    return change_sale_gate(
+        GateCommand(uuid4(), event, "close", 1, 1),
+        SqlAlchemyGateUnitOfWork(db),
+    )
+
+
 def close(engine, event):
     with Session(engine) as db:
-        return change_sale_gate(
-            GateCommand(uuid4(), event, "close", 1, 1),
-            SqlAlchemyGateUnitOfWork(db),
-        )
+        return close_in(db, event)
 
 
 def state(engine, event, zone):
@@ -139,6 +145,7 @@ def test_purchase_holds_same_gate_lock_until_commit_before_close():
     event, zone = setup_event(engine, capacity=2)
     locked = Event()
     release = Event()
+    close_pids: Queue[int] = Queue()
 
     def purchase_with_pause():
         # A session-level proxy pauses after the real purchase UoW gate row
@@ -158,20 +165,28 @@ def test_purchase_holds_same_gate_lock_until_commit_before_close():
                 PausedUnit(db),
             )
 
-    def concurrent_close():
-        assert locked.wait(timeout=10)
-        return close(engine, event)
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        purchase_future = pool.submit(purchase_with_pause)
-        close_future = pool.submit(concurrent_close)
-        assert locked.wait(timeout=10)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            purchase_future = pool.submit(purchase_with_pause)
+            try:
+                assert locked.wait(timeout=10)
+                close_future = pool.submit(
+                    report_pid_then_run, engine, close_pids, lambda db: close_in(db, event)
+                )
+                # The purchase is paused before commit: the close must be
+                # seen waiting on the gate row lock before it is released.
+                wait_until_waiting_on_lock(
+                    engine, reported_pid(close_pids), competitor=close_future
+                )
+            finally:
+                release.set()
+            result = purchase_future.result(timeout=15)
+            closed = close_future.result(timeout=15)
+        assert not result.replayed and closed.state == "closed"
+        assert state(engine, event, zone) == ("closed", 1, 1, 1)
+    finally:
         release.set()
-        result = purchase_future.result(timeout=15)
-        closed = close_future.result(timeout=15)
-    assert not result.replayed and closed.state == "closed"
-    assert state(engine, event, zone) == ("closed", 1, 1, 1)
-    engine.dispose()
+        engine.dispose()
 
 
 def test_parallel_same_customer_and_key_allocates_once():
@@ -189,12 +204,16 @@ def test_parallel_same_customer_and_key_allocates_once():
     engine.dispose()
 
 
+def no_sales_close_in(db, event):
+    return close_gate_without_sales(
+        GateCommand(uuid4(), event, "close", 1, 1),
+        SqlAlchemyGateUnitOfWork(db),
+    )
+
+
 def no_sales_close(engine, event):
     with Session(engine) as db:
-        return close_gate_without_sales(
-            GateCommand(uuid4(), event, "close", 1, 1),
-            SqlAlchemyGateUnitOfWork(db),
-        )
+        return no_sales_close_in(db, event)
 
 
 def test_no_sales_close_before_purchase_rejects_new_order():
@@ -219,6 +238,7 @@ def test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open():
     event, zone = setup_event(engine, capacity=2)
     locked = Event()
     release = Event()
+    closer_pids: Queue[int] = Queue()
 
     class PausedPurchase(SqlAlchemyPurchaseUnitOfWork):
         def allocate(self, customer_id, key, intent):
@@ -236,16 +256,31 @@ def test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open():
                 PausedPurchase(db),
             )
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        buyer = pool.submit(purchase_before_close)
-        assert locked.wait(timeout=10)
-        closer = pool.submit(no_sales_close, engine, event)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            buyer = pool.submit(purchase_before_close)
+            try:
+                assert locked.wait(timeout=10)
+                closer = pool.submit(
+                    report_pid_then_run,
+                    engine,
+                    closer_pids,
+                    lambda db: no_sales_close_in(db, event),
+                )
+                # The no-sales close must queue behind the purchase's gate
+                # row lock, so it can only decide after the purchase commits.
+                wait_until_waiting_on_lock(
+                    engine, reported_pid(closer_pids), competitor=closer
+                )
+            finally:
+                release.set()
+            assert not buyer.result(timeout=15).replayed
+            with pytest.raises(ConfirmedSalesExist):
+                closer.result(timeout=15)
+        assert state(engine, event, zone) == ("open", 1, 1, 1)
+    finally:
         release.set()
-        assert not buyer.result(timeout=15).replayed
-        with pytest.raises(ConfirmedSalesExist):
-            closer.result(timeout=15)
-    assert state(engine, event, zone) == ("open", 1, 1, 1)
-    engine.dispose()
+        engine.dispose()
 
 
 def test_historical_replay_after_gate_closure_never_reallocates():

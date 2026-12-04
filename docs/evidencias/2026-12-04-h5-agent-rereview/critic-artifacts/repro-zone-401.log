@@ -1,0 +1,5 @@
+  from starlette.testclient import TestClient as TestClient  # noqa
+request_id=f4c4d2440f79482e9ec0585f5f374dd6 method=POST path=/api/v1/events/8130e601-de19-4da3-98e7-fd6d1ee96328/zones status=401 duration_ms=10.82
+request_id=9ad171c6c8d245e1ba86c30fdd086751 method=POST path=/api/v1/events/4ff6bc02-d1e4-424c-89ab-7d796db3edbb/zones status=401 duration_ms=2.01
+POST /api/v1/events/{id}/zones missing bearer: 401 {'detail': 'Invalid or expired credentials'} WWW-Authenticate=None
+POST /api/v1/events/{id}/zones bearer rejected upstream: 401 {'detail': 'Access denied'} WWW-Authenticate=None

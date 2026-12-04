@@ -112,3 +112,34 @@ def test_bad_event_id_returns_422_without_inventory_read(client):
     response = http.get("/api/v1/events/not-a-uuid/inventory")
     assert response.status_code == 422
     assert not calls
+
+
+def test_inventory_forwards_correlation_id_to_events(client):
+    http, event_id, _calls = client
+    seen = []
+    now = datetime.now(UTC)
+
+    def handler(request: httpx.Request):
+        seen.append(request.headers.get("X-Request-ID"))
+        return httpx.Response(
+            200,
+            json={
+                "id": str(event_id),
+                "status": "published",
+                "start_at": (now + timedelta(days=2)).isoformat(),
+                "end_at": (now + timedelta(days=3)).isoformat(),
+            },
+        )
+
+    app.dependency_overrides[verifier] = lambda: PublishedEventVerifier(
+        transport=httpx.MockTransport(handler),
+    )
+    traced = http.get(
+        f"/api/v1/events/{event_id}/inventory", headers={"X-Request-ID": "inventory-trace"}
+    )
+    unsafe = http.get(
+        f"/api/v1/events/{event_id}/inventory", headers={"X-Request-ID": "bad id"}
+    )
+    assert traced.status_code == 200 and unsafe.status_code == 200
+    assert seen[0] == "inventory-trace"
+    assert seen[1] == unsafe.headers["x-request-id"] != "bad id"

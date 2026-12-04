@@ -3,7 +3,7 @@
 Fecha: 2026-11-23 (America/Argentina/Salta). Rama: `feat/event-management`.
 Base: `main` actualizado con `git pull --ff-only` a `d9acfcc` (PR #14).
 Issue: https://github.com/CipollaLucas/ticketing-tp/issues/13.
-Change: [event-management](../../openspec/changes/event-management/proposal.md).
+Change: [event-management](../../openspec/changes/archive/2026-12-04-event-management/proposal.md) (archivado el 2026-12-04).
 
 ## Alcance y decisiones
 

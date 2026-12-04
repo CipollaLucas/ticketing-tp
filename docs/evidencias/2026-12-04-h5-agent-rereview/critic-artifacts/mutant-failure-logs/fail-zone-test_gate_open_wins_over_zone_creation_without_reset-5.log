@@ -1,0 +1,91 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_gate_open_wins_over_zone_creation_without_reset _____________
+
+    def test_gate_open_wins_over_zone_creation_without_reset():
+        assert URL is not None
+        engine = create_engine(URL, pool_size=3)
+        event_id = uuid4()
+        publisher_locked = Event()
+        release_publisher = Event()
+        writer_pids: Queue[int] = Queue()
+        payload = ZoneInput(
+            name="Blocked Zone", mode="general", price_minor=1000,
+            currency="ARS", capacity=2,
+        )
+        with Session(engine) as db:
+            db.add(SaleGateRow(event_id=event_id, state="closed", version=0, event_revision=0))
+            db.commit()
+    
+        def opener() -> None:
+            with Session(engine) as db:
+                gate = db.scalar(
+                    select(SaleGateRow)
+                    .where(SaleGateRow.event_id == event_id)
+                    .with_for_update()
+                )
+                assert gate is not None and gate.state == "closed"
+                publisher_locked.set()
+                assert release_publisher.wait(timeout=10)
+                gate.state = "open"
+                gate.version = 1
+                gate.event_revision = 1
+                db.commit()
+    
+        def zone_writer(db: Session) -> int:
+            try:
+                insert_zone(db, event_id, payload)
+            except HTTPException as error:
+                db.rollback()
+                return error.status_code
+            return 201
+    
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                opened = pool.submit(opener)
+                try:
+                    assert publisher_locked.wait(timeout=10)
+                    written = pool.submit(report_pid_then_run, engine, writer_pids, zone_writer)
+                    # The opener is paused before commit: zone creation must be
+                    # seen waiting on the gate row lock before it is released.
+>                   wait_until_waiting_on_lock(
+                        engine, reported_pid(writer_pids), competitor=written
+                    )
+
+tests/test_zone_publish_race_postgres.py:70: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+engine = Engine(postgresql+psycopg://postgres:***@127.0.0.1:55491/postgres)
+pid = 358, timeout = 10.0, interval = 0.05
+competitor = <Future at 0x7b506cf95430 state=finished returned int>
+
+    def wait_until_waiting_on_lock(
+        engine: Engine,
+        pid: int,
+        timeout: float = 10.0,
+        interval: float = 0.05,
+        competitor: Future[Any] | None = None,
+    ) -> None:
+        """Return once backend ``pid`` waits on a lock; raise AssertionError otherwise."""
+        deadline = monotonic() + timeout
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            while True:
+                waiting = conn.execute(
+                    text("SELECT 1 FROM pg_locks WHERE pid = :pid AND NOT granted LIMIT 1"),
+                    {"pid": pid},
+                ).first()
+                if waiting is not None:
+                    return
+                if competitor is not None and competitor.done():
+                    failure = competitor.exception()
+                    outcome = "returned" if failure is None else f"raised {failure!r}"
+>                   raise AssertionError(
+                        f"Competitor (backend PID {pid}) {outcome} without ever waiting on a "
+                        f"PostgreSQL lock while the holder was paused: {MISSING_GATE_LOCK}"
+                    )
+E                   AssertionError: Competitor (backend PID 358) returned without ever waiting on a PostgreSQL lock while the holder was paused: the sale-gate row lock (SELECT ... FROM sale_gates ... FOR UPDATE) is missing or is not held across the race
+
+tests/lock_wait.py:66: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_zone_publish_race_postgres.py::test_gate_open_wins_over_zone_creation_without_reset
+1 failed in 0.59s

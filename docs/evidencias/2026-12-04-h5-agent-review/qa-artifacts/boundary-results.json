@@ -1,0 +1,550 @@
+[
+ {
+  "case": "register qacust*",
+  "sent": "POST /auth/register",
+  "observed": 201,
+  "expected": [
+   201
+  ],
+  "pass": true,
+  "note": "role=customer"
+ },
+ {
+  "case": "register qaowne*",
+  "sent": "POST /auth/register",
+  "observed": 201,
+  "expected": [
+   201
+  ],
+  "pass": true,
+  "note": "role=customer"
+ },
+ {
+  "case": "admin promotes new user customer->event_owner",
+  "sent": "PATCH /admin/users/{id}/role as admin",
+  "observed": 200,
+  "expected": [
+   200
+  ],
+  "pass": true,
+  "note": "role=event_owner"
+ },
+ {
+  "case": "promoted user's /auth/me reflects new role",
+  "sent": "GET /auth/me",
+  "observed": 200,
+  "expected": [
+   200
+  ],
+  "pass": true,
+  "note": "role=event_owner"
+ },
+ {
+  "case": "event_owner cannot self-escalate to administrator",
+  "sent": "PATCH own role as event_owner",
+  "observed": 403,
+  "expected": [
+   403
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "administrator cannot change own role",
+  "sent": "PATCH own role as admin",
+  "observed": 409,
+  "expected": [
+   400,
+   403,
+   409,
+   422
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Cannot change your own role\"}"
+ },
+ {
+  "case": "unauth GET /auth/me",
+  "sent": "no bearer",
+  "observed": 401,
+  "expected": [
+   401
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "unauth GET /me/tickets",
+  "sent": "no bearer",
+  "observed": 401,
+  "expected": [
+   401
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "unauth GET /owner/events",
+  "sent": "no bearer",
+  "observed": 401,
+  "expected": [
+   401
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "unauth POST /events valid body",
+  "sent": "no bearer",
+  "observed": 401,
+  "expected": [
+   401
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "unauth PATCH admin role",
+  "sent": "no bearer",
+  "observed": 401,
+  "expected": [
+   401
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "forged bearer GET /me/tickets",
+  "sent": "Bearer forged",
+  "observed": 403,
+  "expected": [
+   401
+  ],
+  "pass": false,
+  "note": ""
+ },
+ {
+  "case": "customer cannot create event",
+  "sent": "POST /events as customer",
+  "observed": 403,
+  "expected": [
+   403
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "customer cannot create zone",
+  "sent": "POST /events/{id}/zones as customer",
+  "observed": 404,
+  "expected": [
+   403,
+   404
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "other owner cannot create zone on foreign draft",
+  "sent": "POST zones as owner2",
+  "observed": 404,
+  "expected": [
+   403,
+   404
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "purchase on DRAFT (unpublished) event rejected",
+  "sent": "POST /orders draft event",
+  "observed": 403,
+  "expected": [
+   403,
+   404,
+   409
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Event is not available\"}"
+ },
+ {
+  "case": "draft not visible publicly",
+  "sent": "GET /events/{draft}",
+  "observed": 404,
+  "expected": [
+   404
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "customer cannot publish",
+  "sent": "POST publish as customer",
+  "observed": 403,
+  "expected": [
+   403
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "other owner cannot publish foreign event",
+  "sent": "POST publish as owner2",
+  "observed": 403,
+  "expected": [
+   403,
+   404
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "customer cannot read sale-gate-readiness",
+  "sent": "GET owner sale-gate-readiness as customer",
+  "observed": 404,
+  "expected": [
+   403
+  ],
+  "pass": false,
+  "note": ""
+ },
+ {
+  "case": "customer cannot provision sale gate",
+  "sent": "PUT owner sale-gate-provision as customer",
+  "observed": 404,
+  "expected": [
+   403,
+   422
+  ],
+  "pass": false,
+  "note": ""
+ },
+ {
+  "case": "event_owner purchase rejected (customer-only)",
+  "sent": "POST /orders as owner",
+  "observed": 403,
+  "expected": [
+   403
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Customer role required\"}"
+ },
+ {
+  "case": "purchase without Idempotency-Key",
+  "sent": "POST /orders no key",
+  "observed": 422,
+  "expected": [
+   400,
+   422
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "purchase quantity=0",
+  "sent": "POST /orders",
+  "observed": 422,
+  "expected": [
+   422
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "purchase quantity=-1",
+  "sent": "POST /orders",
+  "observed": 422,
+  "expected": [
+   422
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "purchase quantity=101",
+  "sent": "POST /orders",
+  "observed": 422,
+  "expected": [
+   422
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "purchase unknown zone",
+  "sent": "POST /orders",
+  "observed": 404,
+  "expected": [
+   404,
+   409,
+   422
+  ],
+  "pass": true,
+  "note": ""
+ },
+ {
+  "case": "buy 4 when stock is 3",
+  "sent": "POST /orders qty=4",
+  "observed": 409,
+  "expected": [
+   409
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Insufficient capacity\"}"
+ },
+ {
+  "case": "stock unchanged after rejected oversell",
+  "sent": "GET inventory",
+  "observed": 200,
+  "expected": [
+   200
+  ],
+  "pass": true,
+  "note": "available=3"
+ },
+ {
+  "case": "10 parallel same-key purchases -> 1 order",
+  "sent": "10x POST /orders same key",
+  "observed": 201,
+  "expected": [
+   201
+  ],
+  "pass": true,
+  "note": "statuses=[200, 200, 200, 200, 200, 200, 200, 200, 200, 201] distinct_orders=1"
+ },
+ {
+  "case": "stock decremented once by same-key burst",
+  "sent": "GET inventory",
+  "observed": 200,
+  "expected": [
+   200
+  ],
+  "pass": true,
+  "note": "available=2 replay_flags=['false', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true']"
+ },
+ {
+  "case": "cross-customer same key does not replay other's order",
+  "sent": "customer2 POST /orders with customer1 key",
+  "observed": 201,
+  "expected": [
+   201
+  ],
+  "pass": true,
+  "note": "status=201 leaked=False replayed=false"
+ },
+ {
+  "case": "12 parallel buyers for last unit -> exactly 1 success, no 5xx",
+  "sent": "12x POST /orders distinct keys",
+  "observed": 201,
+  "expected": [
+   201
+  ],
+  "pass": true,
+  "note": "statuses=[201, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409] available_after=0"
+ },
+ {
+  "case": "sold-out purchase rejected",
+  "sent": "POST /orders after sellout",
+  "observed": 409,
+  "expected": [
+   409
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Insufficient capacity\"}"
+ },
+ {
+  "case": "ticket lists separated per customer",
+  "sent": "GET /me/tickets x2",
+  "observed": 200,
+  "expected": [
+   200
+  ],
+  "pass": true,
+  "note": "c1_total=4 c2_total=1"
+ },
+ {
+  "case": "unpublish event with no sales",
+  "sent": "POST unpublish",
+  "observed": 200,
+  "expected": [
+   200
+  ],
+  "pass": true,
+  "note": "{\"id\":\"d7b62dda-b541-4072-a195-3083610df483\",\"owner_id\":\"f843c420-5e87-4a81-85c5"
+ },
+ {
+  "case": "purchase on UNPUBLISHED event rejected",
+  "sent": "POST /orders unpublished",
+  "observed": 403,
+  "expected": [
+   403,
+   404,
+   409
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Event is not available\"}"
+ },
+ {
+  "case": "gateway blocks GET /api/v1/internal/auth/introspect",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks GET /api/v1/internal/sales/availability",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks PUT /api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/provision",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks POST /api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/commands",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks POST /api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/close-without-sales",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks GET /api/v1/auth/../internal/auth/introspect",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks GET /api/v1/auth/%2e%2e/internal/auth/introspect",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks GET /api/v1/auth/..%2finternal/auth/introspect",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks GET /api/v1//internal/auth/introspect",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks GET /api/v1/events/x/../../internal/sales/availability",
+  "sent": "with real internal token header",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks GET /api/v1/%69nternal/auth/introspect",
+  "sent": "",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Not found\"}"
+ },
+ {
+  "case": "gateway blocks GET /openapi.json",
+  "sent": "",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "<html>\r <head><title>404 Not Found</title></head>\r <body>\r <"
+ },
+ {
+  "case": "gateway blocks GET /docs",
+  "sent": "",
+  "observed": 404,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "<html>\r <head><title>404 Not Found</title></head>\r <body>\r <"
+ },
+ {
+  "case": "gateway blocks GET /api/v1/openapi.json",
+  "sent": "",
+  "observed": 503,
+  "expected": [
+   404,
+   503
+  ],
+  "pass": true,
+  "note": "{\"detail\":\"Route not available in independent services\"}"
+ },
+ {
+  "case": "gateway overrides client X-Request-ID",
+  "sent": "X-Request-ID: qa-spoofed-id",
+  "observed": 200,
+  "expected": [
+   200
+  ],
+  "pass": true,
+  "note": "returned=5d99383a7e4587be31165aace11f47cf status=409"
+ }
+]

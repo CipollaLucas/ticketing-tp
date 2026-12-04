@@ -20,6 +20,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ticketing_service.http_audit import correlation_id
 from ticketing_service.inventory import SeatSpec, ZoneSpec, validate_seat, validate_zone
 from ticketing_service.inventory_http import (
     NO_STORE,
@@ -30,6 +31,8 @@ from ticketing_service.inventory_http import (
 from ticketing_service.persistence import SaleGateRow, SeatRow, ZoneRow
 from ticketing_service.purchase_admission import valid_service_url
 from ticketing_service.settings import settings
+
+UNAUTHENTICATED = {**NO_STORE, "WWW-Authenticate": "Bearer"}
 
 router = APIRouter(prefix="/api/v1", tags=["Zone configuration"])
 bearer = HTTPBearer(auto_error=False)
@@ -102,8 +105,10 @@ class DraftOwnerVerifier:
                 )
         except httpx.RequestError as error:
             raise HTTPException(503, "Events verification unavailable", headers=NO_STORE) from error
-        if response.status_code in {401, 403}:
-            raise HTTPException(response.status_code, "Access denied", headers=NO_STORE)
+        if response.status_code == 401:
+            raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
+        if response.status_code == 403:
+            raise HTTPException(403, "Access denied", headers=NO_STORE)
         if response.status_code == 404:
             raise HTTPException(404, "Draft event unavailable", headers=NO_STORE)
         if response.status_code != 200:
@@ -227,12 +232,8 @@ def create_zone(
     if not settings.zone_configuration_enabled:
         raise HTTPException(404, "Not found", headers=NO_STORE)
     if credentials is None:
-        raise HTTPException(401, "Invalid or expired credentials", headers=NO_STORE)
-    verified.require_owner_draft(
-        event_id,
-        credentials.credentials,
-        request.headers.get("X-Request-ID"),
-    )
+        raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
+    verified.require_owner_draft(event_id, credentials.credentials, correlation_id(request))
     result = insert_zone(db, event_id, payload)
     response.headers["Cache-Control"] = "no-store"
     return result

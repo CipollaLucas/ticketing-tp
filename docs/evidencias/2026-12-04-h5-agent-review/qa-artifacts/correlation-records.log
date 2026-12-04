@@ -1,0 +1,9 @@
+== h5-gateway
+request_id=9a951eacdc895a043a21e98e7b939533 method=POST path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/publish status=200 request_time=0.110 upstream_time=0.109
+== h3-identity
+request_id=9a951eacdc895a043a21e98e7b939533 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.94
+== h3-events
+request_id=9a951eacdc895a043a21e98e7b939533 method=POST path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/publish status=200 duration_ms=108.65
+== h4-ticketing
+request_id=9a951eacdc895a043a21e98e7b939533 method=PUT path=/api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/provision status=200 duration_ms=3.76
+request_id=9a951eacdc895a043a21e98e7b939533 method=POST path=/api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/commands status=200 duration_ms=54.57

@@ -31,6 +31,8 @@ A real H5 Gateway smoke now captures the X-Request-ID of a successful event publ
 
 Per-service HTTP audit loggers have explicit INFO levels and a stream handler so audit messages are emitted in Docker stdout/stderr even when Python root logging remains at WARNING. Handler propagation remains enabled for existing unit tests.
 
-This verifies one fully correlated published-event journey, not all possible internal RPCs, browser UI, or durable centralized audit storage. In particular, Ticketing public-event lookups from purchase admission do not yet forward the original request ID and are **not** covered by this publish-only proof. Do not claim universal trace propagation until those paths are tested.
+This verifies one fully correlated published-event journey, not all possible internal RPCs, browser UI, or durable centralized audit storage.
+
+**Purchase correlation (2026-12-04, `h5-review-conditions`, finding F-003).** Ticketing now forwards the correlation ID its audit middleware logs (the sanitized incoming `X-Request-ID`, or a generated one) to Identity and Events: on purchase admission, public inventory reads and zone creation. Before this change, the purchase's Events hop was not correlated, and Identity received the raw header. The smoke prints `H5_PURCHASE_TRACE_ID` for the first purchase, and the CI verifier requires that ID with a duration in the Gateway, Identity, Events and Ticketing logs. Other internal calls are not traced end to end; do not claim universal trace propagation.
 
 The new CI check uses only the H5 disposable Docker project, never a production log or database. Test output prints the correlation ID, not authentication secrets.
