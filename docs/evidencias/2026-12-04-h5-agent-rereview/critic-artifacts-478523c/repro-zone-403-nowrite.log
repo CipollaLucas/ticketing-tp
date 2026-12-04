@@ -1,0 +1,3 @@
+PASS Events 401 -> 401 {'detail': 'Invalid or expired credentials'} WWW-Authenticate='Bearer'
+PASS Events 403 -> 403 {'detail': 'Access denied'} WWW-Authenticate=None
+PASS (zones, sale_gates) (12, 14) -> (12, 14)

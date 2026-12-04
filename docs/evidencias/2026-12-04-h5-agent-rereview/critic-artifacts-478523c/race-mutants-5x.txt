@@ -1,0 +1,15 @@
+real run1: 3 passed in 0.81s
+real run2: 3 passed in 0.74s
+real run3: 3 passed in 0.76s
+real run4: 3 passed in 0.76s
+real run5: 3 passed in 0.77s
+gate run1: 2 failed, 1 passed in 0.87s
+gate run2: 2 failed, 1 passed in 0.84s
+gate run3: 2 failed, 1 passed in 0.85s
+gate run4: 2 failed, 1 passed in 0.84s
+gate run5: 2 failed, 1 passed in 0.88s
+zone run1: 1 failed, 2 passed in 0.83s
+zone run2: 1 failed, 2 passed in 0.81s
+zone run3: 1 failed, 2 passed in 0.81s
+zone run4: 1 failed, 2 passed in 0.76s
+zone run5: 1 failed, 2 passed in 0.86s

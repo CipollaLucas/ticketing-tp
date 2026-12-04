@@ -1,0 +1,110 @@
+diff --git a/openspec/changes/h5-review-conditions/design.md b/openspec/changes/h5-review-conditions/design.md
+index 7df5cbe..7c99fa7 100644
+--- a/openspec/changes/h5-review-conditions/design.md
++++ b/openspec/changes/h5-review-conditions/design.md
+@@ -124,7 +124,7 @@ The seeded customer that later buys tickets is never touched.
+ 
+ ### D7. Stack on #110
+ 
+-This branch starts from `chore/stage-i-openspec-closure` (#110), because the H5 delta restructure and the strict OpenSpec CI job live there. The PR targets that branch until #110 merges, and is then rebased onto `main`.
++This branch starts from `chore/stage-i-openspec-closure` (#110), because the H5 delta restructure and the strict OpenSpec CI job live there. The PR targets `main`, because CI only runs for PRs to `main`, so its diff includes #110's commits until #110 merges; it is then rebased onto `main`.
+ 
+ ## Risks / Trade-offs
+ 
+diff --git a/openspec/changes/h5-review-conditions/tasks.md b/openspec/changes/h5-review-conditions/tasks.md
+index 1e22585..982c3f5 100644
+--- a/openspec/changes/h5-review-conditions/tasks.md
++++ b/openspec/changes/h5-review-conditions/tasks.md
+@@ -47,14 +47,14 @@
+ ## 6. Verification, re-review and acceptance
+ 
+ - [x] 6.1 Run Ruff, mypy and `pytest -q -rs` in `services/ticketing` with `TEST_POSTGRES_URL`, then the local H5 stack (smoke, correlation check, Chromium UAT). Verify that all pass and record the commands and results in the PR. Local: `ruff check .` and `mypy ticketing_service` pass; `pytest -q -rs` with PostgreSQL 16 gives 126 passed. H5 stack: [run 47387776577](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47387776577) passed 12/12, including the smoke, the publish and purchase correlation and the Chromium UAT.
+-- [ ] 6.2 Open the PR (base `chore/stage-i-openspec-closure` until #110 merges) with "Closes #112, #33, #34", and verify that its CI run is green.
+-- [ ] 6.3 Dispatch the orq-lite `critic` and `qa` re-reviews on the PR head. The two agents run independently, with the #112 conditions and the mutants. Verify that both `review-result@2` files pass `orq-lite flow check-result`, and save the reports under `docs/evidencias/2026-12-04-h5-agent-rereview/`.
+-- [ ] 6.4 If both reviews accept, update the following and verify that the decision record shows the new decisions and that no doc still says H5 is waiting on #112:
++- [x] 6.2 Open the PR (base `chore/stage-i-openspec-closure` until #110 merges) with "Closes #112, #33, #34", and verify that its CI run is green. PR [#115](https://github.com/CipollaLucas/ticketing-tp/pull/115), opened against `main` instead, because CI only runs for PRs to `main`; its diff includes #110's commits until #110 merges. CI on `7bc4e17`: [run 47388276636](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47388276636), 12/12 green.
++- [x] 6.3 Dispatch the orq-lite `critic` and `qa` re-reviews on the PR head. The two agents run independently, with the #112 conditions and the mutants. Verify that both `review-result@2` files pass `orq-lite flow check-result`, and save the reports under `docs/evidencias/2026-12-04-h5-agent-rereview/`. Done at `7bc4e17`: technical ACCEPT BOUNDED H5 WITH CONDITIONS (`warn`), QA ACCEPT BOUNDED H5 (`approve`); both files `valid`.
++- [x] 6.4 If both reviews accept, update the following and verify that the decision record shows the new decisions and that no doc still says H5 is waiting on #112:
+   - `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`: formal decision rows, checklist and archive line;
+   - `README.md`;
+   - `docs/BITACORA.md`.
+ 
+-  If either review does not accept, record the result, leave H5 active and stop before 7.
++  If either review does not accept, record the result, leave H5 active and stop before 7. Both accepted. The technical review's conditions are recorded in the decision record; the zone-creation challenge it asked for was added in `3a4d480`.
+ 
+ ## 7. Archive H5 and the umbrella change
+ 
+diff --git a/services/ticketing/tests/test_zone_configuration_http.py b/services/ticketing/tests/test_zone_configuration_http.py
+index ec2f5d4..2dbb078 100644
+--- a/services/ticketing/tests/test_zone_configuration_http.py
++++ b/services/ticketing/tests/test_zone_configuration_http.py
+@@ -142,7 +142,9 @@ def test_disabled_or_missing_bearer_cannot_write(scenario, monkeypatch):
+     monkeypatch.setattr(settings, "zone_configuration_enabled", False)
+     assert post(client, event_id, general()).status_code == 404
+     monkeypatch.setattr(settings, "zone_configuration_enabled", True)
+-    assert post(client, event_id, general(), token=False).status_code == 401
++    missing = post(client, event_id, general(), token=False)
++    assert missing.status_code == 401
++    assert missing.headers["www-authenticate"] == "Bearer"
+     assert owner.calls == []
+     with Session(engine) as db:
+         assert db.scalars(select(ZoneRow)).all() == []
+@@ -199,3 +201,23 @@ def test_zone_creation_forwards_the_sanitized_correlation_id(scenario):
+     assert unsafe.status_code == 201, unsafe.text
+     assert owner.request_ids == ["zone-trace", unsafe.headers["x-request-id"]]
+     assert "bad id" not in owner.request_ids
++
++
++@pytest.mark.parametrize("status", [401, 403])
++def test_events_rejection_maps_to_challenge_only_for_401(monkeypatch, status):
++    import httpx
++
++    from ticketing_service.zone_configuration_http import DraftOwnerVerifier
++
++    monkeypatch.setattr(settings, "events_service_url", "http://events:8002")
++    verifier = DraftOwnerVerifier(
++        transport=httpx.MockTransport(lambda request: httpx.Response(status))
++    )
++    with pytest.raises(HTTPException) as error:
++        verifier.require_owner_draft(uuid4(), "token", "zone-trace")
++    assert error.value.status_code == status
++    headers = error.value.headers or {}
++    if status == 401:
++        assert headers.get("WWW-Authenticate") == "Bearer"
++    else:
++        assert "WWW-Authenticate" not in headers
+diff --git a/services/ticketing/ticketing_service/zone_configuration_http.py b/services/ticketing/ticketing_service/zone_configuration_http.py
+index ebb555b..a0ebd45 100644
+--- a/services/ticketing/ticketing_service/zone_configuration_http.py
++++ b/services/ticketing/ticketing_service/zone_configuration_http.py
+@@ -32,6 +32,8 @@ from ticketing_service.persistence import SaleGateRow, SeatRow, ZoneRow
+ from ticketing_service.purchase_admission import valid_service_url
+ from ticketing_service.settings import settings
+ 
++UNAUTHENTICATED = {**NO_STORE, "WWW-Authenticate": "Bearer"}
++
+ router = APIRouter(prefix="/api/v1", tags=["Zone configuration"])
+ bearer = HTTPBearer(auto_error=False)
+ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+@@ -103,8 +105,10 @@ class DraftOwnerVerifier:
+                 )
+         except httpx.RequestError as error:
+             raise HTTPException(503, "Events verification unavailable", headers=NO_STORE) from error
+-        if response.status_code in {401, 403}:
+-            raise HTTPException(response.status_code, "Access denied", headers=NO_STORE)
++        if response.status_code == 401:
++            raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
++        if response.status_code == 403:
++            raise HTTPException(403, "Access denied", headers=NO_STORE)
+         if response.status_code == 404:
+             raise HTTPException(404, "Draft event unavailable", headers=NO_STORE)
+         if response.status_code != 200:
+@@ -228,7 +232,7 @@ def create_zone(
+     if not settings.zone_configuration_enabled:
+         raise HTTPException(404, "Not found", headers=NO_STORE)
+     if credentials is None:
+-        raise HTTPException(401, "Invalid or expired credentials", headers=NO_STORE)
++        raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
+     verified.require_owner_draft(event_id, credentials.credentials, correlation_id(request))
+     result = insert_zone(db, event_id, payload)
+     response.headers["Cache-Control"] = "no-store"
