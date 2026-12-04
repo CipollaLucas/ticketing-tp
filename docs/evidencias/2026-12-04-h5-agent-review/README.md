@@ -4,7 +4,7 @@ Change: `stage-i-openspec-closure`, task 4.9. This folder holds the technical an
 
 ## Who reviewed and how
 
-- **Reviewers:** two AI agents (Claude Opus 5.5), requested by the team. They are not human team members. Whether these reviews satisfy the "independent technical/QA reviewers" of the decision record is a team decision.
+- **Reviewers:** two AI agents (Claude Opus 5.5), requested by the team. They are not human team members. On 2026-12-04 the team (jansaldo) decided that these reviews count as the "independent technical/QA reviewers" of the decision record.
 - **Roles:** the `critic` role (technical review) and the `qa` role from the orq-lite governed pack ([prompts](https://github.com/collectiveai-team/orquesta-lite/tree/main/examples/governed-pack/pack-v6/prompts)). Each agent got its role contract, the decision record and pointers to code, CI and documents.
 - **Independence:** the agents ran in parallel and did not see each other's work. They were told not to use the project owner's acceptance of 2026-11-25 or PR #110 as evidence.
 - **Reviewed revision:** `main` at `ca40c925c7ff23d4410396810d5db32f0dd764a2` (PR #109), from a `git archive` snapshot. Both reviewers checked that the snapshot matched the commit.

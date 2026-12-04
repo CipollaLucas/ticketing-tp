@@ -52,7 +52,7 @@ The exact PR/run ledger is in `docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md`; do not cit
 | Test/QA reviewer | AI agent (Claude Opus 5.5) in the orq-lite `qa` role; not a human team member | 2026-12-04 | ACCEPT BOUNDED H5 WITH CONDITIONS (F-QA-01 to F-QA-03 fixed or recorded as known limitations). [Report](evidencias/2026-12-04-h5-agent-review/qa-review.md) |
 | Project/team owner (user's explicit approval) | Lucas Cipolla | 2026-11-25 | ACCEPT BOUNDED H5, with documented exclusions; NOT a production approval |
 
-The two reviewer rows were copied from the agents' reports by the session that ran them. Whether AI-agent reviews satisfy the independent review this record asks for is a team decision.
+The two reviewer rows were copied from the agents' reports by the session that ran them. On 2026-12-04 the team (jansaldo) decided that these AI-agent reviews count as the independent technical and QA review this record asks for: part of the assignment's goal is to learn to delegate development-lifecycle tasks to agents with good judgment.
 
 **Project-owner scoped architecture acceptance:** APPROVED 2026-11-25. AI technical review: REQUIRE MORE TESTS. AI QA review: ACCEPT WITH CONDITIONS (2026-12-04).  
 **OpenSpec H5 archive:** NOT ARCHIVED. It waits for F-001 and the archive conditions in [#112](https://github.com/CipollaLucas/ticketing-tp/issues/112).  
