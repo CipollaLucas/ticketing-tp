@@ -1,0 +1,130 @@
+F-001 lock-mutant runs for the rewritten race tests (h5-review-conditions, tasks 1.1-1.4)
+==========================================================================================
+
+Date: 2026-12-04 (45 pytest runs, 15 per configuration, between 14:28:39 and 14:29:39 -03:00)
+Branch / tree: wip/f001-race-tests (based on fix/h5-review-conditions 78b0414), uncommitted tree
+  with the new helper services/ticketing/tests/lock_wait.py and the rewritten tests.
+PostgreSQL: docker image postgres:16-alpine
+  (postgres@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea),
+  server "PostgreSQL 16.15", disposable container h5rc-f001-pg on 127.0.0.1:55481.
+Python 3.12.13 venv: `uv venv --python 3.12` + `uv pip install -e 'services/ticketing[dev]'`.
+  Resolved: fastapi 0.165.1, starlette 1.10.0, sqlalchemy 2.1.9, psycopg 3.3.9, alembic 1.20.1,
+  pytest 9.2.0, ruff 0.17.6, mypy 1.20.2.
+  Environment note: with the freshly resolved opentelemetry-api 1.46.0, fastapi 0.165.1's
+  telemetry calls `_logs.get_logger()` with arguments that version no longer accepts, and 68
+  TestClient-based tests failed with `TypeError: get_logger() takes 1 positional argument ...`
+  before any change of ours. The venv was pinned to opentelemetry-api==1.45.0 (venv only, no
+  repository change); the unmodified tree then gave `117 passed`.
+Environment for every run:
+  TEST_POSTGRES_URL=postgresql+psycopg://postgres:<password>@127.0.0.1:55481/postgres
+  DATABASE_URL=<same as TEST_POSTGRES_URL>
+
+Mutants (lock-mutants.diff in this folder; each one applied alone to a scratch copy):
+  gate: remove `.with_for_update()` from the sale_gates select in
+        SqlAlchemyPurchaseUnitOfWork.allocate (ticketing_service/purchase_persistence.py:56).
+  zone: remove `.with_for_update()` from the sale_gates select in insert_zone
+        (ticketing_service/zone_configuration_http.py:176).
+Scratch copies (outside the worktree; worktree code under test never edited):
+  rsync -a services/ticketing  <scratch>/f001-mut-gate/services/   (same for f001-mut-zone)
+  cd <scratch>/f001-mut-gate && git apply --include='services/ticketing/ticketing_service/purchase_persistence.py' lock-mutants.diff
+  cd <scratch>/f001-mut-zone && git apply --include='services/ticketing/ticketing_service/zone_configuration_http.py' lock-mutants.diff
+Import check: each run used PYTHONPATH=<copy>/services/ticketing, cwd=<copy>/services/ticketing,
+  and a one-line pytest plugin that prints sys.modules["ticketing_service"].__file__ at the end
+  of the session. All 15 runs of each configuration imported the intended copy:
+    real -> <worktree>/services/ticketing/ticketing_service/__init__.py
+    gate -> <scratch>/f001-mut-gate/services/ticketing/ticketing_service/__init__.py
+    zone -> <scratch>/f001-mut-zone/services/ticketing/ticketing_service/__init__.py
+  inspect.getsource() on the imported modules: allocate has 2 FOR UPDATE (gate + zone rows) on
+  real and zone, 1 on gate; insert_zone has 1 FOR UPDATE on real and gate, 0 on zone.
+
+Command per run (15 runs per configuration, from <copy>/services/ticketing):
+  python -m pytest -q -rA -p f001_where -p no:cacheprovider \
+    "tests/test_purchase_postgres.py::test_purchase_holds_same_gate_lock_until_commit_before_close" \
+    "tests/test_purchase_postgres.py::test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open" \
+    "tests/test_zone_publish_race_postgres.py::test_gate_open_wins_over_zone_creation_without_reset"
+
+Results (passed / failed out of 15 runs)
+----------------------------------------
+test                                                                       real    gate mutant   zone mutant
+test_purchase_holds_same_gate_lock_until_commit_before_close               15 / 0   0 / 15       15 / 0
+test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open     15 / 0   0 / 15       15 / 0
+test_gate_open_wins_over_zone_creation_without_reset                       15 / 0   15 / 0        0 / 15
+
+Every mutant failure (30 under gate, 15 under zone) was raised by the lock-wait probe
+(tests/lock_wait.py:66), before the holder was released; none came from a final-state assertion.
+
+Sample failure, gate mutant (run 01, test_purchase_holds_same_gate_lock_until_commit_before_close):
+  tests/test_purchase_postgres.py:178 -> tests/lock_wait.py:66
+  AssertionError: Competitor (backend PID 300) returned without ever waiting on a PostgreSQL lock
+  while the holder was paused: the sale-gate row lock (SELECT ... FROM sale_gates ... FOR UPDATE)
+  is missing or is not held across the race
+  (test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open failed with the same
+  message in every gate run, e.g. run 01: backend PID 303, tests/test_purchase_postgres.py:272.)
+
+Sample failure, zone mutant (run 01, test_gate_open_wins_over_zone_creation_without_reset):
+  tests/test_zone_publish_race_postgres.py:70 -> tests/lock_wait.py:66
+  AssertionError: Competitor (backend PID 442) returned without ever waiting on a PostgreSQL lock
+  while the holder was paused: the sale-gate row lock (SELECT ... FROM sale_gates ... FOR UPDATE)
+  is missing or is not held across the race
+
+What the competitor waits on (real code, one-off diagnostic script outside the repo, same
+scenarios, pg_locks + pg_blocking_pids() read while the probe reported the wait):
+  close:         transactionid ShareLock granted=false; tuple lock on sale_gates granted=true;
+                 pg_blocking_pids() contains the paused purchase's backend PID.
+  zone creation: transactionid ShareLock granted=false; tuple lock on sale_gates granted=true;
+                 pg_blocking_pids() contains the paused opener's backend PID.
+  That is the row-lock wait on the sale_gates row held FOR UPDATE by the paused transaction.
+
+Real-code checks (worktree, from services/ticketing, same environment):
+  ruff check .            -> All checks passed!
+  mypy ticketing_service  -> Success: no issues found in 21 source files
+  pytest -q -rs           -> 119 passed, 1 warning (117 before + 2 new probe tests)
+  Without TEST_POSTGRES_URL the PostgreSQL modules skip cleanly (10 skipped for the 3 files).
+
+Raw per-run summary lines (last line of each pytest run)
+--------------------------------------------------------
+real run 01: 3 passed in 0.82s
+real run 02: 3 passed in 0.82s
+real run 03: 3 passed in 0.77s
+real run 04: 3 passed in 0.81s
+real run 05: 3 passed in 0.78s
+real run 06: 3 passed in 0.80s
+real run 07: 3 passed in 0.80s
+real run 08: 3 passed in 0.75s
+real run 09: 3 passed in 0.76s
+real run 10: 3 passed in 0.82s
+real run 11: 3 passed in 0.78s
+real run 12: 3 passed in 0.80s
+real run 13: 3 passed in 0.79s
+real run 14: 3 passed in 0.77s
+real run 15: 3 passed in 0.77s
+gate run 01: 2 failed, 1 passed in 0.85s
+gate run 02: 2 failed, 1 passed in 0.89s
+gate run 03: 2 failed, 1 passed in 0.90s
+gate run 04: 2 failed, 1 passed in 0.87s
+gate run 05: 2 failed, 1 passed in 0.89s
+gate run 06: 2 failed, 1 passed in 0.93s
+gate run 07: 2 failed, 1 passed in 0.88s
+gate run 08: 2 failed, 1 passed in 0.94s
+gate run 09: 2 failed, 1 passed in 0.86s
+gate run 10: 2 failed, 1 passed in 0.79s
+gate run 11: 2 failed, 1 passed in 0.92s
+gate run 12: 2 failed, 1 passed in 0.98s
+gate run 13: 2 failed, 1 passed in 0.91s
+gate run 14: 2 failed, 1 passed in 0.86s
+gate run 15: 2 failed, 1 passed in 0.93s
+zone run 01: 1 failed, 2 passed in 0.85s
+zone run 02: 1 failed, 2 passed in 0.93s
+zone run 03: 1 failed, 2 passed in 0.83s
+zone run 04: 1 failed, 2 passed in 0.85s
+zone run 05: 1 failed, 2 passed in 0.82s
+zone run 06: 1 failed, 2 passed in 0.84s
+zone run 07: 1 failed, 2 passed in 0.84s
+zone run 08: 1 failed, 2 passed in 0.86s
+zone run 09: 1 failed, 2 passed in 0.83s
+zone run 10: 1 failed, 2 passed in 0.80s
+zone run 11: 1 failed, 2 passed in 0.85s
+zone run 12: 1 failed, 2 passed in 0.83s
+zone run 13: 1 failed, 2 passed in 0.84s
+zone run 14: 1 failed, 2 passed in 0.82s
+zone run 15: 1 failed, 2 passed in 0.88s

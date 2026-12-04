@@ -1,0 +1,24 @@
+diff --git a/services/ticketing/ticketing_service/purchase_persistence.py b/services/ticketing/ticketing_service/purchase_persistence.py
+index 4e6ab94..b692944 100644
+--- a/services/ticketing/ticketing_service/purchase_persistence.py
++++ b/services/ticketing/ticketing_service/purchase_persistence.py
+@@ -53,7 +53,6 @@ class SqlAlchemyPurchaseUnitOfWork:
+             .where(
+                 SaleGateRow.event_id == intent.event_id,
+             )
+-            .with_for_update()
+             .execution_options(populate_existing=True)
+         )
+         if gate is None or gate.state != "open":
+diff --git a/services/ticketing/ticketing_service/zone_configuration_http.py b/services/ticketing/ticketing_service/zone_configuration_http.py
+index c154783..8feeaa5 100644
+--- a/services/ticketing/ticketing_service/zone_configuration_http.py
++++ b/services/ticketing/ticketing_service/zone_configuration_http.py
+@@ -173,7 +173,6 @@ def insert_zone(db: Session, event_id: UUID, payload: ZoneInput) -> ZoneResponse
+     gate = db.scalar(
+         select(SaleGateRow)
+         .where(SaleGateRow.event_id == event_id)
+-        .with_for_update()
+         .execution_options(populate_existing=True)
+     )
+     if gate is None or gate.state != "closed":
