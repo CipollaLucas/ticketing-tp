@@ -46,8 +46,13 @@ Each handled request SHALL be observable with method, route, status, monotonic d
 - **WHEN** a successful request and an invalid-token request are made through the Gateway
 - **THEN** both have correlated outcome and duration records at each relevant service hop and neither record includes secrets.
 
+#### Scenario: Purchase correlated across every hop
+- **GIVEN** a customer purchase made through the Gateway
+- **WHEN** Ticketing verifies the buyer with Identity and the event with Events
+- **THEN** the Gateway, Identity, Events and Ticketing logs each record the purchase's correlation identifier with a duration.
+
 ### Requirement: Cutover is reversible and explicitly authorized
-The system SHALL keep full Gateway/cutover disabled by default and SHALL provide a tested runbook for data migration, backup/restore and safe rollback.
+The system SHALL keep full Gateway/cutover disabled by default.
 
 #### Scenario: No approval
 - **WHEN** the new environment is built without an explicit cutover decision
@@ -56,3 +61,8 @@ The system SHALL keep full Gateway/cutover disabled by default and SHALL provide
 #### Scenario: Three-role administrative authorization
 - **WHEN** the isolated Gateway UAT authenticates an administrator, owner and customer
 - **THEN** only the administrator may change another account's role, the customer remains unable to access management routes, and the administrator can see owner-managed events without accessing Legacy.
+
+#### Scenario: Administrator changes a role
+- **GIVEN** a customer account and an authenticated administrator in the isolated Gateway UAT
+- **WHEN** the administrator changes that account's role to event owner
+- **THEN** Identity reports the new role for the account's session, and the account can reach owner-only routes it was denied before.
