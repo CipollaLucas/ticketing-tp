@@ -1,0 +1,10 @@
+PASS: h5-gateway emits correlated publish request and duration
+PASS: h3-identity emits correlated publish request and duration
+PASS: h3-events emits correlated publish request and duration
+PASS: h4-ticketing emits correlated publish request and duration
+PASS: h5-gateway emits correlated purchase request and duration
+PASS: h3-identity emits correlated purchase request and duration
+PASS: h3-events emits correlated purchase request and duration
+PASS: h4-ticketing emits correlated purchase request and duration
+PASS: H5 publication and purchase correlated across four process logs
+exit=0

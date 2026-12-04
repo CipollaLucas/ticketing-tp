@@ -1,0 +1,4 @@
+PASS: Chromium React UI owner, customer and administrator via isolated H5 Gateway
+PASS: draft, zone, publication, simulated purchase and ticket listing without Legacy
+PASS: administrator changed a role in the UI and Identity reports the new role
+exit=0

@@ -1,0 +1,82 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open ____
+
+    def test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open():
+        assert DB_URL is not None
+        engine = create_engine(DB_URL, pool_size=5)
+        event, zone = setup_event(engine, capacity=2)
+        locked = Event()
+        release = Event()
+        closer_pids: Queue[int] = Queue()
+    
+        class PausedPurchase(SqlAlchemyPurchaseUnitOfWork):
+            def allocate(self, customer_id, key, intent):
+                result = super().allocate(customer_id, key, intent)
+                locked.set()
+                assert release.wait(timeout=10)
+                return result
+    
+        def purchase_before_close():
+            with Session(engine) as db:
+                return purchase_tickets(
+                    PurchaseIntent(event, (TicketSelection(zone, 1),)),
+                    uuid4(),
+                    "purchase-first",
+                    PausedPurchase(db),
+                )
+    
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                buyer = pool.submit(purchase_before_close)
+                try:
+                    assert locked.wait(timeout=10)
+                    closer = pool.submit(
+                        report_pid_then_run,
+                        engine,
+                        closer_pids,
+                        lambda db: no_sales_close_in(db, event),
+                    )
+                    # The no-sales close must queue behind the purchase's gate
+                    # row lock, so it can only decide after the purchase commits.
+>                   wait_until_waiting_on_lock(
+                        engine, reported_pid(closer_pids), competitor=closer
+                    )
+
+tests/test_purchase_postgres.py:272: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+engine = Engine(postgresql+psycopg://postgres:***@127.0.0.1:55491/postgres)
+pid = 243, timeout = 10.0, interval = 0.05
+competitor = <Future at 0x73faf5fbf560 state=finished returned GateState>
+
+    def wait_until_waiting_on_lock(
+        engine: Engine,
+        pid: int,
+        timeout: float = 10.0,
+        interval: float = 0.05,
+        competitor: Future[Any] | None = None,
+    ) -> None:
+        """Return once backend ``pid`` waits on a lock; raise AssertionError otherwise."""
+        deadline = monotonic() + timeout
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            while True:
+                waiting = conn.execute(
+                    text("SELECT 1 FROM pg_locks WHERE pid = :pid AND NOT granted LIMIT 1"),
+                    {"pid": pid},
+                ).first()
+                if waiting is not None:
+                    return
+                if competitor is not None and competitor.done():
+                    failure = competitor.exception()
+                    outcome = "returned" if failure is None else f"raised {failure!r}"
+>                   raise AssertionError(
+                        f"Competitor (backend PID {pid}) {outcome} without ever waiting on a "
+                        f"PostgreSQL lock while the holder was paused: {MISSING_GATE_LOCK}"
+                    )
+E                   AssertionError: Competitor (backend PID 243) returned without ever waiting on a PostgreSQL lock while the holder was paused: the sale-gate row lock (SELECT ... FROM sale_gates ... FOR UPDATE) is missing or is not held across the race
+
+tests/lock_wait.py:66: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_purchase_postgres.py::test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open
+1 failed in 0.48s

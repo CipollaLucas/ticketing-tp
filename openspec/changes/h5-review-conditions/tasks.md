@@ -47,14 +47,14 @@
 ## 6. Verification, re-review and acceptance
 
 - [x] 6.1 Run Ruff, mypy and `pytest -q -rs` in `services/ticketing` with `TEST_POSTGRES_URL`, then the local H5 stack (smoke, correlation check, Chromium UAT). Verify that all pass and record the commands and results in the PR. Local: `ruff check .` and `mypy ticketing_service` pass; `pytest -q -rs` with PostgreSQL 16 gives 126 passed. H5 stack: [run 47387776577](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47387776577) passed 12/12, including the smoke, the publish and purchase correlation and the Chromium UAT.
-- [ ] 6.2 Open the PR (base `chore/stage-i-openspec-closure` until #110 merges) with "Closes #112, #33, #34", and verify that its CI run is green.
-- [ ] 6.3 Dispatch the orq-lite `critic` and `qa` re-reviews on the PR head. The two agents run independently, with the #112 conditions and the mutants. Verify that both `review-result@2` files pass `orq-lite flow check-result`, and save the reports under `docs/evidencias/2026-12-04-h5-agent-rereview/`.
-- [ ] 6.4 If both reviews accept, update the following and verify that the decision record shows the new decisions and that no doc still says H5 is waiting on #112:
+- [x] 6.2 Open the PR (base `chore/stage-i-openspec-closure` until #110 merges) with "Closes #112, #33, #34", and verify that its CI run is green. PR [#115](https://github.com/CipollaLucas/ticketing-tp/pull/115), opened against `main` instead, because CI only runs for PRs to `main`; its diff includes #110's commits until #110 merges. CI on `7bc4e17`: [run 47388276636](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47388276636), 12/12 green.
+- [x] 6.3 Dispatch the orq-lite `critic` and `qa` re-reviews on the PR head. The two agents run independently, with the #112 conditions and the mutants. Verify that both `review-result@2` files pass `orq-lite flow check-result`, and save the reports under `docs/evidencias/2026-12-04-h5-agent-rereview/`. Done at `7bc4e17`: technical ACCEPT BOUNDED H5 WITH CONDITIONS (`warn`), QA ACCEPT BOUNDED H5 (`approve`); both files `valid`.
+- [x] 6.4 If both reviews accept, update the following and verify that the decision record shows the new decisions and that no doc still says H5 is waiting on #112:
   - `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`: formal decision rows, checklist and archive line;
   - `README.md`;
   - `docs/BITACORA.md`.
 
-  If either review does not accept, record the result, leave H5 active and stop before 7.
+  If either review does not accept, record the result, leave H5 active and stop before 7. Both accepted. The technical review's conditions are recorded in the decision record; the zone-creation challenge it asked for was added in `3a4d480`.
 
 ## 7. Archive H5 and the umbrella change
 

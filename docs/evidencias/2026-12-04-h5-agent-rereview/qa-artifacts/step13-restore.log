@@ -1,0 +1,15 @@
+BACKUP identity: 6627 bytes, sha256=aaa9023d45a1
+BACKUP events: 9075 bytes, sha256=0195a3c1e745
+BACKUP ticketing: 21041 bytes, sha256=50c21c9ebeb1
+VERIFY identity: restoring archive into temporary offline PostgreSQL
+VERIFY identity: checking restored table counts
+RESTORE identity: PASS, offline and network-isolated
+VERIFY events: restoring archive into temporary offline PostgreSQL
+VERIFY events: checking restored table counts
+RESTORE events: PASS, offline and network-isolated
+VERIFY ticketing: restoring archive into temporary offline PostgreSQL
+VERIFY ticketing: checking restored table counts
+RESTORE ticketing: PASS, offline and network-isolated
+PASS: three independently restored PostgreSQL databases, no production access
+PASS: source Events/Ticketing purchase references verified
+exit=0

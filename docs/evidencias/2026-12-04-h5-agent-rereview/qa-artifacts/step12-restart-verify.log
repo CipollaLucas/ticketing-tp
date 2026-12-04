@@ -1,0 +1,4 @@
+PASS: Identity login and Events inventory after app restarts
+PASS: Ticketing order and ticket survived app restarts
+PASS: identical key replayed one order; stock not decremented twice
+exit=0

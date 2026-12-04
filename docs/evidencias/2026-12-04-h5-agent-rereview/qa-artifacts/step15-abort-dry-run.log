@@ -1,0 +1,5 @@
+PASS: pre-write synthetic abort is safe
+PASS: real H5 confirmed ticket blocks unreconciled Legacy rollback
+PASS: even simulated matching records still require independent review
+NO ROUTING CHANGES OR LEGACY WRITES PERFORMED
+exit=0

@@ -124,7 +124,7 @@ The seeded customer that later buys tickets is never touched.
 
 ### D7. Stack on #110
 
-This branch starts from `chore/stage-i-openspec-closure` (#110), because the H5 delta restructure and the strict OpenSpec CI job live there. The PR targets that branch until #110 merges, and is then rebased onto `main`.
+This branch starts from `chore/stage-i-openspec-closure` (#110), because the H5 delta restructure and the strict OpenSpec CI job live there. The PR targets `main`, because CI only runs for PRs to `main`, so its diff includes #110's commits until #110 merges; it is then rebased onto `main`.
 
 ## Risks / Trade-offs
 

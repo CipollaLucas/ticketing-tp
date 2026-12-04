@@ -1,0 +1,12 @@
+PASS OUTAGE pre-outage purchase K1 | observed: 201 | expected: 201
+PASS OUTAGE new purchase K2 fails closed while Events is stopped | observed: [503, 'Events unavailable'] | expected: 503
+PASS OUTAGE no order/ticket rows written during outage | observed: {'before': {'orders': 13, 'tickets': 13, 'order_items': 13}, 'during': {'orders': 13, 'tickets': 13, 'order_items': 13}} | expected: equal
+PASS OUTAGE replay K1 during outage returns same order | observed: [200, True, 'true'] | expected: [200, True, 'true']
+PASS OUTAGE /me/tickets still served by Ticketing | observed: 200 | expected: 200
+PASS OUTAGE Events catalog unavailable through Gateway (observed only) | observed: [504, '<html>\r <head><title>504 Gateway Time-ou'] | expected: 5xx
+PASS OUTAGE retry K2 after recovery creates the order | observed: [201, 'false'] | expected: [201, 'false']
+PASS OUTAGE replay K2 after recovery returns same order | observed: [200, True] | expected: [200, True]
+PASS OUTAGE exactly one new order after recovery | observed: {'before': {'orders': 13, 'tickets': 13, 'order_items': 13}, 'after': {'orders': 14, 'tickets': 14, 'order_items': 14}} | expected: +1 order
+PASS OUTAGE stock 5 -> 3 (K1 + K2 only) | observed: 3 | expected: 3
+TOTAL 10 FAILED 0
+exit=0

@@ -1,0 +1,625 @@
+{
+ "results": [
+  {
+   "case": "F-QA-01 precondition: fresh customer token works before logout",
+   "pass": true,
+   "observed": 200,
+   "expected": 200
+  },
+  {
+   "case": "F-QA-01 precondition: logout revokes session",
+   "pass": true,
+   "observed": 204,
+   "expected": 204
+  },
+  {
+   "case": "F-QA-01 reference: Identity /auth/me with revoked token",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ]
+  },
+  {
+   "case": "F-QA-01 invalid bearer POST /api/v1/orders",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 invalid bearer POST /api/v1/events/{id}/orders",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 invalid bearer GET /api/v1/me/tickets",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 revoked bearer POST /api/v1/orders",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 revoked bearer POST /api/v1/events/{id}/orders",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 revoked bearer GET /api/v1/me/tickets",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 absent bearer POST /api/v1/orders",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 absent bearer POST /api/v1/events/{id}/orders",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 absent bearer GET /api/v1/me/tickets",
+   "pass": true,
+   "observed": [
+    401,
+    "Bearer"
+   ],
+   "expected": [
+    401,
+    "Bearer"
+   ],
+   "detail": "Invalid or expired credentials"
+  },
+  {
+   "case": "F-QA-01 authenticated event_owner POST /api/v1/orders",
+   "pass": true,
+   "observed": [
+    403,
+    null
+   ],
+   "expected": [
+    403,
+    null
+   ],
+   "detail": "Customer role required"
+  },
+  {
+   "case": "F-QA-01 authenticated event_owner POST /api/v1/events/{id}/orders",
+   "pass": true,
+   "observed": [
+    403,
+    null
+   ],
+   "expected": [
+    403,
+    null
+   ],
+   "detail": "Customer role required"
+  },
+  {
+   "case": "F-QA-01 authenticated event_owner GET /api/v1/me/tickets",
+   "pass": true,
+   "observed": [
+    403,
+    null
+   ],
+   "expected": [
+    403,
+    null
+   ],
+   "detail": "Customer role required"
+  },
+  {
+   "case": "F-QA-01 authenticated administrator POST /api/v1/orders",
+   "pass": true,
+   "observed": [
+    403,
+    null
+   ],
+   "expected": [
+    403,
+    null
+   ],
+   "detail": "Customer role required"
+  },
+  {
+   "case": "F-QA-01 authenticated administrator POST /api/v1/events/{id}/orders",
+   "pass": true,
+   "observed": [
+    403,
+    null
+   ],
+   "expected": [
+    403,
+    null
+   ],
+   "detail": "Customer role required"
+  },
+  {
+   "case": "F-QA-01 authenticated administrator GET /api/v1/me/tickets",
+   "pass": true,
+   "observed": [
+    403,
+    null
+   ],
+   "expected": [
+    403,
+    null
+   ],
+   "detail": "Customer role required"
+  },
+  {
+   "case": "F-QA-01 no stock change from rejected/forbidden calls",
+   "pass": true,
+   "observed": {
+    "before": 5,
+    "after": 5
+   },
+   "expected": "equal"
+  },
+  {
+   "case": "F-QA-01 no order/ticket rows from rejected/forbidden calls",
+   "pass": true,
+   "observed": {
+    "before": {
+     "orders": 2,
+     "tickets": 2,
+     "order_items": 2
+    },
+    "after": {
+     "orders": 2,
+     "tickets": 2,
+     "order_items": 2
+    }
+   },
+   "expected": "equal"
+  },
+  {
+   "case": "F-QA-01 sanity: valid customer buys via /orders and /events/{id}/orders",
+   "pass": true,
+   "observed": [
+    201,
+    201
+   ],
+   "expected": [
+    201,
+    201
+   ]
+  },
+  {
+   "case": "F-QA-02 gateway purchase (own X-Request-ID) -> 201 with returned id",
+   "pass": true,
+   "observed": {
+    "sent": "qa-own-a15d46ece57c4690",
+    "status": 201,
+    "returned": "b0d106a7546f2d9be1b2dc350e2b1da4"
+   },
+   "expected": "201, returned id != sent"
+  },
+  {
+   "case": "F-QA-02 gateway purchase (none X-Request-ID) -> 201 with returned id",
+   "pass": true,
+   "observed": {
+    "sent": null,
+    "status": 201,
+    "returned": "ee68f5d78170708cd49e15139799c60e"
+   },
+   "expected": "201, returned id != sent"
+  },
+  {
+   "case": "F-QA-02 gateway purchase (unsafe X-Request-ID) -> 201 with returned id",
+   "pass": true,
+   "observed": {
+    "sent": "qa unsafe id with spaces",
+    "status": 201,
+    "returned": "a739b7c9029dfbdcc49c68a691a908b1"
+   },
+   "expected": "201, returned id != sent"
+  },
+  {
+   "case": "F-QA-03 fresh account starts as customer",
+   "pass": true,
+   "observed": [
+    200,
+    "customer"
+   ],
+   "expected": [
+    200,
+    "customer"
+   ]
+  },
+  {
+   "case": "F-QA-03 customer denied owner route",
+   "pass": true,
+   "observed": 403,
+   "expected": 403
+  },
+  {
+   "case": "F-QA-03 customer cannot change roles",
+   "pass": true,
+   "observed": 403,
+   "expected": 403
+  },
+  {
+   "case": "F-QA-03 administrator PATCH role -> event_owner",
+   "pass": true,
+   "observed": [
+    200,
+    "event_owner"
+   ],
+   "expected": [
+    200,
+    "event_owner"
+   ]
+  },
+  {
+   "case": "F-QA-03 /auth/me reports event_owner (same session)",
+   "pass": true,
+   "observed": [
+    200,
+    "event_owner"
+   ],
+   "expected": [
+    200,
+    "event_owner"
+   ]
+  },
+  {
+   "case": "F-QA-03 promoted account reaches owner-only /owner/events",
+   "pass": true,
+   "observed": 200,
+   "expected": 200
+  },
+  {
+   "case": "F-QA-03 promoted account (now non-customer) purchase -> 403",
+   "pass": true,
+   "observed": 403,
+   "expected": 403
+  },
+  {
+   "case": "REG 10 parallel same-key purchases -> one order",
+   "pass": true,
+   "observed": {
+    "statuses": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     201
+    ],
+    "distinct_orders": 1,
+    "available_after": 2
+   },
+   "expected": "one 201, rest 200/409, 1 order, stock 3->2"
+  },
+  {
+   "case": "REG stock now 1",
+   "pass": true,
+   "observed": 1,
+   "expected": 1
+  },
+  {
+   "case": "REG 12 parallel buyers for last unit -> exactly one 201, no 5xx, stock 0",
+   "pass": true,
+   "observed": {
+    "statuses": [
+     201,
+     409,
+     409,
+     409,
+     409,
+     409,
+     409,
+     409,
+     409,
+     409,
+     409,
+     409
+    ],
+    "available_after": 0
+   },
+   "expected": "1x201, 11x409, 0"
+  },
+  {
+   "case": "REG DB sold quantity equals capacity (no oversell)",
+   "pass": true,
+   "observed": 3,
+   "expected": 3
+  },
+  {
+   "case": "REG gateway blocks GET /api/v1/internal/auth/introspect",
+   "pass": true,
+   "observed": 404,
+   "expected": "404/503",
+   "body": "{\"detail\":\"Not found\"}"
+  },
+  {
+   "case": "REG gateway blocks GET /api/v1/internal/sales/availability",
+   "pass": true,
+   "observed": 404,
+   "expected": "404/503",
+   "body": "{\"detail\":\"Not found\"}"
+  },
+  {
+   "case": "REG gateway blocks POST /api/v1/internal/sales/gates/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/commands",
+   "pass": true,
+   "observed": 404,
+   "expected": "404/503",
+   "body": "{\"detail\":\"Not found\"}"
+  },
+  {
+   "case": "REG gateway blocks GET /api/v1/auth/../internal/auth/introspect",
+   "pass": true,
+   "observed": 404,
+   "expected": "404/503",
+   "body": "{\"detail\":\"Not found\"}"
+  },
+  {
+   "case": "REG gateway blocks GET /api/v1/auth/%2e%2e/internal/auth/introspect",
+   "pass": true,
+   "observed": 404,
+   "expected": "404/503",
+   "body": "{\"detail\":\"Not found\"}"
+  },
+  {
+   "case": "REG gateway blocks GET /api/v1//internal/auth/introspect",
+   "pass": true,
+   "observed": 404,
+   "expected": "404/503",
+   "body": "{\"detail\":\"Not found\"}"
+  },
+  {
+   "case": "REG gateway blocks GET /api/v1/%69nternal/auth/introspect",
+   "pass": true,
+   "observed": 404,
+   "expected": "404/503",
+   "body": "{\"detail\":\"Not found\"}"
+  }
+ ],
+ "facts": {
+  "event_id": "a035053d-91b6-46d4-89a8-12f2d1fcc0b0",
+  "fqa01_matrix": [
+   {
+    "token": "invalid",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "invalid",
+    "method": "POST",
+    "path": "/api/v1/events/{id}/orders",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "invalid",
+    "method": "GET",
+    "path": "/api/v1/me/tickets",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "revoked",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "revoked",
+    "method": "POST",
+    "path": "/api/v1/events/{id}/orders",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "revoked",
+    "method": "GET",
+    "path": "/api/v1/me/tickets",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "absent",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "absent",
+    "method": "POST",
+    "path": "/api/v1/events/{id}/orders",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "absent",
+    "method": "GET",
+    "path": "/api/v1/me/tickets",
+    "status": 401,
+    "www_authenticate": "Bearer",
+    "cache_control": "no-store",
+    "detail": "Invalid or expired credentials"
+   },
+   {
+    "token": "event_owner",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "status": 403,
+    "www_authenticate": null,
+    "cache_control": "no-store",
+    "detail": "Customer role required"
+   },
+   {
+    "token": "event_owner",
+    "method": "POST",
+    "path": "/api/v1/events/{id}/orders",
+    "status": 403,
+    "www_authenticate": null,
+    "cache_control": "no-store",
+    "detail": "Customer role required"
+   },
+   {
+    "token": "event_owner",
+    "method": "GET",
+    "path": "/api/v1/me/tickets",
+    "status": 403,
+    "www_authenticate": null,
+    "cache_control": "no-store",
+    "detail": "Customer role required"
+   },
+   {
+    "token": "administrator",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "status": 403,
+    "www_authenticate": null,
+    "cache_control": "no-store",
+    "detail": "Customer role required"
+   },
+   {
+    "token": "administrator",
+    "method": "POST",
+    "path": "/api/v1/events/{id}/orders",
+    "status": 403,
+    "www_authenticate": null,
+    "cache_control": "no-store",
+    "detail": "Customer role required"
+   },
+   {
+    "token": "administrator",
+    "method": "GET",
+    "path": "/api/v1/me/tickets",
+    "status": 403,
+    "www_authenticate": null,
+    "cache_control": "no-store",
+    "detail": "Customer role required"
+   }
+  ],
+  "correlation_gateway": {
+   "own": {
+    "sent": "qa-own-a15d46ece57c4690",
+    "status": 201,
+    "returned": "b0d106a7546f2d9be1b2dc350e2b1da4"
+   },
+   "none": {
+    "sent": null,
+    "status": 201,
+    "returned": "ee68f5d78170708cd49e15139799c60e"
+   },
+   "unsafe": {
+    "sent": "qa unsafe id with spaces",
+    "status": 201,
+    "returned": "a739b7c9029dfbdcc49c68a691a908b1"
+   }
+  },
+  "same_key_order": "14109532-01b3-4fc9-9b72-e09d5a736482",
+  "same_key": "qa-same-d58fa1b7057b4a85b1813fd599f62a6b",
+  "same_key_event": "6f044d8b-dd12-4d52-b9d7-25a57ec1c8b1",
+  "same_key_body": {
+   "event_id": "6f044d8b-dd12-4d52-b9d7-25a57ec1c8b1",
+   "items": [
+    {
+     "zone_id": "29048f1b-0d3a-43b6-8365-d519537308fb",
+     "quantity": 1,
+     "seat_ids": []
+    }
+   ]
+  }
+ }
+}

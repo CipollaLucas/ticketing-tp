@@ -1,0 +1,110 @@
+[
+ {
+  "case": "OUTAGE pre-outage purchase K1",
+  "pass": true,
+  "observed": 201,
+  "expected": 201
+ },
+ {
+  "case": "OUTAGE new purchase K2 fails closed while Events is stopped",
+  "pass": true,
+  "observed": [
+   503,
+   "Events unavailable"
+  ],
+  "expected": 503
+ },
+ {
+  "case": "OUTAGE no order/ticket rows written during outage",
+  "pass": true,
+  "observed": {
+   "before": {
+    "orders": 13,
+    "tickets": 13,
+    "order_items": 13
+   },
+   "during": {
+    "orders": 13,
+    "tickets": 13,
+    "order_items": 13
+   }
+  },
+  "expected": "equal"
+ },
+ {
+  "case": "OUTAGE replay K1 during outage returns same order",
+  "pass": true,
+  "observed": [
+   200,
+   true,
+   "true"
+  ],
+  "expected": [
+   200,
+   true,
+   "true"
+  ]
+ },
+ {
+  "case": "OUTAGE /me/tickets still served by Ticketing",
+  "pass": true,
+  "observed": 200,
+  "expected": 200
+ },
+ {
+  "case": "OUTAGE Events catalog unavailable through Gateway (observed only)",
+  "pass": true,
+  "observed": [
+   504,
+   "<html>\r <head><title>504 Gateway Time-ou"
+  ],
+  "expected": "5xx"
+ },
+ {
+  "case": "OUTAGE retry K2 after recovery creates the order",
+  "pass": true,
+  "observed": [
+   201,
+   "false"
+  ],
+  "expected": [
+   201,
+   "false"
+  ]
+ },
+ {
+  "case": "OUTAGE replay K2 after recovery returns same order",
+  "pass": true,
+  "observed": [
+   200,
+   true
+  ],
+  "expected": [
+   200,
+   true
+  ]
+ },
+ {
+  "case": "OUTAGE exactly one new order after recovery",
+  "pass": true,
+  "observed": {
+   "before": {
+    "orders": 13,
+    "tickets": 13,
+    "order_items": 13
+   },
+   "after": {
+    "orders": 14,
+    "tickets": 14,
+    "order_items": 14
+   }
+  },
+  "expected": "+1 order"
+ },
+ {
+  "case": "OUTAGE stock 5 -> 3 (K1 + K2 only)",
+  "pass": true,
+  "observed": 3,
+  "expected": 3
+ }
+]
