@@ -1,0 +1,12 @@
+=== zsh
+printed UUID: e7efaa92-65b4-4c8a-8a29-bf94f53fa82e
+PATCH role as administrator (what Cambiar rol calls): 200
+=== bash
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'id'
+printed UUID: 
+PATCH role as administrator (what Cambiar rol calls): 404
+=== bash (rerun: the first bash attempt ran in the same second as zsh, so its username collided with 409)
+printed UUID: 62aff047-0975-42e6-bcfa-bd8f6032624b
+PATCH role as administrator (what Cambiar rol calls): 200
