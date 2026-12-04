@@ -1,5 +1,9 @@
 # Hexagonal purchase use case
 
+## Purpose
+
+Keeps the purchase use case independent of persistence by depending only on ports, while preserving PostgreSQL concurrency guarantees against double selling.
+
 ## ADDED Requirements
 
 ### Requirement: Purchase use case depends on ports

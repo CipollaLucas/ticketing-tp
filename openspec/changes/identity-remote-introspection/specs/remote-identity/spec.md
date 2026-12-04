@@ -1,5 +1,9 @@
 # Cross-service Identity
 
+## Purpose
+
+Lets other services verify sessions through a remote Identity port that fails closed when Identity is unavailable or the token is invalid, so revocation takes effect end to end.
+
 ## ADDED Requirements
 
 ### Requirement: Remote Identity port

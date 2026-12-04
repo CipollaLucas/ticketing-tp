@@ -1,5 +1,9 @@
 # Ticketing hexagonal inventory and queries
 
+## Purpose
+
+Isolates inventory configuration, inventory queries and ticket queries of the ticketing core behind ports, so persistence can change without changing behavior.
+
 ## ADDED Requirements
 
 ### Requirement: Inventory configuration through a port

@@ -1,5 +1,9 @@
 # Read-only identity canary
 
+## Purpose
+
+Provides a disabled-by-default canary that compares remote Identity authentication with the local result, fails closed on disagreement and never grants write authority.
+
 ## ADDED Requirements
 
 ### Requirement: Disabled by default

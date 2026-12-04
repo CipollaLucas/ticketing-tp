@@ -1,5 +1,9 @@
 # Frontend React Demo
 
+## Purpose
+
+Provides a navigable React preview of the platform that never fakes transactions or authentication and gives accessible feedback on catalog state.
+
 ## ADDED Requirements
 
 ### Requirement: React-based navigable preview

@@ -1,5 +1,9 @@
 # Event management
 
+## Purpose
+
+Lets event owners create, edit and publish their own events, and exposes a deterministic public catalog of published events.
+
 ## ADDED Requirements
 
 ### Requirement: Owners manage their own events

@@ -1,5 +1,9 @@
 # Sale-state coordination — requirements
 
+## Purpose
+
+Coordinates publication state between Events and Ticketing so that only Ticketing authorizes new sales, using versioned idempotent commands instead of a false cross-service transaction.
+
 ## ADDED Requirements
 
 ### Requirement: Ticketing alone authorizes new sales

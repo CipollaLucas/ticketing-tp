@@ -1,5 +1,9 @@
 # Authentication and roles
 
+## Purpose
+
+Lets users register, sign in and hold revocable, expiring sessions, and restricts every operation to the roles (customer, event_owner, administrator) allowed to perform it.
+
 ## ADDED Requirements
 
 ### Requirement: Authenticate users

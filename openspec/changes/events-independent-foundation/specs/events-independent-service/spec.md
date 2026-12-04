@@ -1,5 +1,9 @@
 # Independent Events Service
 
+## Purpose
+
+Runs event management as an independently deployable Events service with its own database and hexagonal boundaries, extracted from Legacy without breaking the existing runtime.
+
 ## ADDED Requirements
 
 ### Requirement: Independently deployable Events service

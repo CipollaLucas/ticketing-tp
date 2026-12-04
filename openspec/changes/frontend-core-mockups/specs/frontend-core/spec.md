@@ -1,5 +1,9 @@
 # Frontend core experience
 
+## Purpose
+
+Defines the Stage I web experience: event discovery, role-specific navigation and demo states that never pretend to be real data.
+
 ## ADDED Requirements
 
 ### Requirement: Discover events

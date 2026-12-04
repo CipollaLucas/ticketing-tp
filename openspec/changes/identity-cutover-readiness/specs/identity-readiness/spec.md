@@ -1,5 +1,9 @@
 # Independent Identity cutover readiness
 
+## Purpose
+
+Audits, read-only, whether every user referenced by events and orders exists in the Identity service with preserved attributes before any authentication cutover is considered.
+
 ## ADDED Requirements
 
 ### Requirement: Read-only reference audit

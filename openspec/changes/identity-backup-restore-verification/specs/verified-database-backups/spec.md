@@ -1,5 +1,9 @@
 # Independent verified PostgreSQL backups
 
+## Purpose
+
+Produces separate, private database backups and proves they can be restored into isolated temporary databases, failing closed on any error.
+
 ## ADDED Requirements
 
 ### Requirement: Two separate database archives

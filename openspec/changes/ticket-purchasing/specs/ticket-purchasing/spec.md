@@ -1,3 +1,7 @@
+## Purpose
+
+Lets authenticated customers buy tickets through an idempotent, atomic purchase that never oversells and respects event ownership and publication state.
+
 ## ADDED Requirements
 ### Requirement: Compra idempotente autenticada
 El sistema SHALL aceptar compras solo de clientes autenticados con Idempotency-Key,

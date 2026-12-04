@@ -1,5 +1,9 @@
 # Domain model and consistency
 
+## Purpose
+
+Defines the ticketing domain rules shared by all modules: general and numbered inventory, atomic idempotent purchases, administratively reviewed refunds and explicit service ownership.
+
 ## ADDED Requirements
 
 ### Requirement: Distinguish inventory modes

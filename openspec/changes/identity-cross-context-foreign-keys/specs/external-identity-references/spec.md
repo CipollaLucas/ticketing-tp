@@ -1,5 +1,9 @@
 # Independent identity references
 
+## Purpose
+
+Lets events and orders reference users owned by the Identity service by external UUID instead of cross-database foreign keys, through a reversible transition that keeps Legacy sessions intact.
+
 ## ADDED Requirements
 
 ### Requirement: Event and order IDs point to external identities

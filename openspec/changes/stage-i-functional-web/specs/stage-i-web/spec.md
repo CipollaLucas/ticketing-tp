@@ -1,5 +1,9 @@
 # Functional Stage I web
 
+## Purpose
+
+Delivers the complete Stage I journey from the web frontend with real identities, real event ownership, a simulated purchase without payment and clear feedback on retries and sold-out stock.
+
 ## ADDED Requirements
 
 ### Requirement: Real identity

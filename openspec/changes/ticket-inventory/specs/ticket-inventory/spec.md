@@ -1,3 +1,7 @@
+## Purpose
+
+Lets event owners configure general-admission zones with capacity and numbered zones with seats, and exposes accurate availability once an event is published.
+
 ## ADDED Requirements
 ### Requirement: Configuración autorizada de inventario
 El sistema SHALL permitir crear zonas únicamente al owner del evento o administrador,

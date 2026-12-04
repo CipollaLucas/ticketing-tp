@@ -1,5 +1,9 @@
 # Identity migration safety
 
+## Purpose
+
+Plans the migration of Legacy users into the Identity service as a dry-run-first, conflict-rejecting backfill that preserves identities and never migrates sessions.
+
 ## ADDED Requirements
 
 ### Requirement: Dry-run-only default

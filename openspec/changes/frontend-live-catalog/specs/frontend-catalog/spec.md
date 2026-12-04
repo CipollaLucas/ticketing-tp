@@ -1,5 +1,9 @@
 # Real catalog integration
 
+## Purpose
+
+Shows the real public catalog in the React frontend, fetching only published events and handling empty and failure states without mixing in demo data.
+
 ## ADDED Requirements
 
 ### Requirement: Fetch only public published events

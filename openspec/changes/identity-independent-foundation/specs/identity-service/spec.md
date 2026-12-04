@@ -1,5 +1,9 @@
 # Independent Identity microservice
 
+## Purpose
+
+Runs authentication and user management as an independently deployable Identity service with hexagonal boundaries, secure sessions and token introspection, compatible with Legacy during the migration.
+
 ## ADDED Requirements
 
 ### Requirement: Independently runnable Identity
