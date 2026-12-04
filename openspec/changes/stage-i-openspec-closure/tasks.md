@@ -46,15 +46,17 @@ Each historical change's own archive task is checked in 5.1, right before archiv
   - Descope the operational rollback/backfill task and the production-cutover approval task, citing the deferred-scope table and the NO-GO decision.
   - Ask the independent technical and QA reviewers to enter their own names, dates and decisions in `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`.
 
-  Verify that the formal decision table holds entries made by the reviewers. If no sign-off arrives, keep the change active, move this task to this change's `## Descoped / deferred` section, and say so in `README.md` and the journal.
+  Once the sign-off is in, check the archive task of `microservices-hexagonal-migration` and of `h5-gateway-stage-i-cutover`, then archive both with the same checks as 5.1. Verify that the formal decision table holds entries made by the reviewers. If no sign-off arrives, keep the change active, move this task to this change's `## Descoped / deferred` section, and say so in `README.md` and the journal.
 
 ## 5. Archive
 
-- [ ] 5.1 Archive the reconciled changes in merge order with `openspec archive <name> --yes`, in a commit separate from the reconciliation commits. Before archiving, check each change's own archive task with "Archived 2026-12-04 via stage-i-openspec-closure (PR #<n>)". Verify the following with 2.1.1:
+- [x] 5.1 Archive the reconciled changes in merge order with `openspec archive <name> --yes`, in a commit separate from the reconciliation commits. Before archiving, check each change's own archive task with "Archived 2026-12-04 via stage-i-openspec-closure (PR #<n>)". Verify the following with 2.1.1:
   - `openspec list --json` shows no historical change left active (h5 and `microservices-hexagonal-migration` may remain until the 4.9 sign-off);
   - `openspec/specs/` contains one capability per archived delta;
   - `validate --specs --strict` passes;
   - `validate --archived` exits 0.
+
+  Result 2026-12-04: 22 changes archived. The active changes are this one, `h5-gateway-stage-i-cutover` and `microservices-hexagonal-migration`. There are 21 main specs with no TBD purpose. With 2.1.1, `--specs --strict` passed 21/21, `--archived` passed 22/22 and `--all --strict` passed 24/24.
 
 ## 6. CI
 
