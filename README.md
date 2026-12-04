@@ -133,6 +133,8 @@ CI en GitHub Actions comprueba backend y frontend Legacy, servicios Identity/Eve
 
 El change [`h5-gateway-stage-i-cutover`](openspec/changes/h5-gateway-stage-i-cutover/tasks.md) **no está archivado**: falta la revisión técnica/QA independiente y la decisión formal de archivo. La aceptación del responsable no autoriza producción.
 
+**Cierre OpenSpec (2026-12-04, [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)):** los otros 22 changes de Etapa I y H1–H4 están conciliados con evidencia y archivados en [`openspec/changes/archive/`](openspec/changes/archive/). Sus specs están en [`openspec/specs/`](openspec/specs/). El paraguas `microservices-hexagonal-migration` y `h5-gateway-stage-i-cutover` siguen activos hasta la firma técnica/QA independiente. La CI valida en modo estricto los changes activos, las specs y las tasks de los changes archivados.
+
 ## Advertencia operativa
 
 **PRODUCTION CUTOVER = NO-GO.** Los flags comerciales de UAT son exclusivos de overlays descartables. No hay garantía de despliegue productivo, pagos reales, backfill de Legacy, un único escritor en la transición, recuperación integral ni rollback postventa probado.

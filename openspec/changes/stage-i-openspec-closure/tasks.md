@@ -46,7 +46,7 @@ Each historical change's own archive task is checked in 5.1, right before archiv
   - Descope the operational rollback/backfill task and the production-cutover approval task, citing the deferred-scope table and the NO-GO decision.
   - Ask the independent technical and QA reviewers to enter their own names, dates and decisions in `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`.
 
-  Once the sign-off is in, check the archive task of `microservices-hexagonal-migration` and of `h5-gateway-stage-i-cutover`, then archive both with the same checks as 5.1. Verify that the formal decision table holds entries made by the reviewers. If no sign-off arrives, keep the change active, move this task to this change's `## Descoped / deferred` section, and say so in `README.md` and the journal.
+  Once the sign-off is in, check the archive task of `microservices-hexagonal-migration` and of `h5-gateway-stage-i-cutover`, then archive both with the same checks as 5.1, and point the four remaining H5 references (from 7.1) to the archive path. Verify that the formal decision table holds entries made by the reviewers. If no sign-off arrives, keep the change active, move this task to this change's `## Descoped / deferred` section, and say so in `README.md` and the journal.
 
 ## 5. Archive
 
@@ -76,14 +76,16 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 
 ## 7. Documentation
 
-- [ ] 7.1 Update the six links to `openspec/changes/<name>/` listed in design Context so they point to `openspec/changes/archive/2026-12-04-<name>/`. Add dated "archived" notes where the text states that a change is not archived: `README.md:134`, `docs/H5-OPENSPEC-ARCHIVE-READINESS.md`, `docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md`, `docs/ENTREGA-ETAPA-I.md` and `docs/ETAPA-I-DEMO-GUIA.md`. Verify that `git grep -nE 'openspec/changes/[a-z]' -- ':!openspec' | grep -v 'changes/archive/'` returns nothing.
+- [x] 7.1 Update the six links to `openspec/changes/<name>/` listed in design Context so they point to `openspec/changes/archive/2026-12-04-<name>/`. Add dated "archived" notes where the text states that a change is not archived: `README.md:134`, `docs/H5-OPENSPEC-ARCHIVE-READINESS.md`, `docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md`, `docs/ENTREGA-ETAPA-I.md` and `docs/ETAPA-I-DEMO-GUIA.md`. Verify that `git grep -nE 'openspec/changes/[a-z]' -- ':!openspec' | grep -v 'changes/archive/'` returns nothing. Result: `docs/ADR-0003.md` and the issue #13 evidence now point to the archive paths, and dated notes were added to `README.md`, `docs/ENTREGA-ETAPA-I.md`, `docs/ETAPA-I-DEMO-GUIA.md` and `docs/H5-OPENSPEC-ARCHIVE-READINESS.md`. The command still lists four references to `openspec/changes/h5-gateway-stage-i-cutover`, which remain valid while H5 stays active. They are updated when H5 is archived (4.9).
 - [x] 7.2 Update the stale status lines of ADR-0001 to ADR-0013 with factual outcomes and PR links (design D9). Leave a status unchanged, with a note, when no outcome is recorded. Verify that each changed status line cites a PR or a decision record. Result: twelve ADRs got a dated "Status update" line; there is no ADR-0012 in the repository. ADR-0011 stays "decision pending" because no option was recorded.
-- [ ] 7.3 Complete `docs/BITACORA.md` with these entries:
+- [x] 7.3 Complete `docs/BITACORA.md` with these entries:
   - 2026-11-24: Stage I acceptance, PRs #27–#29;
   - 2026-11-24/25: the microservices H1–H5 milestones, with PR ranges;
   - 2026-12-04: this closure, the one-time bulk-archive deviation, the adoption of the professor's rules and the English artifact policy.
 
   Verify that the entries exist and that every PR link resolves.
+
+  Result: a "Cierre de Etapa I" section with nine rows, written in Spanish like the rest of the journal. Every cited PR number was checked with `gh pr view`.
 
 ## 8. Pull request and review
 
