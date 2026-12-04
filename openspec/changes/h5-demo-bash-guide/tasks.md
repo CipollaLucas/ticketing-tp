@@ -23,7 +23,7 @@
 
 ## 4. Validation and pull request
 
-- [ ] 4.1 Run `openspec validate h5-demo-bash-guide --strict`. Push `docs/h5-demo-bash-guide` and open the PR against `main`, stacked on #110 (D7). Verify that validation passes and the PR's CI run is green.
+- [x] 4.1 Run `openspec validate h5-demo-bash-guide --strict`. Push `docs/h5-demo-bash-guide` and open the PR against `main`, stacked on #110 (D7). Verify that validation passes and the PR's CI run is green. `openspec validate h5-demo-bash-guide --strict`: valid; `--all --strict`: 25 passed; `--archived`: 22 passed. PR [#116](https://github.com/CipollaLucas/ticketing-tp/pull/116); CI on `0219a18`: [run 47403057300](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47403057300), 12/12 green.
 
 ## Workflow follow-up
 
