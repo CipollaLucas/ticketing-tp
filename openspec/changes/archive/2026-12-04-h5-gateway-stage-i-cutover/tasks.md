@@ -21,7 +21,7 @@
 
 - [x] Record exact CI run IDs, tests, limitations and required team decisions (docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md; explicit team acceptance still pending).
 - [x] Verify H5 implementation/evidence PRs including #106 merged with green CI; project owner separately approved the bounded academic acceptance on 2026-11-25 (technical/QA independent reviews remain pending; see docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md).
-- [ ] Archive this change after acceptance, not during planning.
+- [x] Archive this change after acceptance, not during planning. Archived 2026-12-04 in [#115](https://github.com/CipollaLucas/ticketing-tp/pull/115) after the AI-agent re-review accepted bounded H5 (technical: with conditions; QA: accept), [re-review](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/evidencias/2026-12-04-h5-agent-rereview/README.md); decision in `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`.
 
 ## Evidence note (reconciled 2026-11-25)
 

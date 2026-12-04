@@ -2,7 +2,7 @@
 
 **Owner decision:** ACCEPT BOUNDED H5 academic architecture, 2026-11-25.  
 **Technical/QA independent sign-off:** pending.  
-**Archival status:** candidate only; the change stays at `openspec/changes/h5-gateway-stage-i-cutover` until accepted by reviewers.  
+**Archival status:** archived on 2026-12-04 in [#115](https://github.com/CipollaLucas/ticketing-tp/pull/115) as `openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover`, after the AI-agent technical and QA re-reviews accepted bounded H5 (`docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`). Until then the change was only an archive candidate.  
 **Update 2026-12-04 ([PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)):** the other 22 Stage I and H1–H4 changes are archived. This change and the `microservices-hexagonal-migration` umbrella stay active until the technical/QA sign-off. The deferred-scope table below is reused as the reason for the descoped H5 and Identity tasks.  
 **Production cutover:** NO-GO.
 

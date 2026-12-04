@@ -58,7 +58,7 @@
 
 ## 7. Archive H5 and the umbrella change
 
-- [ ] 7.1 Check the archive task in `h5-gateway-stage-i-cutover` and in `microservices-hexagonal-migration`, with a link to the acceptance. Run `openspec archive` for both. Verify that `openspec/specs/gateway-stage-i/spec.md` exists with a written Purpose, and that `openspec validate --all --strict` and `openspec validate --archived` pass.
+- [x] 7.1 Check the archive task in `h5-gateway-stage-i-cutover` and in `microservices-hexagonal-migration`, with a link to the acceptance. Run `openspec archive` for both. Verify that `openspec/specs/gateway-stage-i/spec.md` exists with a written Purpose, and that `openspec validate --all --strict` and `openspec validate --archived` pass. Archived as `openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/` and `.../2026-12-04-microservices-hexagonal-migration/`; the new main specs are `gateway-stage-i` and `hexagonal-modules`, both with their Purpose. `validate --all --strict`: 25 passed; `validate --archived`: 24 passed.
 - [ ] 7.2 Update links that point to the two changes' old paths. Verify with `grep -rn "changes/h5-gateway-stage-i-cutover\|changes/microservices-hexagonal-migration"` outside the archive, and push. Verify that CI is green.
 
 ## Workflow follow-up

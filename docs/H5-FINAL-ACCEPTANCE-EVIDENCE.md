@@ -2,7 +2,7 @@
 
 **Status:** candidate for technical acceptance, NOT archived and NOT authorized for production cutover.  
 **Recorded:** 2026-11-25 UTC.  
-**Change:** `openspec/changes/h5-gateway-stage-i-cutover`.
+**Change:** `openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover` (archived 2026-12-04 in #115).
 
 ## Reproducible merge and CI evidence
 
