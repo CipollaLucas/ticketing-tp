@@ -9,13 +9,13 @@
 
 ## 2. 401 for a rejected bearer in Ticketing (F-002 / F-QA-01)
 
-- [ ] 2.1 Add `PurchaseAdmissionUnauthenticated` and raise it when Identity answers 401. Keep `PurchaseAdmissionDenied` for a non-customer role and an ineligible event. Verify in `test_purchase_admission.py`.
-- [ ] 2.2 Map the new exception to 401 with `WWW-Authenticate: Bearer` and `Cache-Control: no-store` in `purchase_http.py` (both purchase routes) and `customer_tickets_http.py`. Add the same challenge to the missing-bearer 401. Verify in `test_purchase_http.py` and `test_customer_tickets_http.py` that a rejected token gives 401 with the header and no writes, and that a non-customer gives 403. Update any test that asserted 403 for a rejected token, and list it in the PR.
+- [x] 2.1 Add `PurchaseAdmissionUnauthenticated` and raise it when Identity answers 401. Keep `PurchaseAdmissionDenied` for a non-customer role and an ineligible event. Verify in `test_purchase_admission.py`.
+- [x] 2.2 Map the new exception to 401 with `WWW-Authenticate: Bearer` and `Cache-Control: no-store` in `purchase_http.py` (both purchase routes) and `customer_tickets_http.py`. Add the same challenge to the missing-bearer 401. Verify in `test_purchase_http.py` and `test_customer_tickets_http.py` that a rejected token gives 401 with the header and no writes, and that a non-customer gives 403. Update any test that asserted 403 for a rejected token, and list it in the PR.
 
 ## 3. Correlation ID on the Events hop (F-003 / F-QA-02)
 
-- [ ] 3.1 Store the logged correlation ID in `request.state.request_id` in `http_audit.py`. Verify in `test_http_audit.py` that a handler sees the sanitized incoming ID, or the generated one.
-- [ ] 3.2 Pass that ID to Identity and Events, replacing the raw header reads:
+- [x] 3.1 Store the logged correlation ID in `request.state.request_id` in `http_audit.py`. Verify in `test_http_audit.py` that a handler sees the sanitized incoming ID, or the generated one.
+- [x] 3.2 Pass that ID to Identity and Events, replacing the raw header reads:
   - `purchase_admission.customer` and `public_event`;
   - `inventory_http.PublishedEventVerifier`;
   - the handlers in `purchase_http.py`, `customer_tickets_http.py` and `zone_configuration_http.py`.
@@ -35,14 +35,14 @@
 
 ## 5. H5 spec and documentation
 
-- [ ] 5.1 Edit `openspec/changes/h5-gateway-stage-i-cutover/specs/gateway-stage-i/spec.md`:
+- [x] 5.1 Edit `openspec/changes/h5-gateway-stage-i-cutover/specs/gateway-stage-i/spec.md`:
   - keep only "cutover disabled by default" in "Cutover is reversible and explicitly authorized";
   - add the Ticketing→Events correlation scenario;
   - make the three-role scenario require a role change that is then observed.
 
   Add the removed clause to the H5 "Descoped / deferred" section, with a link to #66. Verify with `openspec validate h5-gateway-stage-i-cutover --strict`.
-- [ ] 5.2 Comment on #66 with the moved runbook requirement, and open an issue for F-004 (in Spanish, unassigned). Verify that both links resolve.
-- [ ] 5.3 Update `docs/API-ETAPA-I.md` or the H5 docs wherever they describe the Ticketing 403 for a rejected token or the correlation scope. Verify with `grep` that no H5 doc still states the old behavior.
+- [x] 5.2 Comment on #66 with the moved runbook requirement, and open an issue for F-004 (in Spanish, unassigned). Verify that both links resolve.
+- [x] 5.3 Update `docs/API-ETAPA-I.md` or the H5 docs wherever they describe the Ticketing 403 for a rejected token or the correlation scope. Verify with `grep` that no H5 doc still states the old behavior.
 
 ## 6. Verification, re-review and acceptance
 
