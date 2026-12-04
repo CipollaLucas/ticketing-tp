@@ -2,10 +2,10 @@
 
 ## 1. Race tests prove the sale-gate row lock (F-001)
 
-- [ ] 1.1 Add a test helper that records the competitor's `pg_backend_pid()` in its own transaction and polls `pg_locks` until that PID has an ungranted lock (every 50 ms, at most 10 s). It fails with a message that names the missing gate-row lock. Verify with a unit check that it raises on a PID that never waits.
-- [ ] 1.2 Rewrite `test_purchase_holds_same_gate_lock_until_commit_before_close` and `test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open` to release the purchase only after the close is seen waiting. Verify that both pass against PostgreSQL 16 with `TEST_POSTGRES_URL`.
-- [ ] 1.3 Rewrite `test_gate_open_wins_over_zone_creation_without_reset` the same way. Verify that it passes.
-- [ ] 1.4 Apply each mutant in `docs/evidencias/2026-12-04-h5-agent-review/critic-artifacts/lock-mutants.diff` to a scratch copy and run the three tests 15 times per mutant. Verify that each test fails under its mutant, passes 15/15 on the real code, and record the results in `docs/evidencias/2026-12-04-h5-agent-rereview/lock-mutant-runs.txt`.
+- [x] 1.1 Add a test helper that records the competitor's `pg_backend_pid()` in its own transaction and polls `pg_locks` until that PID has an ungranted lock (every 50 ms, at most 10 s). It fails with a message that names the missing gate-row lock. Verify with a unit check that it raises on a PID that never waits.
+- [x] 1.2 Rewrite `test_purchase_holds_same_gate_lock_until_commit_before_close` and `test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open` to release the purchase only after the close is seen waiting. Verify that both pass against PostgreSQL 16 with `TEST_POSTGRES_URL`.
+- [x] 1.3 Rewrite `test_gate_open_wins_over_zone_creation_without_reset` the same way. Verify that it passes.
+- [x] 1.4 Apply each mutant in `docs/evidencias/2026-12-04-h5-agent-review/critic-artifacts/lock-mutants.diff` to a scratch copy and run the three tests 15 times per mutant. Verify that each test fails under its mutant, passes 15/15 on the real code, and record the results in `docs/evidencias/2026-12-04-h5-agent-rereview/lock-mutant-runs.txt`.
 
 ## 2. 401 for a rejected bearer in Ticketing (F-002 / F-QA-01)
 
