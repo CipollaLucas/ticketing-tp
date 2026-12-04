@@ -4,5 +4,5 @@
 - [x] Add service-owned Alembic and isolated optional Compose profile.
 - [x] Add tests for sessions, roles, revocation, and dependency boundaries.
 - [x] Validate CI (Identity, old PostgreSQL, frontend, Docker and OpenSpec): 5/5 checks passed; 9 Identity tests, 160 legacy backend tests; Alembic 0001_identity head.
-- [ ] Merge only after checks, then manually verify optional Identity Docker startup.
-- [ ] Later PR: route authentication to Identity and migrate ownership/FKs safely.
+- [x] Merge only after checks, then manually verify optional Identity Docker startup. Evidence: [#37](https://github.com/CipollaLucas/ticketing-tp/pull/37) merged after 5/5 green checks. The manual Docker check is superseded by automation: from [#38](https://github.com/CipollaLucas/ticketing-tp/pull/38) on, the `identity-contract` CI job starts the Identity container and runs login, introspection and logout across containers on every PR.
+- [x] Later PR: route authentication to Identity and migrate ownership/FKs safely. Evidence: superseded by [#44](https://github.com/CipollaLucas/ticketing-tp/pull/44) (owner/customer references decoupled from Legacy user FKs, reversible Alembic), [#46](https://github.com/CipollaLucas/ticketing-tp/pull/46), [#52](https://github.com/CipollaLucas/ticketing-tp/pull/52) (remote authorization through Identity) and [#84](https://github.com/CipollaLucas/ticketing-tp/pull/84) (gateway routes authentication to Identity). This applies to the H5 microservices runtime; Legacy was not switched (production cutover NO-GO).

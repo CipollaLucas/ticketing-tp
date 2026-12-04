@@ -34,14 +34,14 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 
 ## 4. Reconcile microservices changes (H1–H5)
 
-- [ ] 4.1 Reconcile `microservices-hexagonal-migration`. Map each implementation task to its PR range: #30, #35–#47, #49–#81 and #84–#105.
-- [ ] 4.2 Reconcile `ticketing-hexagonal-uow` (#35) and `ticketing-hexagonal-inventory-queries` (#36). Link the CI runs that include the PostgreSQL suites.
-- [ ] 4.3 Reconcile `identity-independent-foundation` (#37) and `identity-remote-introspection` (#38). Link later PRs as "superseded by": #44, #46, #52 and #84.
-- [ ] 4.4 Reconcile `identity-backfill-preflight` (#39) and `identity-cutover-readiness` (#40). Descope the real backfill and cutover with a reference to the deferred-scope table in `docs/H5-OPENSPEC-ARCHIVE-READINESS.md`.
-- [ ] 4.5 Reconcile `identity-backup-restore-verification` (#41, #42; superseded by #97), `identity-readonly-auth-canary` (#43) and `identity-cross-context-foreign-keys` (#44).
-- [ ] 4.6 Reconcile `events-independent-foundation` (#49–#54, #69–#72, `docs/H3-*`).
-- [ ] 4.7 Reconcile `events-ticketing-sales-state` (#55–#65, #72–#81, #101, #103, `docs/H4-*`), and update the ADR-0013 status line with the recorded outcome (design D9). Verify the two standard checks and that the new ADR status line cites PRs.
-- [ ] 4.8 Reconcile `ticketing-ruff-format` (#88). Inspect `gh pr diff 88` for behavior changes and record what was found on the task line.
+- [x] 4.1 Reconcile `microservices-hexagonal-migration`. Map each implementation task to its PR range: #30, #35–#47, #49–#81 and #84–#105. Result: all seven implementation tasks are checked with evidence. Its archive task ("tras aceptación de arquitectura real") uses the same acceptance gate as H5 in 4.9, so the umbrella and H5 are archived together.
+- [x] 4.2 Reconcile `ticketing-hexagonal-uow` (#35) and `ticketing-hexagonal-inventory-queries` (#36). Link the CI runs that include the PostgreSQL suites.
+- [x] 4.3 Reconcile `identity-independent-foundation` (#37) and `identity-remote-introspection` (#38). Link later PRs as "superseded by": #44, #46, #52 and #84.
+- [x] 4.4 Reconcile `identity-backfill-preflight` (#39) and `identity-cutover-readiness` (#40). Descope the real backfill and cutover with a reference to the deferred-scope table in `docs/H5-OPENSPEC-ARCHIVE-READINESS.md`.
+- [x] 4.5 Reconcile `identity-backup-restore-verification` (#41, #42; superseded by #97), `identity-readonly-auth-canary` (#43) and `identity-cross-context-foreign-keys` (#44).
+- [x] 4.6 Reconcile `events-independent-foundation` (#49–#54, #69–#72, `docs/H3-*`).
+- [x] 4.7 Reconcile `events-ticketing-sales-state` (#55–#65, #72–#81, #101, #103, `docs/H4-*`), and update the ADR-0013 status line with the recorded outcome (design D9). Verify the two standard checks and that the new ADR status line cites PRs. Result: two descoped (team ADR acceptance; data migration/rollback validation) and seven checked.
+- [x] 4.8 Reconcile `ticketing-ruff-format` (#88). Inspect `gh pr diff 88` for behavior changes and record what was found on the task line. Result: running `ruff format` on the pre-PR tree reproduces the merged tree exactly.
 - [ ] 4.9 Reconcile `h5-gateway-stage-i-cutover` (#84–#109):
   - Descope the operational rollback/backfill task and the production-cutover approval task, citing the deferred-scope table and the NO-GO decision.
   - Ask the independent technical and QA reviewers to enter their own names, dates and decisions in `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`.
@@ -51,7 +51,7 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 ## 5. Archive
 
 - [ ] 5.1 Archive the reconciled changes in merge order with `openspec archive <name> --yes`, in a commit separate from the reconciliation commits. Before archiving, check each change's own archive task with "Archived 2026-12-04 via stage-i-openspec-closure (PR #<n>)". Verify the following with 2.1.1:
-  - `openspec list --json` shows no historical change left active (h5 may remain, as allowed in 4.9);
+  - `openspec list --json` shows no historical change left active (h5 and `microservices-hexagonal-migration` may remain until the 4.9 sign-off);
   - `openspec/specs/` contains one capability per archived delta;
   - `validate --specs --strict` passes;
   - `validate --archived` exits 0.
@@ -69,7 +69,7 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 ## 7. Documentation
 
 - [ ] 7.1 Update the six links to `openspec/changes/<name>/` listed in design Context so they point to `openspec/changes/archive/2026-12-04-<name>/`. Add dated "archived" notes where the text states that a change is not archived: `README.md:134`, `docs/H5-OPENSPEC-ARCHIVE-READINESS.md`, `docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md`, `docs/ENTREGA-ETAPA-I.md` and `docs/ETAPA-I-DEMO-GUIA.md`. Verify that `git grep -nE 'openspec/changes/[a-z]' -- ':!openspec' | grep -v 'changes/archive/'` returns nothing.
-- [ ] 7.2 Update the stale status lines of ADR-0001 to ADR-0013 with factual outcomes and PR links (design D9). Leave a status unchanged, with a note, when no outcome is recorded. Verify that each changed status line cites a PR or a decision record.
+- [x] 7.2 Update the stale status lines of ADR-0001 to ADR-0013 with factual outcomes and PR links (design D9). Leave a status unchanged, with a note, when no outcome is recorded. Verify that each changed status line cites a PR or a decision record. Result: twelve ADRs got a dated "Status update" line; there is no ADR-0012 in the repository. ADR-0011 stays "decision pending" because no option was recorded.
 - [ ] 7.3 Complete `docs/BITACORA.md` with these entries:
   - 2026-11-24: Stage I acceptance, PRs #27–#29;
   - 2026-11-24/25: the microservices H1–H5 milestones, with PR ranges;

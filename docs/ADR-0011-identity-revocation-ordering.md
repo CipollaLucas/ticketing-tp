@@ -2,6 +2,8 @@
 
 Status: Proposed, decision pending. Stage I; no cutover authorized.
 
+**Status update (2026-12-04, stage-i-openspec-closure):** the race contract tests were merged in [#47](https://github.com/CipollaLucas/ticketing-tp/pull/47) on 2026-11-24 (7/7 green). No choice among options A/B/C was recorded, so the decision stays pending before any cutover. H5 used Identity-authorized writes only in disposable UAT.
+
 ## Problem
 Legacy Ticketing holds a PostgreSQL lock on its local User row while authorizing and committing purchases. Identity owns roles and sessions in a separate PostgreSQL database. Remote HTTP introspection is a separate transaction: even two successful checks cannot establish permission validity at Ticketing commit time.
 

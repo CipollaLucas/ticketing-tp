@@ -2,6 +2,6 @@
 - [x] Add bounded-timeout HTTP adapter with service credential.
 - [x] Test 200/401/403/5xx, malformed response, redirects and timeout fail closed.
 - [x] Add opt-in Compose wiring and cross-container login/introspection/logout smoke.
-- [ ] Validate OpenSpec and six CI jobs, including real HTTP cross-container smoke.
-- [ ] Merge on green CI and run local smoke.
-- [ ] Separate PR: remove legacy database FKs and replace runtime authentication with remote Identity in Events and Ticketing.
+- [x] Validate OpenSpec and six CI jobs, including real HTTP cross-container smoke. Evidence: [#38](https://github.com/CipollaLucas/ticketing-tp/pull/38): 6/6 checks green (backend, frontend, docker, openspec, identity, identity-contract).
+- [x] Merge on green CI and run local smoke. Evidence: [#38](https://github.com/CipollaLucas/ticketing-tp/pull/38) merged on green CI (2026-11-24). The local smoke is superseded by the same cross-container smoke, which runs in the `identity-contract` CI job on every PR since then.
+- [x] Separate PR: remove legacy database FKs and replace runtime authentication with remote Identity in Events and Ticketing. Evidence: superseded by [#44](https://github.com/CipollaLucas/ticketing-tp/pull/44) (Legacy user FKs removed), [#52](https://github.com/CipollaLucas/ticketing-tp/pull/52) (Events authenticates through Identity HTTP) and [#79](https://github.com/CipollaLucas/ticketing-tp/pull/79) (Ticketing protected purchase through Identity and Events).
