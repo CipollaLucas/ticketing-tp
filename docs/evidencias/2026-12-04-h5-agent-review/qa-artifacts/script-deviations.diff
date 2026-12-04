@@ -1,0 +1,25 @@
+== verify_h5_frontend_openapi.py
+40c40
+<         ["docker", "compose", "-p", "h5-gateway-ci", *FILES, "exec",
+---
+>         ["docker", "compose", "-p", "h5-qa-review", *FILES, "exec",
+52c52
+<     if os.environ.get("H5_PROJECT") != "h5-gateway-ci":
+---
+>     if os.environ.get("H5_PROJECT") != "h5-qa-review":
+== verify_h5_three_db_restore.py
+21c21
+< PROJECT = "h5-gateway-ci"
+---
+> PROJECT = "h5-qa-review"
+== verify_h5_abort_dry_run.py
+42c42
+<         or os.environ.get("H5_PROJECT") != "h5-gateway-ci"
+---
+>         or os.environ.get("H5_PROJECT") != "h5-qa-review"
+== h5_react_browser_uat.py
+12c12
+< BASE = "http://127.0.0.1:5173"
+---
+> BASE = "http://127.0.0.1:5183"
+== verify_h5_restart.py

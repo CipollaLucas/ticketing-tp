@@ -1,0 +1,30 @@
+mut-gate run  1: 8 passed in 0.94s
+mut-gate run  2: 8 passed in 0.87s
+mut-gate run  3: 8 passed in 0.89s
+mut-gate run  4: 8 passed in 0.88s
+mut-gate run  5: 8 passed in 0.85s
+mut-gate run  6: 8 passed in 0.87s
+mut-gate run  7: 8 passed in 0.87s
+mut-gate run  8: 8 passed in 0.87s
+mut-gate run  9: 8 passed in 0.87s
+mut-gate run 10: 8 passed in 0.82s
+mut-gate run 11: 8 passed in 0.88s
+mut-gate run 12: 8 passed in 0.87s
+mut-gate run 13: 8 passed in 0.86s
+mut-gate run 14: 8 passed in 0.89s
+mut-gate run 15: 8 passed in 0.88s
+mut-zone run  1: 11 passed, 1 warning in 0.85s
+mut-zone run  2: 11 passed, 1 warning in 0.76s
+mut-zone run  3: 11 passed, 1 warning in 0.74s
+mut-zone run  4: 11 passed, 1 warning in 0.76s
+mut-zone run  5: 11 passed, 1 warning in 0.91s
+mut-zone run  6: 11 passed, 1 warning in 0.71s
+mut-zone run  7: 11 passed, 1 warning in 0.72s
+mut-zone run  8: 11 passed, 1 warning in 0.96s
+mut-zone run  9: 11 passed, 1 warning in 0.70s
+mut-zone run 10: 11 passed, 1 warning in 0.69s
+mut-zone run 11: 11 passed, 1 warning in 0.67s
+mut-zone run 12: 11 passed, 1 warning in 0.66s
+mut-zone run 13: 11 passed, 1 warning in 0.69s
+mut-zone run 14: 11 passed, 1 warning in 0.67s
+mut-zone run 15: 11 passed, 1 warning in 0.67s

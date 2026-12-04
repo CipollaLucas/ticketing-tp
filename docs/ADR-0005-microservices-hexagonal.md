@@ -2,6 +2,8 @@
 
 Estado: **propuesta implementada parcialmente**, 24/11/2026. Sustituye la visión futura simplificada del ADR-0002; no convierte automáticamente la Etapa I en microservicios.
 
+**Status update (2026-12-04, stage-i-openspec-closure):** implemented across milestones H1–H5 ([#30](https://github.com/CipollaLucas/ticketing-tp/pull/30) and #35–#109) in disposable environments. The project owner accepted the bounded H5 architecture on 2026-11-25 ([H5 decision record](H5-TECHNICAL-ACCEPTANCE-DECISION.md)); independent technical/QA review is pending; production cutover is NO-GO.
+
 ## Contexto y objetivo
 
 La consigna exige **microservicios desplegados independientemente** y **arquitectura hexagonal**. El estado anterior es un monolito modular (React/Vite + un backend FastAPI + PostgreSQL). Docker Compose con varios contenedores no demuestra microservicios si solo existe un backend. Reutilizar el core y sus pruebas; migrar de forma incremental, con una rama/PR por paso y sin reemplazar `main` sin CI y UAT.

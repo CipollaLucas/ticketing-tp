@@ -1,0 +1,8 @@
+#96 MERGED d25b514d test(h5): recuperación tras reinicio e idempotencia persistente sin Legacy
+#97 MERGED d41ca752 test(h5): restauración aislada de PostgreSQL para Identity, Events y Ticketing
+#98 MERGED 4b909ca9 docs(h5): runbook de rollback y reconciliación de evidencias OpenSpec
+#99 MERGED 9d1d1cf6 test(h5): ensayo de aborto seguro ante ventas nuevas sin reconciliar
+#100 MERGED b42a4ace test(h5): inventario de contratos React y propiedad OpenAPI de microservicios
+#101 MERGED a583c1c5 fix(h5): recuperar control de concurrencia de zonas pendiente de PR #92
+#103 MERGED 8e4963df test(h4): recuperar escenario lost ACK pendiente del PR #82 sin afectar H5
+#105 MERGED ff3c3a49 test(h5): cerrar evidencias de autorización y fail-closed en el Gateway
