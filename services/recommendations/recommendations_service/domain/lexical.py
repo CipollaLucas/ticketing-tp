@@ -52,9 +52,13 @@ def tokenize(text: str) -> list[str]:
     return [w for w in _WORD.findall(fold(text)) if len(w) > 1 and w not in STOPWORDS]
 
 
-def venue_token(venue: str) -> str:
-    """`venue:teatro-colon` for `Teatro Colón`, regardless of accents, case and punctuation."""
-    return VENUE_PREFIX + "-".join(_WORD.findall(fold(venue)))
+def venue_token(venue: str) -> str | None:
+    """`venue:teatro-colon` for `Teatro Colón`, regardless of accents, case and punctuation.
+
+    A venue with no letters or digits has no token, so `venue:` with an empty slug never exists.
+    """
+    slug = "-".join(_WORD.findall(fold(venue)))
+    return VENUE_PREFIX + slug if slug else None
 
 
 def organizer_token(owner_id: str) -> str:
@@ -64,8 +68,9 @@ def organizer_token(owner_id: str) -> str:
 def event_tokens(name: str, venue: str, description: str, owner_id: str | None) -> list[str]:
     """Words of the three text fields plus the venue and organizer special tokens."""
     tokens = tokenize(name) + tokenize(venue) + tokenize(description)
-    if _WORD.search(fold(venue)):
-        tokens.append(venue_token(venue))
+    venue_slug = venue_token(venue)
+    if venue_slug:
+        tokens.append(venue_slug)
     if owner_id:
         tokens.append(organizer_token(owner_id))
     return tokens

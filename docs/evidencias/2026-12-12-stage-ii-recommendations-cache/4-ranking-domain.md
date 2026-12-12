@@ -99,3 +99,35 @@ a7c360c feat(recommendations): add lexical similarity with accent folding and su
 fee38d4 feat(recommendations): add weighted RRF, MMR, exclusion and cold start
 9a9d0a1 feat(recommendations): add recommendation reasons in the design order
 ```
+
+## Fix round 1 (independent review)
+
+Date: 2026-12-12. Tests first; the new tests failed against the previous code (`12 failed` across `test_lexical`, `test_profile`, `test_ranking` and `test_reasons`), then the fixes below made them pass.
+
+| # | Finding | Fix | Covering tests |
+|---|---|---|---|
+| 1 (Important) | MMR relevance `fused / best_fused` compressed RRF scores (rank 30 still ~0.68), so the redundancy term decided. With a jazz buyer, a jazz club, a blues and jazz festival and a football match, the football match came before the festival. | `mmr_relevance`: min-max of the fused scores over the pooled items that have one (best 1.0, worst scored 0.0, all equal or a single item 1.0). Items with no fused score are never chosen before one with a signal: MMR runs over the scored items, then the unscored ones fill any remaining slots in fused order. | `test_festival_ranks_above_football_whatever_the_catalog_and_the_sales` (dense and lexical, with and without equal sales), `test_a_near_duplicate_at_rank_2_beats_a_distinct_item_at_rank_30`, `test_a_more_relevant_mildly_redundant_item_beats_a_distinct_far_item`, `test_a_single_candidate_is_returned`, `test_candidates_with_the_same_fused_score_are_all_fully_relevant`, `test_events_with_no_signal_never_outrank_events_with_one` |
+| 2 | `order_by_score` sorted raw floats while ranks use 9 decimals. | Sort on `round(score, SCORE_DECIMALS)`. | `test_fused_scores_that_are_equal_in_exact_arithmetic_tie_on_start_then_id` (`0.7/61 + 0.3/61 != 1.0/61` by ~1e-18) |
+| 3 | `similar_to_purchase` vanished when purchased events had no dense vectors. | If the dense nearest purchase cannot be computed, fall back to the lexical nearest purchase. | `test_without_dense_vectors_for_purchases_the_nearest_purchase_falls_back_to_lexical` |
+| 4 | `limit <= 0` returned `n - 1` items in the popularity path. | `limit = max(limit, 0)`. | `test_a_limit_of_zero_or_less_returns_nothing` (0, -1, -5; popularity and hybrid) |
+| 5 | A purchase with `tickets <= 0` weighed 1. | `history_weight` returns 0.0; `purchase_weights` skips such purchases before taking the latest 50. | `test_tickets_at_or_below_zero_weigh_nothing`, `test_purchases_without_tickets_are_skipped_before_the_latest_50_are_taken`, `test_a_purchase_without_tickets_is_not_part_of_the_profile` |
+| 6 | A punctuation-only venue produced and matched `venue:`. | `venue_token` returns `None` when the slug is empty; `event_tokens` and `build_reasons` use it. | `test_a_venue_with_no_letters_or_digits_has_no_token`, `test_punctuation_only_venues_never_count_as_the_same_venue` |
+
+Near-duplicate scenario: its fixtures were replaced, with the scenario unchanged. The old dense fixture put the fourth event at cosine 0.8 from the three clones, which only passed because relevance was flat. With a profile that mixes two interests (clones along the larger one, the fourth along the other, similarity to the clones about 0.1) and near-identical but not exact clone texts in the lexical variant, the fourth event is selected. With exact duplicate texts all three clones tie at relevance 1.0 and standard MMR at lambda 0.7 keeps the third clone, which is the intended trade-off.
+
+Controller rulings recorded: weights 1.0 / 0.7 / 0.3 unchanged; shared ranks for equal scores (1, 1, 3) kept; `score` stays the fused RRF score.
+
+```
+$ pytest -q tests/test_lexical.py tests/test_profile.py tests/test_ranking.py tests/test_reasons.py tests/test_architecture.py
+93 passed in 0.08s
+$ pytest -q            # whole service, includes the concurrent U8 tests
+252 passed, 24 skipped, 1 warning in 0.79s
+$ ruff check .
+All checks passed!
+$ ruff format --check <my domain modules and tests>
+12 files already formatted
+$ mypy recommendations_service
+Success: no issues found in 20 source files
+```
+
+Mutation checks after the fix (run with `-B`, no stale bytecode): relevance as `fused / best`, relevance with a zero-span check without rounding, no fill with unscored events, MMR over unscored events, unrounded sort, no `limit` clamp, no lexical fallback, tickets guard removed, latest-50 filter removed, and empty venue slug allowed were all killed.

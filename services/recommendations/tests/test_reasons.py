@@ -240,3 +240,10 @@ def test_the_item_strongest_signal_chooses_how_the_nearest_purchase_is_found():
 
     assert named({"t": 0.9, "u": 0.1}) == "b"  # dense rank 1 <= lexical rank 1: dense wins
     assert named({"t": 0.1, "u": 0.9}) == "a"  # dense rank 2 > lexical rank 1: lexical wins
+
+
+def test_punctuation_only_venues_never_count_as_the_same_venue():
+    purchase = ev("p", name="Gran noche", venue="---", owner_id="o1")
+    event = ev("e", venue="!!!", owner_id="o2")
+    reasons = build_reasons(event, [purchase], None, [], popular=False)
+    assert [r.kind for r in reasons] == [STARTING_SOON]

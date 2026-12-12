@@ -27,16 +27,22 @@ class Purchase:
 
 
 def history_weight(tickets: int, age_days: float) -> float:
-    """`(1 + ln tickets) * 0.5 ^ (age_days / 90)`; a future date counts as age 0."""
+    """`(1 + ln tickets) * 0.5 ^ (age_days / 90)`; a future date counts as age 0.
+
+    A purchase with no tickets (for example a full refund) weighs nothing.
+    """
+    if tickets <= 0:
+        return 0.0
     age = max(age_days, 0.0)
-    return (1 + math.log(max(tickets, 1))) * 0.5 ** (age / HALF_LIFE_DAYS)
+    return (1 + math.log(tickets)) * 0.5 ** (age / HALF_LIFE_DAYS)
 
 
 def purchase_weights(
     purchases: Iterable[Purchase], now: datetime, limit: int = HISTORY_LIMIT
 ) -> list[tuple[Purchase, float]]:
-    """The latest `limit` purchases, newest first (ties by event id), each with its weight."""
-    latest = sorted(purchases, key=lambda p: (-p.last_purchased_at.timestamp(), p.event_id))
+    """The latest `limit` purchases with tickets, newest first (ties by event id), with weights."""
+    held = (p for p in purchases if p.tickets > 0)
+    latest = sorted(held, key=lambda p: (-p.last_purchased_at.timestamp(), p.event_id))
     return [
         (p, history_weight(p.tickets, (now - p.last_purchased_at).total_seconds() / 86400))
         for p in latest[:limit]

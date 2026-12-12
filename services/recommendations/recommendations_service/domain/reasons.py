@@ -43,7 +43,7 @@ def build_reasons(
     item's strongest signal, with its similarity. `popular` is true only if the event has sales.
     """
     reasons: list[Reason] = []
-    venue = venue_token(event.venue) if event.venue.strip() else None
+    venue = venue_token(event.venue)
     same_venue = next((p for p in purchased if venue and venue_token(p.venue) == venue), None)
     if same_venue:
         reasons.append(Reason(SAME_VENUE, same_venue.id, same_venue.name))

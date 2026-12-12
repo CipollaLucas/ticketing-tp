@@ -235,14 +235,18 @@ def test_preferences_drive_similarity_without_history():
 
 
 def test_near_duplicate_events_do_not_crowd_out_another_relevant_event():
-    """Spec: with 3 near-identical matches and a fourth match, asking for 3 includes the fourth."""
+    """Spec: with 3 near-identical matches and a fourth match, asking for 3 includes the fourth.
+
+    The profile mixes two interests (a customer who bought both): three near-identical events
+    match the larger one, and the fourth matches the other, so it is relevant and distinct.
+    """
     clones = [ev(f"clone{i}", days=i + 1) for i in range(3)]
     other = ev("other", days=5)
     vectors = {
-        "clone0": [1.0, 0.0, 0.0],
-        "clone1": [0.999, 0.04, 0.0],
-        "clone2": [0.998, 0.06, 0.0],
-        "other": [0.8, 0.0, 0.6],
+        "clone0": [1.0, 0.0],
+        "clone1": [0.998, 0.06],
+        "clone2": [0.995, 0.1],
+        "other": [0.0, 1.0],
     }
     scores = {e: dense_cosine_to_profile(vectors[e]) for e in vectors}
     result = recommend(
@@ -258,14 +262,18 @@ def test_near_duplicate_events_do_not_crowd_out_another_relevant_event():
 
 
 def dense_cosine_to_profile(vector: list[float]) -> float:
-    profile = [1.0, 0.0, 0.0]
+    profile = [0.8, 0.6]
     return dense_score(profile, None, vector) or 0.0
 
 
 def test_diversity_also_works_on_lexical_similarity_alone():
-    same_words = "orquesta sinfonica beethoven sala principal"
-    clones = [ev(f"clone{i}", name=same_words, days=i + 1) for i in range(3)]
-    other = ev("other", name="orquesta mozart", description="cuerdas", days=5)
+    base = "orquesta sinfonica beethoven sala principal"
+    clones = [
+        ev("clone0", name=base, days=1),
+        ev("clone1", name=base + " gala", days=2),
+        ev("clone2", name=base + " gala noche", days=3),
+    ]
+    other = ev("other", name="orquesta mozart", description="cuerdas", venue="V2", owner_id="o2")
     past = ev("past", name="orquesta sinfonica beethoven", days=-5)
     result = recommend(
         events=[*clones, other],
@@ -356,3 +364,156 @@ def test_dense_outweighs_lexical_when_each_ranks_a_different_event_first():
     )
     # dense: 1/61 + 0.7/62 against 1/62 + 0.7/61.
     assert ids(result) == ["dense"]
+
+
+# --- fix round 1: MMR relevance, rounding, fallbacks and guards -----------------------------
+
+
+def _jazz_catalog(mode: str, sales: dict[str, int] | None):
+    """A jazz buyer, a jazz club, a blues and jazz festival and a football match."""
+    bought = ev("jazz", name="Concierto de jazz", description="musica en vivo", days=-10)
+    club = ev(
+        "club",
+        name="Jazz club",
+        description="concierto de jazz musica en vivo",
+        venue="V1",
+        owner_id="o1",
+        days=4,
+    )
+    festival = ev("festival", name="Festival de blues y jazz", venue="V2", owner_id="o2", days=6)
+    football = ev("football", name="Partido de futbol", venue="V3", owner_id="o3", days=2)
+    purchases = [Purchase("jazz", 1, NOW - timedelta(days=10))]
+    dense = None
+    purchased_events = {"jazz": bought}
+    if mode == "dense":
+        vectors = {
+            "club": [0.99, 0.141, 0.0],
+            "festival": [0.86, 0.51, 0.0],
+            "football": [0.05, 0.0, 0.9987],
+        }
+        profile = [1.0, 0.0, 0.0]
+        scores = {k: dense_score(profile, None, v) or 0.0 for k, v in vectors.items()}
+        dense = DenseSignal(scores=scores, vectors=vectors)
+        purchased_events = {}
+    return recommend(
+        events=[football, festival, club],
+        now=NOW,
+        purchases=purchases,
+        purchased_events=purchased_events,
+        sales=sales,
+        dense=dense,
+    )
+
+
+@pytest.mark.parametrize("mode", ["dense", "lexical"])
+@pytest.mark.parametrize("sales", [None, {"club": 5, "festival": 5, "football": 5}])
+def test_festival_ranks_above_football_whatever_the_catalog_and_the_sales(mode, sales):
+    assert ids(_jazz_catalog(mode, sales)) == ["club", "festival", "football"]
+
+
+def _crowded_catalog(second: str) -> tuple[list[EventInfo], DenseSignal]:
+    """A (rank 1), `second` (rank 2), 27 clones of A (ranks 3-29) and a distinct X (rank 30)."""
+    dims = 4
+    second_vectors = {"d": [0.9, 0.436, 0.0, 0.0], "m": [0.3, 0.0, 0.954, 0.0]}
+    vectors = {"a": [1.0, 0.0, 0.0, 0.0], second: second_vectors[second], "x": [0.0, 0.0, 0.0, 1.0]}
+    scores = {"a": 0.99, second: 0.95, "x": 0.1}
+    events = [ev("a", days=1), ev(second, days=2), ev("x", days=40)]
+    for k in range(27):
+        name = f"clone{k:02d}"
+        vectors[name] = [1.0, 0.001 * (k + 1)] + [0.0] * (dims - 2)
+        scores[name] = 0.9 - k * 0.01
+        events.append(ev(name, days=4 + k))
+    return events, DenseSignal(scores=scores, vectors=vectors)
+
+
+def test_a_near_duplicate_at_rank_2_beats_a_distinct_item_at_rank_30():
+    """Reviewer probe: with a flat relevance the rank-30 distinct item beat the rank-2 duplicate."""
+    events, dense = _crowded_catalog("d")
+    assert ids(recommend(events=events, now=NOW, limit=2, dense=dense)) == ["a", "d"]
+
+
+def test_a_more_relevant_mildly_redundant_item_beats_a_distinct_far_item():
+    events, dense = _crowded_catalog("m")
+    assert ids(recommend(events=events, now=NOW, limit=2, dense=dense)) == ["a", "m"]
+
+
+def test_a_single_candidate_is_returned():
+    result = recommend(
+        events=[ev("only")],
+        now=NOW,
+        dense=DenseSignal(scores={"only": 0.2}, vectors={"only": [1.0]}),
+    )
+    assert ids(result) == ["only"]
+
+
+def test_candidates_with_the_same_fused_score_are_all_fully_relevant():
+    events = [ev("a", days=1), ev("b", days=2)]
+    dense = DenseSignal(scores={"a": 0.5, "b": 0.5}, vectors={"a": [1.0, 0.0], "b": [0.0, 1.0]})
+    assert ids(recommend(events=events, now=NOW, dense=dense)) == ["a", "b"]
+
+
+def test_events_with_no_signal_never_outrank_events_with_one():
+    past = ev("past", name="jazz", venue="V0", owner_id="o0", days=-3)
+    weak = ev("weak", name="blues jazz festival", venue="V1", owner_id="o1", days=9)
+    none = ev("none", name="futbol", venue="V2", owner_id="o2", days=1)
+    result = recommend(
+        events=[none, weak],
+        now=NOW,
+        purchases=[Purchase("past", 1, NOW - timedelta(days=3))],
+        purchased_events={"past": past},
+    )
+    assert ids(result) == ["weak", "none"]
+
+
+def test_fused_scores_that_are_equal_in_exact_arithmetic_tie_on_start_then_id():
+    a_total = fuse([(0.7, {"a": 1}), (0.3, {"a": 1})])["a"]
+    b_total = fuse([(1.0, {"b": 1})])["b"]
+    assert a_total != b_total  # float noise: 0.7/61 + 0.3/61 differs from 1.0/61 by ~1e-18
+    events = [ev("a", days=1), ev("b", days=2)]
+    assert order_by_score(events, {"a": a_total, "b": b_total}) == ["a", "b"]
+    events = [ev("a", days=2), ev("b", days=1)]
+    assert order_by_score(events, {"a": a_total, "b": b_total}) == ["b", "a"]
+
+
+def test_without_dense_vectors_for_purchases_the_nearest_purchase_falls_back_to_lexical():
+    from recommendations_service.domain.reasons import SIMILAR_TO_PURCHASE
+
+    past = ev("past", name="Orquesta sinfonica", venue="V0", owner_id="o0", days=-9)
+    gala = ev("gala", name="Gala de orquesta sinfonica", venue="V1", owner_id="o1", days=5)
+    result = recommend(
+        events=[gala],
+        now=NOW,
+        purchases=[Purchase("past", 1, NOW - timedelta(days=9))],
+        purchased_events={"past": past},
+        dense=DenseSignal(scores={"gala": 0.9}, vectors={"gala": [1.0, 0.0]}),
+    )
+    similar = [r for r in result.items[0].reasons if r.kind == SIMILAR_TO_PURCHASE]
+    assert [(r.event_id, r.event_name) for r in similar] == [("past", "Orquesta sinfonica")]
+
+
+@pytest.mark.parametrize("limit", [0, -1, -5])
+def test_a_limit_of_zero_or_less_returns_nothing(limit):
+    events = [ev("a", days=1), ev("b", days=2)]
+    popularity = recommend(events=events, now=NOW, limit=limit)
+    assert popularity.items == ()
+    hybrid = recommend(events=events, now=NOW, limit=limit, preference_text="evento")
+    assert hybrid.items == ()
+
+
+def test_a_purchase_without_tickets_is_not_part_of_the_profile():
+    liked = ev("liked", name="Orquesta sinfonica", venue="V1", owner_id="o1", days=-9)
+    empty = ev("empty", name="Partido de futbol", venue="V2", owner_id="o2", days=-9)
+    football = ev("f", name="Partido de futbol", venue="V3", owner_id="o3", days=1)
+    gala = ev("g", name="Gala orquesta sinfonica", venue="V4", owner_id="o4", days=5)
+    result = recommend(
+        events=[football, gala],
+        now=NOW,
+        purchases=[
+            Purchase("liked", 1, NOW - timedelta(days=9)),
+            Purchase("empty", 0, NOW - timedelta(days=9)),
+        ],
+        purchased_events={"liked": liked, "empty": empty},
+    )
+    assert ids(result)[0] == "g"
+    football_item = next(i for i in result.items if i.event.id == "f")
+    assert all(r.event_id != "empty" for r in football_item.reasons)

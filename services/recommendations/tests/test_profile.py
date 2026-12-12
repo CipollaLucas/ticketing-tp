@@ -125,3 +125,17 @@ def test_lexical_profile_is_the_weighted_sum_plus_the_preference_vector():
 
 def test_lexical_profile_without_parts_is_empty():
     assert lexical_profile([], None) == {}
+
+
+def test_tickets_at_or_below_zero_weigh_nothing():
+    assert history_weight(tickets=0, age_days=0) == 0.0
+    assert history_weight(tickets=-2, age_days=10) == 0.0
+
+
+def test_purchases_without_tickets_are_skipped_before_the_latest_50_are_taken():
+    purchases = [Purchase("empty", 0, NOW)] + [
+        Purchase(f"e{i:02d}", 1, NOW - timedelta(days=i + 1)) for i in range(50)
+    ]
+    weighted = purchase_weights(purchases, NOW)
+    assert len(weighted) == 50
+    assert "empty" not in [p.event_id for p, _ in weighted]

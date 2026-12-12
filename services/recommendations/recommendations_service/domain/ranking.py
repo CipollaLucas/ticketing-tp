@@ -75,7 +75,7 @@ def eligible_candidates(
 def order_by_score(events: Iterable[EventInfo], scores: Mapping[str, float]) -> list[str]:
     """Ids of the events that have a score: highest first, ties by earlier start, then id."""
     scored = [e for e in events if e.id in scores]
-    scored.sort(key=lambda e: (-scores[e.id], *_start_then_id(e)))
+    scored.sort(key=lambda e: (-round(scores[e.id], SCORE_DECIMALS), *_start_then_id(e)))
     return [e.id for e in scored]
 
 
@@ -105,6 +105,27 @@ def fuse(rankings: Iterable[tuple[float, Mapping[str, int]]]) -> dict[str, float
         for event_id, rank in ranks.items():
             fused[event_id] = fused.get(event_id, 0.0) + weight / (RRF_K + rank)
     return fused
+
+
+def mmr_relevance(ids: Iterable[str], fused: Mapping[str, float]) -> dict[str, float]:
+    """Relevance in [0, 1] for MMR: min-max of the fused scores of the items that have one.
+
+    RRF scores of ranks 1 and 30 differ by only about 1.5x, so dividing by the best score would
+    make every item look almost equally relevant and let the redundancy term decide. Scaling
+    over the range that is actually present keeps relevance and similarity on the same scale.
+    The best item gets 1.0 and the worst scored item 0.0; when all scores are equal (or there
+    is one item) every scored item gets 1.0. Items with no fused score get 0.0.
+    """
+    scored = [i for i in ids if fused.get(i, 0.0) > 0]
+    if not scored:
+        return {i: 0.0 for i in ids}
+    low = min(fused[i] for i in scored)
+    high = max(fused[i] for i in scored)
+    span = high - low
+    relevance = {i: 0.0 for i in ids}
+    for i in scored:
+        relevance[i] = (fused[i] - low) / span if round(span, SCORE_DECIMALS) > 0 else 1.0
+    return relevance
 
 
 def mmr_select(
@@ -149,6 +170,7 @@ def recommend(
     `purchases` and `sales` are None when Ticketing's signals are unavailable; `dense` is None
     when the embedding provider is. Only the rankings that exist take part in the fusion.
     """
+    limit = max(limit, 0)
     purchases = list(purchases or [])
     purchased_events = purchased_events or {}
     candidates = eligible_candidates(events, {p.event_id for p in purchases}, now)
@@ -189,15 +211,19 @@ def recommend(
     ordered = order_by_score(candidates, {e.id: fused.get(e.id, 0.0) for e in candidates})
 
     if strategy == HYBRID:
-        top = max(fused.values(), default=0.0)
-        relevance = {i: (fused.get(i, 0.0) / top if top > 0 else 0.0) for i in ordered}
+        # Events with no signal at all never take a slot from one that has a signal.
+        pool = ordered[:MMR_POOL]
+        relevance = mmr_relevance(pool, fused)
+        with_signal = [i for i in pool if fused.get(i, 0.0) > 0]
+        without_signal = [i for i in pool if fused.get(i, 0.0) <= 0]
 
         def similarity(a: str, b: str) -> float:
             if dense is not None and a in dense.vectors and b in dense.vectors:
                 return dense_cosine(dense.vectors[a], dense.vectors[b])
             return cosine(vectors[a], vectors[b])
 
-        chosen = mmr_select(ordered, relevance, similarity, limit)
+        chosen = mmr_select(with_signal, relevance, similarity, limit)
+        chosen += without_signal[: limit - len(chosen)]
     else:
         chosen = ordered[:limit]
 
@@ -211,14 +237,18 @@ def recommend(
         if not use_dense and event_id not in lexical_ranks:
             return None
         best: tuple[EventInfo, float] | None = None
-        for purchase in purchased_in_order:
-            if use_dense and dense is not None:
+        if use_dense and dense is not None:
+            for purchase in purchased_in_order:
                 a, b = dense.vectors.get(event_id), dense.vectors.get(purchase.id)
-                if a is None or b is None:
-                    continue
-                value = dense_cosine(a, b)
-            else:
-                value = cosine(vectors[event_id], vectors[purchase.id])
+                if a is not None and b is not None:
+                    value = dense_cosine(a, b)
+                    if best is None or value > best[1]:
+                        best = (purchase, value)
+            if best is not None:
+                return best
+        # No dense vectors for the purchases (or the lexical signal is stronger): use TF-IDF.
+        for purchase in purchased_in_order:
+            value = cosine(vectors[event_id], vectors[purchase.id])
             if best is None or value > best[1]:
                 best = (purchase, value)
         return best

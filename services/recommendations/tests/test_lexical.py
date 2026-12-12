@@ -100,3 +100,9 @@ def test_same_organizer_event_ranks_above_an_equal_event_of_another_organizer():
     model = TfidfModel.fit([purchase, same_org, other_org])
     profile = model.vectorize(purchase)
     assert cosine(profile, model.vectorize(same_org)) > cosine(profile, model.vectorize(other_org))
+
+
+def test_a_venue_with_no_letters_or_digits_has_no_token():
+    for venue in ("", "   ", "!!!", "---"):
+        assert venue_token(venue) is None
+        assert not [t for t in event_tokens("Jazz", venue, "", None) if t.startswith("venue:")]
