@@ -61,3 +61,17 @@ def test_handlers_see_the_logged_correlation_id():
         generated = response.json()["request_id"]
         assert re.fullmatch(r"[a-f0-9]{32}", generated)
         assert generated == response.headers["x-request-id"]
+
+
+def test_the_request_id_rule_is_public_and_shared_with_the_outbound_adapters():
+    from recommendations_service.adapters import _remote
+    from recommendations_service.http_audit import SAFE_REQUEST_ID, is_safe_request_id
+
+    for value in ("h5-correlation-123", "a", "A_b-9" * 12):
+        assert is_safe_request_id(value)
+        assert SAFE_REQUEST_ID.fullmatch(value)
+        assert _remote.safe_request_id(value) == value
+    for value in ("not a safe id", "", "x" * 65, "a/b", "ñandú", "id\n", None, 42):
+        assert not is_safe_request_id(value)
+        assert _remote.safe_request_id(value) is None
+    assert "_SAFE_ID" not in vars(_remote)

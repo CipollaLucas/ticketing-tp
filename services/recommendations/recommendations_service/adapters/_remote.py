@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 
-from recommendations_service.http_audit import _SAFE_ID
+from recommendations_service.http_audit import is_safe_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,7 @@ def safe_request_id(value: str | None) -> str | None:
 
     An unsafe ID is dropped, never replaced: the callee then generates its own.
     """
-    return value if isinstance(value, str) and _SAFE_ID.fullmatch(value) else None
+    return value if isinstance(value, str) and is_safe_request_id(value) else None
 
 
 def build_headers(request_id: str | None, extra: dict[str, str] | None = None) -> dict[str, str]:
