@@ -4,7 +4,6 @@ The credential goes only in `X-Internal-Service-Token`. Limits are clamped to wh
 Ticketing routes accept, so a caller can never trigger a 422.
 """
 
-from datetime import datetime
 from uuid import UUID
 
 import httpx
@@ -12,6 +11,7 @@ import httpx
 from recommendations_service.adapters._remote import (
     DEFAULT_TIMEOUT_SECONDS,
     Reply,
+    aware_datetime,
     build_headers,
     get,
     log_failure,
@@ -116,7 +116,7 @@ def _purchase(item: object) -> Purchase | None:
         return Purchase(
             event_id=str(UUID(item["event_id"])),
             tickets=tickets,
-            last_purchased_at=datetime.fromisoformat(item["last_purchased_at"]),
+            last_purchased_at=aware_datetime(item["last_purchased_at"]),
         )
     except (KeyError, TypeError, ValueError, AttributeError):
         return None

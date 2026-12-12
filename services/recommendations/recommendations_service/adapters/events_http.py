@@ -1,12 +1,12 @@
 """Events adapter (design D2): the public catalog and one event, over httpx. No credential."""
 
-from datetime import datetime
 from uuid import UUID
 
 import httpx
 
 from recommendations_service.adapters._remote import (
     DEFAULT_TIMEOUT_SECONDS,
+    aware_datetime,
     build_headers,
     get,
     log_failure,
@@ -33,18 +33,24 @@ class HttpCatalog:
         self._transport = transport
 
     def list_events(self, request_id: str | None) -> CatalogResult:
-        """Pages of 100 until a short page or 500 events. One bad page makes it unavailable."""
+        """Pages of 100 until a short page or 500 events read. One bad page makes it unavailable.
+
+        An event that a concurrent publication pushed onto the next page is kept once.
+        """
         headers = build_headers(request_id)
-        events: list[EventInfo] = []
+        events: dict[str, EventInfo] = {}
+        offset = 0
         with new_client(self._timeout, self._transport) as client:
-            while len(events) < MAX_EVENTS:
-                page = self._page(client, headers, offset=len(events))
+            while offset < MAX_EVENTS:
+                page = self._page(client, headers, offset=offset)
                 if page is None:
                     return CatalogResult("unavailable")
-                events.extend(page)
+                for event in page:
+                    events.setdefault(event.id, event)
+                offset += len(page)
                 if len(page) < PAGE_SIZE:
                     break
-        return CatalogResult("ok", tuple(events[:MAX_EVENTS]))
+        return CatalogResult("ok", tuple(events.values())[:MAX_EVENTS])
 
     def get_event(self, event_id: str, request_id: str | None) -> EventDetailResult:
         try:
@@ -99,9 +105,9 @@ def _event(item: object) -> EventInfo | None:
             venue=item["venue"],
             description=item["description"],
             owner_id=str(UUID(item["owner_id"])),
-            start_at=datetime.fromisoformat(item["start_at"]),
+            start_at=aware_datetime(item["start_at"]),
             status=item["status"],
-            end_at=datetime.fromisoformat(item["end_at"]),
+            end_at=aware_datetime(item["end_at"]),
         )
     except (KeyError, TypeError, ValueError, AttributeError):
         return None

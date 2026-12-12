@@ -553,3 +553,43 @@ def test_a_non_ascii_service_token_is_unavailable_not_an_exception(caplog):
     assert (identity.outcome, purchases.outcome, popularity.outcome) == ("unavailable",) * 3
     assert calls == []
     assert "service-token" not in caplog.text
+
+
+def test_catalog_keeps_one_copy_of_an_event_repeated_across_pages():
+    """A publication during paging shifts the offsets, so an event can appear on two pages."""
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        offset = int(request.url.params["offset"])
+        if offset == 0:
+            items = [_event(n) for n in range(100)]
+        else:
+            items = [_event(n) for n in range(99, 130)]  # event 99 again
+        return httpx.Response(200, json={"items": items, "total": 131, "limit": 100})
+
+    result = _catalog(handler).list_events(REQUEST_ID)
+
+    assert result.outcome == "ok"
+    ids = [e.id for e in result.events]
+    assert len(ids) == len(set(ids)) == 130
+    assert [c.url.params["offset"] for c in calls] == ["0", "100"]
+
+
+@pytest.mark.parametrize("field", ["start_at", "end_at"])
+def test_an_event_time_without_a_zone_is_malformed(field: str):
+    naive = {**_event(), field: "2027-03-01T20:00:00"}
+    catalog = _catalog(
+        lambda r: httpx.Response(200, json={"items": [naive], "total": 1, "limit": 100})
+    ).list_events(REQUEST_ID)
+    detail = _catalog(lambda r: httpx.Response(200, json=naive)).get_event(EVENT, REQUEST_ID)
+    assert (catalog.outcome, catalog.events) == ("unavailable", ())
+    assert (detail.outcome, detail.event) == ("unavailable", None)
+
+
+def test_a_purchase_time_without_a_zone_is_malformed():
+    rows = [{"event_id": EVENT, "tickets": 1, "last_purchased_at": "2026-12-01T10:00:00"}]
+    result = _signals(lambda r: httpx.Response(200, json=rows)).customer_purchases(
+        CUSTOMER, REQUEST_ID
+    )
+    assert (result.outcome, result.purchases) == ("unavailable", ())

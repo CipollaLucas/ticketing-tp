@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -68,6 +69,19 @@ def get(
         reason = "unencodable_request"
     log_failure(service, reason)
     return Reply(reason=reason)
+
+
+def aware_datetime(value: object) -> datetime:
+    """An ISO 8601 time with a zone. Raises ValueError or TypeError for anything else.
+
+    A time without a zone is rejected: comparing it with an aware `now` would raise.
+    """
+    if not isinstance(value, str):
+        raise TypeError("a time is an ISO 8601 string")
+    parsed = datetime.fromisoformat(value)
+    if parsed.utcoffset() is None:
+        raise ValueError("a time needs a zone")
+    return parsed
 
 
 def new_client(timeout_seconds: float, transport: httpx.BaseTransport | None) -> httpx.Client:
