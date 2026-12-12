@@ -80,6 +80,8 @@ There is no migration; the existing indexes cover these queries at this scale.
 
 ### D4. Hybrid content-based ranking: three rankings, weighted RRF, then MMR
 
+See [ADR-0016](../../../docs/ADR-0016-hybrid-recommender.md) for the recorded decision (D4–D6).
+
 ```mermaid
 flowchart LR
   H[Purchased events<br/>Ticketing] --> P[Profile]
@@ -177,6 +179,8 @@ The table is `event_embeddings(event_id, model, content_sha256, dims, embedding 
 - **A vector database (Qdrant, Chroma):** another service for no benefit at this size.
 
 ### D7. Caching policy by type of data (ADR-0015)
+
+See [ADR-0015](../../../docs/ADR-0015-caching-strategy.md) for the recorded decision (D7–D9).
 
 | Data | Browser | Gateway (CDN role) | Redis (Recommendations) | Invalidation |
 |---|---|---|---|---|
