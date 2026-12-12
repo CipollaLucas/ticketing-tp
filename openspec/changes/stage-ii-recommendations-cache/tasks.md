@@ -1,0 +1,142 @@
+# Tasks
+
+**How these tasks are worked.**
+- **Priority:** groups are marked by tier, *required*, *should* or *could*. The PR is due on 2026-12-14. A *should* or *could* group starts only after every *required* group is done.
+- **Tests first:** each code task is test-driven. Write the failing test, make it pass, then refactor.
+- **Ticking:** a task is ticked only after its verification has actually run, with a link to its evidence in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/` (the evidence folder below).
+- **Unfinished work:** anything not done moves to `## Descoped / deferred` with its reason.
+- **Disk:** run `df -h /home` before any image build.
+
+## 1. Decision records and service scaffolding (required)
+
+- [ ] 1.1 Write `docs/ADR-0015-caching-strategy.md` from design D7–D9: the policy table, the three invalidation styles, the Redis choice with its rejected alternatives, and what is never cached. Verify that it uses the project's ADR format and that the design and the evidence README link to it.
+- [ ] 1.2 Write `docs/ADR-0016-hybrid-recommender.md` from design D4–D6: the three rankings, weighted RRF and MMR, the provider port, `embeddinggemma` as the default, pgvector, and the privacy of OpenAI versus local Ollama. Verify as in 1.1.
+- [ ] 1.3 Scaffold `services/recommendations/` like Ticketing:
+  - `pyproject.toml` with the `opentelemetry-api<1.46` pin, plus `redis`, `pgvector` and `numpy`;
+  - a `Dockerfile` on port 8004;
+  - `settings.py`, `main.py` with `/health`, and `http_audit.py`, ported with its tests;
+  - an architecture test that forbids framework, ORM and HTTP imports in `domain/`.
+
+  Verify that `ruff check .`, `mypy recommendations_service` and `pytest -q` pass and that `docker build` succeeds.
+- [ ] 1.4 Add Alembic migration `0001_recommendations`: the `vector` extension, a `customer_preferences` table (`customer_id` primary key, `text` of at most 500 characters, `updated_at`), and `event_embeddings` (design D6). Verify `alembic upgrade head` and `downgrade base` against a disposable `pgvector/pgvector:pg16` container with a PostgreSQL test.
+
+## 2. Embedding spike and provider port (required)
+
+- [ ] 2.1 Spike, asking the user before mounting the volume: start `ollama/ollama:0.40.5` with the `ollama` volume mounted read-only and `OLLAMA_NOPRUNE=1`. Embed 8 to 10 Spanish event texts and two preference queries through `/v1/embeddings`, with EmbeddingGemma's task prompts, using `embeddinggemma:300m` and `embeddinggemma-2:270m`. Record the latency on GPU and CPU and whether related pairs (jazz/saxophone, comedy/stand-up) rank above unrelated ones. Pick the model. Verify that `spike-embeddings.md` in the evidence folder holds the commands, numbers and choice.
+  - If the read-only mount fails, stop and ask the user before downloading anything.
+- [ ] 2.2 Implement `EmbeddingPort` with the `openai-compatible` and `disabled` adapters (design D5): document and query prompts, batches of at most 64, a 3 s timeout, and any failure reported as unavailable, never raised. Verify with `httpx.MockTransport` tests that:
+  - the request body holds only the texts and the model, with no ids, usernames or tokens;
+  - the prompts are applied;
+  - a timeout, a non-200 answer or a wrong dimension count yields unavailable.
+
+## 3. Ticketing purchase signals (required)
+
+- [ ] 3.1 Add a `PurchaseSignalsPort` and its SQLAlchemy adapter (design D3), counting tickets with `status = 'valid'`:
+  - the purchased events per customer, newest first;
+  - the tickets sold per event inside a window of days.
+
+  Verify with PostgreSQL tests (`TEST_POSTGRES_URL`) that cover two customers, several events and orders outside the window.
+- [ ] 3.2 Add the two private routes:
+  - off by default behind `RECOMMENDATION_SIGNALS_ENABLED`;
+  - protected by `RECOMMENDATIONS_INTERNAL_TOKEN` (at least 32 characters, checked with `compare_digest`);
+  - `Cache-Control: no-store` on every response.
+
+  Verify with HTTP tests that a disabled route answers 404 and a missing or wrong token answers 401, both without reading the database, and that an enabled route returns the spec shape with no ticket, seat or order ids. Run `ruff`, `mypy` and `pytest -q -rs` in `services/ticketing`.
+
+## 4. Ranking domain (required)
+
+- [ ] 4.1 Lexical similarity: tokenizer (accent folding, Spanish and English stopwords, `venue:` and `organizer:` tokens), sublinear TF-IDF over a corpus, and cosine. Verify with unit tests that:
+  - "Teatro Colón" and "teatro colon" match;
+  - stopwords are ignored;
+  - an equal event at the same venue ranks above one elsewhere.
+- [ ] 4.2 Profile weights: the 90-day half-life times `1 + ln tickets`, plus the combination of the dense score from the history centroid and the preference query. Verify with unit tests that use fixed vectors, including the spec scenario "History drives semantic similarity".
+- [ ] 4.3 Weighted RRF (`k = 60`, weights 1.0, 0.7 and 0.3) using only the rankings present; ties by start date, then id; cold start by popularity, then by start date; MMR (`λ = 0.7`, top 30); exclusion of bought and started events. Verify with unit tests for the spec scenarios "New customer", "Near-duplicate events", "Event bought moments earlier" and "Event already started".
+- [ ] 4.4 Reasons, in the design D4 order, with at least one per item. Verify with unit tests that the purchased event is named, that a cold start with sales gives `popular`, and that no sales gives `starting_soon` with no `popular`.
+
+## 5. Recommendations adapters, use case and API (required)
+
+- [ ] 5.1 Write the httpx adapters for Identity (introspection), Events (catalog pages up to 500 events, and detail) and Ticketing (signals). Each has a 2 s timeout and forwards the sanitized `X-Request-ID`. Verify with `MockTransport` tests that:
+  - a rejected token yields unauthenticated, a non-customer role yields denied, and a timeout yields unavailable;
+  - the correlation ID is forwarded on every call, and an unsafe incoming one never is.
+- [ ] 5.2 Write `pg_store`: preferences upsert and read; embedding lookup by `(event_id, model, content_sha256)`; `INSERT … ON CONFLICT DO NOTHING`; the dense ranking in SQL. Verify with PostgreSQL tests against pgvector that a changed text produces a new key and that the SQL ranking matches a NumPy cosine reference.
+- [ ] 5.3 Write the `recommend_for_customer` and preferences use cases with ports and fakes. Verify with unit tests for each spec scenario of "Degraded operation is explicit": provider down, Ticketing down without cached popularity, and Events down without a catalog copy (unavailable, no invented events).
+- [ ] 5.4 Add the HTTP routes:
+  - `GET /api/v1/me/recommendations`: `limit` from 1 to 20, defaulting to 10; 401 with `WWW-Authenticate: Bearer`, 403 and 503; `ETag` and 304; `Cache-Control: private, no-cache` and `Vary: Authorization`;
+  - `GET` and `PUT /api/v1/me/preferences`: at most 500 characters, 422 leaving the stored text unchanged, `no-store`.
+
+  Verify with HTTP tests covering every scenario of the `event-recommendations` and `customer-preferences` specs that does not need the full stack, including a `caplog` check that the preference text is never logged.
+- [ ] 5.5 Add the `python -m recommendations_service.reindex` warm-up, which embeds the whole catalog. Verify with a test that uses a fake provider and checks that a second run embeds nothing.
+
+## 6. Caching layers (required)
+
+- [ ] 6.1 In Events, add `Cache-Control`, a deterministic `ETag` and 304 to the catalog and detail routes, and `no-store` to the detail 404 (design D10). Verify with HTTP tests every `caching-policy` scenario for public event reads, including `If-None-Match` lists and `W/` values. Run `ruff`, `mypy` and `pytest -q -rs` in `services/events`.
+- [ ] 6.2 Implement the `CachePort` adapters `redis_cache` and `null_cache`, the keys and TTLs of design D9, the list fingerprint, the `DEL` on preference save, a miss when an item has started, no caching of degraded responses, and the `X-Recommendations-Cache` header. Verify with:
+  - unit tests on an in-memory fake;
+  - an integration test against Redis (`TEST_REDIS_URL`), including the `BYPASS` behavior when the server refuses connections.
+- [ ] 6.3 Gateway: add the `proxy_cache` configuration of design D8 to the two public Events locations, and the two Recommendations routes. Update `scripts/h5_gateway_contract_check.py` with the new routes, and require that the cache directives appear only in the public Events locations. Verify that the check passes and that `nginx -t` passes inside the running Gateway container.
+
+## 7. Composition, demo data, smoke and CI (required)
+
+- [ ] 7.1 Add to `docker-compose.h5-gateway-preview.yml`:
+  - `h5-recommendations-db`, `h5-redis`, `h5-recommendations` and `h5-recommendations-smoke`;
+  - the signals settings for `h4-ticketing`;
+  - the Gateway's dependency on Recommendations;
+  - the `H5_SIGNALS_TOKEN` secret.
+
+  Verify that `docker compose … config` resolves and that the stack comes up healthy with the H5 guide's commands, extended with the new services.
+- [ ] 7.2 Add `docker-compose.h5-ollama.yml` (external model volume and `H5_OLLAMA_VOLUME`/`H5_OLLAMA_MOUNT_MODE`) and `docker-compose.h5-ollama-gpu.yml` (NVIDIA device reservation). Verify that `config` resolves with and without the GPU file, and that with `H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro` the `reindex` embeds every seeded event.
+- [ ] 7.3 Write the synthetic demo dataset and its seed under `services/recommendations/demo/` (design D13), which creates and publishes events, zones and purchases through the Gateway only. Verify that the seed runs against the local stack and that each of the three customers gets a different top 3.
+- [ ] 7.4 Write `h5_recommendations_smoke.py`, which runs inside a container against the Gateway. It covers:
+  - cold start versus personalized results;
+  - a purchased event excluded on the next request;
+  - a preference save that forces `MISS`, then `HIT`;
+  - a 304 on a matching `ETag`;
+  - 401 and 403;
+  - the internal signals answering 404 through the Gateway;
+  - catalog `MISS` then `HIT`, and the bypass when `Authorization` is present;
+  - no `/api/v1/me/*` response with `HIT`;
+  - a rejected purchase of an unpublished event that is still cached.
+
+  It prints the recommendation request's correlation ID. Verify that it passes on the local stack, both without and with the Ollama overlay.
+- [ ] 7.5 Write `scripts/verify_stage_ii_faults.py`, run from the host against the stack. It:
+  - stops Redis and expects a 200 with `BYPASS`;
+  - stops Events and expects a catalog `STALE` and recommendations served from the catalog copy, or a 503 without a copy;
+  - switches to the `disabled` provider and expects `degraded` with the semantic signal reported.
+
+  It restarts what it stopped. Verify that it passes locally and record the log.
+- [ ] 7.6 Extend `scripts/verify_h5_correlation.py` to require the recommendation request's ID in the Gateway, Recommendations, Identity, Events and Ticketing logs. Verify it against the smoke log on the local stack.
+- [ ] 7.7 CI:
+  - add a `recommendations` job with the `pgvector/pgvector:pg16` and `redis:7-alpine` services, running ruff, mypy, pytest, `alembic upgrade head`, a health probe and `docker build`;
+  - extend `h5-gateway-stage-i` with the new secret, the build, migration and start of Recommendations and Redis, the smoke, the fault script and the correlation check.
+
+  Verify that every job of the PR is green and record the run link.
+
+## 8. React carousel and preferences (should)
+
+- [ ] 8.1 Write `frontend/src/recommendationsApi.ts`, which validates the response shape and maps 401, 404, 503 and degraded responses. Verify with Vitest.
+- [ ] 8.2 Write `RecommendationsCarousel.tsx`: loading, empty, degraded and error states; hidden on 404 or 503; the expired-session message on 401; arrow keys and Enter; nothing rendered or called for non-customers. Verify with Vitest for every `recommendations-web` scenario of the carousel.
+- [ ] 8.3 Write `PreferencesPanel.tsx`: a field of at most 500 characters; a 422 keeps the text and shows the error; the carousel reloads after a successful save. Verify with Vitest.
+- [ ] 8.4 Add the Recommendations OpenAPI to `scripts/verify_h5_frontend_openapi.py`, and extend `scripts/h5_react_browser_uat.py` so that a seeded customer sees the carousel and saves preferences. Verify locally or in CI, and save a screenshot to the evidence folder.
+
+## 9. Evidence, reviews and delivery (required)
+
+- [ ] 9.1 Write the evidence README in English: the method, each run with its command, and the actual results (test counts, smoke and fault logs, the cache header transcript, the spike). State that the demo data is synthetic. Verify that `grep` finds no tokens, passwords or API keys in the folder.
+- [ ] 9.2 Open the PR against `main`, stacked on #115, with the rollback plan and the evidence links. Verify that CI is green and record the run link.
+- [ ] 9.3 Run the orq-lite `critic` and `qa` reviews in two independent agents on the PR head. Each receives the code and the specs, not this change's conclusions. Record the reviewer, model and role as in `docs/evidencias/2026-12-04-h5-agent-review/`. Fix each finding, or file an issue for it after showing the draft to the user. Verify that both result files pass `orq-lite flow check-result`.
+- [ ] 9.4 Write `docs/ETAPA-II-DEMO-GUIA.md` in Spanish: bring-up from scratch, the new secret, the optional Ollama overlays, the seed and warm-up, and a demo script for recommendations and for every cache layer. Verify by running its commands exactly as written on a fresh stack.
+- [ ] 9.5 Write `docs/ENTREGA-ETAPA-II.md` in the format of `docs/ENTREGA-ETAPA-I.md`. Update the "Etapa II (pendiente)" line in `README.md` and add the row to `docs/BITACORA.md`. Verify that every link resolves.
+
+## 10. Optional extensions (could)
+
+- [ ] 10.1 Write `services/recommendations/evaluate.py`: hold out each persona's latest purchase and report hit-rate@5 for popularity, lexical plus popularity, and hybrid. Verify that the output is saved to the evidence folder with the synthetic-data caveat.
+- [ ] 10.2 Conversational side panel (design D14):
+  - first add its requirements to this change's specs with `openspec-update-change`, after the user approves them;
+  - then implement a `ChatPort` with `gemma4:e4b` that may cite only retrieved event ids and has a validated fallback.
+
+  Verify with its own spec scenarios and a local run.
+
+## Workflow follow-up
+
+- After the PR is approved and CI is green, archive this change as the last commit of the PR (`openspec archive stage-ii-recommendations-cache --yes`), run `openspec validate --all --strict` and `openspec validate --archived`, and push.
+- This branch is stacked on `fix/h5-review-conditions` at `9189037`. When #115 merges, rebase with `git rebase --onto origin/main 9189037`, force-push with the user's permission, and re-run CI. If #115 is rebased first (after #110 merges), use its new tip as the old base instead.
+- #115, #116 and this PR each append a row to `docs/BITACORA.md`. Whoever merges last resolves that one-line conflict.
