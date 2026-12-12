@@ -107,25 +107,47 @@ def fuse(rankings: Iterable[tuple[float, Mapping[str, int]]]) -> dict[str, float
     return fused
 
 
-def mmr_relevance(ids: Iterable[str], fused: Mapping[str, float]) -> dict[str, float]:
-    """Relevance in [0, 1] for MMR: min-max of the fused scores of the items that have one.
+def _clip01(value: float) -> float:
+    return min(max(value, 0.0), 1.0)
 
-    RRF scores of ranks 1 and 30 differ by only about 1.5x, so dividing by the best score would
-    make every item look almost equally relevant and let the redundancy term decide. Scaling
-    over the range that is actually present keeps relevance and similarity on the same scale.
-    The best item gets 1.0 and the worst scored item 0.0; when all scores are equal (or there
-    is one item) every scored item gets 1.0. Items with no fused score get 0.0.
+
+def mmr_relevance(
+    pool: Sequence[str],
+    dense: Mapping[str, float] | None,
+    lexical: Mapping[str, float] | None,
+    tickets: Mapping[str, int] | None,
+) -> dict[str, float]:
+    """Relevance in [0, 1] for MMR, from the magnitude of the signals (design D4).
+
+    `relevance(e) = sum of w_s * v_s(e) / sum of w_s` over the signals present (None = absent):
+    `v_dense` and `v_lexical` are the cosines clipped to [0, 1], and `v_popularity` is the
+    tickets sold over the best tickets in the pool (0 without sales). The result is divided by
+    the best relevance in the pool, so the best item has 1.0; when that best is 0 every item
+    gets 1.0 and only diversity decides. Values are rounded to 9 decimals, once, so float noise
+    never decides a tie.
+
+    The RRF rank is not used here: inside a pool of 30 it is nearly flat, which would let the
+    redundancy term override a much more relevant item.
     """
-    scored = [i for i in ids if fused.get(i, 0.0) > 0]
-    if not scored:
-        return {i: 0.0 for i in ids}
-    low = min(fused[i] for i in scored)
-    high = max(fused[i] for i in scored)
-    span = high - low
-    relevance = {i: 0.0 for i in ids}
-    for i in scored:
-        relevance[i] = (fused[i] - low) / span if round(span, SCORE_DECIMALS) > 0 else 1.0
-    return relevance
+    weights = [
+        (WEIGHT_DENSE, dense),
+        (WEIGHT_LEXICAL, lexical),
+        (WEIGHT_POPULARITY, tickets),
+    ]
+    total = sum(w for w, signal in weights if signal is not None)
+    best_tickets = max((tickets.get(i, 0) for i in pool), default=0) if tickets else 0
+    raw: dict[str, float] = {}
+    for i in pool:
+        acc = 0.0
+        if dense is not None:
+            acc += WEIGHT_DENSE * _clip01(dense.get(i, 0.0))
+        if lexical is not None:
+            acc += WEIGHT_LEXICAL * _clip01(lexical.get(i, 0.0))
+        if tickets is not None and best_tickets > 0:
+            acc += WEIGHT_POPULARITY * max(tickets.get(i, 0), 0) / best_tickets
+        raw[i] = round(acc / total, SCORE_DECIMALS) if total else 0.0
+    best = max(raw.values(), default=0.0)
+    return {i: round(v / best, SCORE_DECIMALS) if best > 0 else 1.0 for i, v in raw.items()}
 
 
 def mmr_select(
@@ -134,10 +156,12 @@ def mmr_select(
     similarity: Callable[[str, str], float],
     limit: int,
     lam: float = MMR_LAMBDA,
+    tie_break: Callable[[str], tuple[datetime, str]] | None = None,
 ) -> list[str]:
     """MMR over the first 30 ids: `lam * relevance - (1 - lam) * max similarity to the picked`.
 
-    The input order breaks ties, so a caller that passes the fused order keeps its tie rules.
+    The value is rounded to 9 decimals before comparing. Ties go to the smallest `tie_break`
+    key (earlier start, then id) or, without one, to the input order.
     """
     remaining = list(ordered_ids[:MMR_POOL])
     picked: list[str] = []
@@ -146,8 +170,11 @@ def mmr_select(
         best_value: float | None = None
         for candidate in remaining:
             redundancy = max((similarity(candidate, p) for p in picked), default=0.0)
-            value = lam * relevance[candidate] - (1 - lam) * redundancy
-            if best_value is None or value > best_value:
+            value = round(lam * relevance[candidate] - (1 - lam) * redundancy, SCORE_DECIMALS)
+            wins = best_value is None or value > best_value
+            if not wins and value == best_value and tie_break is not None:
+                wins = tie_break(candidate) < tie_break(best_id)
+            if wins:
                 best_id, best_value = candidate, value
         picked.append(best_id)
         remaining.remove(best_id)
@@ -196,6 +223,7 @@ def recommend(
         if dense_ranks:
             rankings.append((WEIGHT_DENSE, dense_ranks))
     lexical_ranks: dict[str, int] = {}
+    lexical_scores: dict[str, float] = {}
     if profile:
         lexical_scores = {e.id: cosine(profile, vectors[e.id]) for e in candidates}
         lexical_ranks = competition_ranks({k: v for k, v in lexical_scores.items() if v > 0})
@@ -205,24 +233,39 @@ def recommend(
     if popularity:
         rankings.append((WEIGHT_POPULARITY, popularity))
 
-    fused = fuse(rankings)
+    # Rounded once: ordering, ties and relevance all use these values.
+    fused = {k: round(v, SCORE_DECIMALS) for k, v in fuse(rankings).items()}
     strategy = HYBRID if (dense_ranks or lexical_ranks) else POPULARITY
     by_id = {e.id: e for e in candidates}
     ordered = order_by_score(candidates, {e.id: fused.get(e.id, 0.0) for e in candidates})
 
     if strategy == HYBRID:
+        # RRF decides who enters the pool; the final order is MMR over the signal magnitudes.
         # Events with no signal at all never take a slot from one that has a signal.
         pool = ordered[:MMR_POOL]
-        relevance = mmr_relevance(pool, fused)
         with_signal = [i for i in pool if fused.get(i, 0.0) > 0]
         without_signal = [i for i in pool if fused.get(i, 0.0) <= 0]
+        relevance = mmr_relevance(
+            with_signal,
+            {e.id: dense.scores[e.id] for e in candidates if e.id in dense.scores}
+            if dense is not None and dense_ranks
+            else None,
+            lexical_scores if lexical_ranks else None,
+            sales if popularity and sales is not None else None,
+        )
 
         def similarity(a: str, b: str) -> float:
             if dense is not None and a in dense.vectors and b in dense.vectors:
                 return dense_cosine(dense.vectors[a], dense.vectors[b])
             return cosine(vectors[a], vectors[b])
 
-        chosen = mmr_select(with_signal, relevance, similarity, limit)
+        chosen = mmr_select(
+            with_signal,
+            relevance,
+            similarity,
+            limit,
+            tie_break=lambda i: (by_id[i].start_at, i),
+        )
         chosen += without_signal[: limit - len(chosen)]
     else:
         chosen = ordered[:limit]

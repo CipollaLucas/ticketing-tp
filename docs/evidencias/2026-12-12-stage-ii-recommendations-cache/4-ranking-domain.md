@@ -102,7 +102,7 @@ fee38d4 feat(recommendations): add weighted RRF, MMR, exclusion and cold start
 
 ## Fix round 1 (independent review)
 
-Date: 2026-12-12. Tests first; the new tests failed against the previous code (`12 failed` across `test_lexical`, `test_profile`, `test_ranking` and `test_reasons`), then the fixes below made them pass.
+Date: 2026-12-12. Tests first; the new tests failed against the previous code (`11 failed, 78 passed` against the base code 6ad926f, across `test_lexical`, `test_profile`, `test_ranking` and `test_reasons`; an earlier draft of this log said 12, which was wrong), then the fixes below made them pass.
 
 | # | Finding | Fix | Covering tests |
 |---|---|---|---|
@@ -113,7 +113,7 @@ Date: 2026-12-12. Tests first; the new tests failed against the previous code (`
 | 5 | A purchase with `tickets <= 0` weighed 1. | `history_weight` returns 0.0; `purchase_weights` skips such purchases before taking the latest 50. | `test_tickets_at_or_below_zero_weigh_nothing`, `test_purchases_without_tickets_are_skipped_before_the_latest_50_are_taken`, `test_a_purchase_without_tickets_is_not_part_of_the_profile` |
 | 6 | A punctuation-only venue produced and matched `venue:`. | `venue_token` returns `None` when the slug is empty; `event_tokens` and `build_reasons` use it. | `test_a_venue_with_no_letters_or_digits_has_no_token`, `test_punctuation_only_venues_never_count_as_the_same_venue` |
 
-Near-duplicate scenario: its fixtures were replaced, with the scenario unchanged. The old dense fixture put the fourth event at cosine 0.8 from the three clones, which only passed because relevance was flat. With a profile that mixes two interests (clones along the larger one, the fourth along the other, similarity to the clones about 0.1) and near-identical but not exact clone texts in the lexical variant, the fourth event is selected. With exact duplicate texts all three clones tie at relevance 1.0 and standard MMR at lambda 0.7 keeps the third clone, which is the intended trade-off.
+Near-duplicate scenario (superseded by fix round 2: the claim below that the failure was an intended trade-off was wrong, and min-max over RRF ranks was replaced): its fixtures were replaced, with the scenario unchanged. The old dense fixture put the fourth event at cosine 0.8 from the three clones, which only passed because relevance was flat. With a profile that mixes two interests (clones along the larger one, the fourth along the other, similarity to the clones about 0.1) and near-identical but not exact clone texts in the lexical variant, the fourth event is selected. With exact duplicate texts all three clones tie at relevance 1.0 and standard MMR at lambda 0.7 keeps the third clone, which is the intended trade-off.
 
 Controller rulings recorded: weights 1.0 / 0.7 / 0.3 unchanged; shared ranks for equal scores (1, 1, 3) kept; `score` stays the fused RRF score.
 
@@ -131,3 +131,47 @@ Success: no issues found in 20 source files
 ```
 
 Mutation checks after the fix (run with `-B`, no stale bytecode): relevance as `fused / best`, relevance with a zero-span check without rounding, no fill with unscored events, MMR over unscored events, unrounded sort, no `limit` clamp, no lexical fallback, tickets guard removed, latest-50 filter removed, and empty venue slug allowed were all killed.
+
+## Fix round 2 (re-review of round 1, design ruling)
+
+Date: 2026-12-12. The re-review proved two things. First, min-max over RRF ranks only fixed the exact 3-event catalog: with one filler less related than football the result was `['club','football','festival','f00']`, and with 27 fillers festival landed at index 9, because a rank cannot tell "much more relevant" from "slightly more relevant". Second, my round-1 claim that the old near-duplicate fixtures fail by design was wrong: on the base code they passed because relevance was flat.
+
+Design ruling (D4 updated, commits b580dda and c89c16a): MMR relevance keeps the magnitude of the signals. A first spike of the ruling (scratch copy, not committed) showed the three original near-duplicate fixtures cannot pass under it, with `lambda = 0.7`: for the old dense fixture the third clone scores 0.7 * 0.9982 - 0.3 * 0.9998 = 0.3988 against 0.7 * 0.8 - 0.3 * 0.8 = 0.3200 for the fourth event; for the old lexical fixtures 0.4000 against 0.2201 and 0.0401. The fourth event needs about 0.91 of a clone's relevance to displace the third clone. The controller accepted this (option 1) and changed the spec: scenario "Near-duplicate events" now says the fourth event matches the profile about as well as the three and is not a near-duplicate of them, and the new scenario "Weakly relevant event does not displace a strong one" documents the trade-off.
+
+| Finding | Fix | Covering tests |
+|---|---|---|
+| Relevance from RRF ranks is nearly flat or too steep (important) | `mmr_relevance`: `sum of w_s * v_s / sum of w_s` over the signals present, `v_dense` and `v_lexical` clipped to [0, 1], `v_popularity` = tickets / best tickets in the pool, divided by the best relevance in the pool (1.0 for everyone when that best is 0; a single item gets 1.0). RRF decides who enters the pool of 30 and stays the reported `score`; the final order is MMR (lambda 0.7, redundancy = max similarity to the picked items). Events with no signal only fill leftover slots. | `test_history_drives_semantic_similarity_with_any_number_of_less_related_events` (dense and lexical, with no sales and equal sales, 0, 1, 5 and 27 fillers less related than football), `test_mmr_relevance_*` (formula, clipping, popularity, best 0, single item, empty pool), `test_a_dense_pool_with_no_positive_cosine_still_returns_the_diverse_items`, `test_a_zero_relevance_single_item_is_returned`, `test_equal_dense_scores_keep_the_start_order`, `test_a_single_dense_candidate_is_returned`, `test_events_with_no_signal_never_outrank_events_with_one` |
+| Near-duplicate scenario (restated) | Fixtures where the fourth event is about as relevant as the clones and not a near-duplicate of them | `test_near_duplicate_dense_clones_leave_room_for_an_equally_relevant_distinct_event` (identical vectors, same show on three dates, mixed-interest profile), `test_near_identical_dense_clones_leave_room_for_a_relevant_event_at_any_distance` (similarity 0.0, 0.2, 0.4 and 0.6 angle), `test_near_identical_text_clones_leave_room_for_an_equally_relevant_distinct_event` (lexical: an orchestra and a ballet bought) |
+| New scenario "Weakly relevant event does not displace a strong one" | No code: documents the lambda 0.7 trade-off | `test_near_identical_dense_clones_keep_out_a_weakly_relevant_event`, `test_exact_duplicate_text_clones_keep_out_a_weakly_relevant_event` (same venue and owner, and a distinct venue and owner) |
+| Float noise decided ties (minor) | Fused scores are rounded to 9 decimals once; `mmr_relevance` and the MMR value are rounded too; `mmr_select` takes a `tie_break` key (earlier start, then id) that `recommend` passes. | `test_float_noise_never_decides_between_events_tied_in_the_hybrid_path` (both start orders; x has lexical plus popularity rank 1, y has dense rank 1 with a dense score built to give the same relevance), `test_fused_scores_that_are_equal_in_exact_arithmetic_tie_on_start_then_id` |
+| Test names that claimed more than they covered | `test_dense_outweighs_lexical_when_each_ranks_a_different_event_first` became `test_fused_score_favours_dense_rank_1_over_lexical_rank_1` and asserts the reported scores, not the final order (which is now MMR); `test_candidates_with_the_same_fused_score_are_all_fully_relevant` became `test_equal_dense_scores_keep_the_start_order`; `test_a_single_candidate_is_returned` became `test_a_single_dense_candidate_is_returned`; `test_festival_ranks_above_football_whatever_the_catalog_and_the_sales` and `test_diversity_also_works_on_lexical_similarity_alone` were replaced by the tests above. | - |
+
+RED, with the new tests run against the round-1 code (real output):
+
+```
+$ pytest -q tests/test_ranking.py tests/test_reasons.py tests/test_profile.py tests/test_lexical.py tests/test_architecture.py
+FAILED test_near_duplicate_dense_clones_leave_room_for_an_equally_relevant_distinct_event
+FAILED test_near_identical_dense_clones_leave_room_for_a_relevant_event_at_any_distance[0.2]
+FAILED test_history_drives_semantic_similarity_with_any_number_of_less_related_events[dense-none-1]
+FAILED ...[dense-none-5]  ...[dense-none-27]  ...[dense-equal-1]  ...[dense-equal-5]  ...[dense-equal-27]
+FAILED test_float_noise_never_decides_between_events_tied_in_the_hybrid_path[2-5]
+9 failed, 107 passed in 0.25s
+```
+(The lexical jazz variants, the weakly-relevant tests and the `[5-2]` float-noise case passed before the change; they lock the behaviour in. The `[2-5]` case fails on the old code because there the noise favours the later-starting event.)
+
+GREEN:
+
+```
+$ pytest -q tests/test_architecture.py   -> 4 passed
+$ pytest -q tests/test_lexical.py        -> 13 passed
+$ pytest -q tests/test_profile.py        -> 18 passed
+$ pytest -q tests/test_ranking.py        -> 68 passed
+$ pytest -q tests/test_reasons.py        -> 16 passed
+$ pytest -q                              -> 278 passed, 24 skipped, 1 warning   (whole service, includes the other units' tests)
+$ ruff check .                           -> All checks passed!
+$ mypy recommendations_service           -> Success: no issues found in 20 source files
+```
+
+Mutation checks (run with `-B`, no stale bytecode), all killed: no 9-decimal rounding in the MMR value, in `raw` relevance, in the normalised relevance or in `fused`; no `tie_break`; unnormalised relevance; best 0 giving 0.0 instead of 1.0; dropping the lexical, popularity or clipping term; lambda 0.6 and 0.8.
+
+Known behaviour, by design: the reported `score` is the fused RRF score and is not monotonic with the final order. With lambda 0.7 a fourth event needs about 0.9 of a clone's relevance to displace a third near-duplicate.
