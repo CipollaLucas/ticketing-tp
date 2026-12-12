@@ -94,9 +94,15 @@ The system SHALL trade relevance against similarity to the items already selecte
 
 #### Scenario: Near-duplicate events
 - **GIVEN** a customer whose profile matches three upcoming events with near-identical descriptions
-- **AND** a fourth upcoming event that also matches the profile
+- **AND** a fourth upcoming event that matches the profile about as well as the three and is not a near-duplicate of them
 - **WHEN** the customer requests 3 recommendations
 - **THEN** the fourth event is among the items.
+
+#### Scenario: Weakly relevant event does not displace a strong one
+- **GIVEN** a customer whose profile matches three upcoming events with near-identical descriptions
+- **AND** a fourth upcoming event that matches the profile only weakly
+- **WHEN** the customer requests 3 recommendations
+- **THEN** the fourth event is not among the items.
 
 ### Requirement: Each recommendation explains itself
 Each item SHALL carry at least one reason, taken from this set:
