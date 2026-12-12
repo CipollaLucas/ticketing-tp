@@ -533,3 +533,23 @@ def test_failures_never_log_tokens_or_urls_with_secrets(
     logged = caplog.text
     for secret in (ACCESS_TOKEN, IDENTITY_TOKEN, SIGNALS_TOKEN):
         assert secret not in logged
+
+
+# --- Hardening: unencodable credentials, duplicated pages, naive datetimes ----------------
+
+
+def test_a_non_ascii_service_token_is_unavailable_not_an_exception(caplog):
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return _any_ok(request)
+
+    token = "service-token-ñ-" + "x" * 32
+    with caplog.at_level(logging.DEBUG):
+        identity = _identity(handler, token=token).introspect(ACCESS_TOKEN, REQUEST_ID)
+        purchases = _signals(handler, token=token).customer_purchases(CUSTOMER, REQUEST_ID)
+        popularity = _signals(handler, token=token).popularity(REQUEST_ID)
+    assert (identity.outcome, purchases.outcome, popularity.outcome) == ("unavailable",) * 3
+    assert calls == []
+    assert "service-token" not in caplog.text

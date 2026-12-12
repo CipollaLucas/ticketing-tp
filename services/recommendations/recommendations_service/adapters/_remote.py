@@ -53,13 +53,19 @@ def get(
     headers: dict[str, str],
     params: dict[str, str | int] | None = None,
 ) -> Reply:
-    """GET with the client's timeout. Only the service name and a reason are ever logged."""
+    """GET with the client's timeout. Only the service name and a reason are ever logged.
+
+    A header that cannot be encoded (a non-ASCII service token) is reported, not raised: its
+    error message would quote the credential, so it is dropped and nothing is sent.
+    """
     try:
         return Reply(response=client.get(url, headers=headers, params=params))
     except httpx.TimeoutException:
         reason = "timeout"
     except httpx.HTTPError:
         reason = "transport_error"
+    except UnicodeError:
+        reason = "unencodable_request"
     log_failure(service, reason)
     return Reply(reason=reason)
 
