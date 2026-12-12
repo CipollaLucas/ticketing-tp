@@ -49,9 +49,8 @@ def forbidden_imports(source: str) -> list[str]:
                 names = [module] if module else [alias.name for alias in node.names]
                 found += [n for n in names if _matches(n, OUTER_LAYERS)]
                 continue
-            names = [module]
-            if module == "recommendations_service":
-                names = [f"{module}.{alias.name}" for alias in node.names]
+            # `from urllib import request` imports the submodule `urllib.request`.
+            names = [module, *(f"{module}.{alias.name}" for alias in node.names)]
         else:
             continue
         found += [n for n in names if _matches(n, FORBIDDEN_LIBRARIES) or _is_outer_layer(n)]
@@ -78,6 +77,10 @@ def test_detector_flags_frameworks_orms_http_and_outer_layers():
         "import httpx",
         "from pydantic import BaseModel",
         "from urllib.request import urlopen",
+        "from urllib import request",
+        "from http import client",
+        "import urllib.request",
+        "import http.client",
         "from recommendations_service.adapters import pg_store",
         "from recommendations_service.settings import settings",
         "from recommendations_service import adapters",
@@ -88,5 +91,8 @@ def test_detector_flags_frameworks_orms_http_and_outer_layers():
 
 
 def test_detector_allows_pure_imports():
-    source = "import math\nimport numpy as np\nfrom dataclasses import dataclass\n"
+    source = (
+        "import math\nimport numpy as np\nfrom dataclasses import dataclass\n"
+        "from urllib import parse\nfrom http import HTTPStatus\n"
+    )
     assert forbidden_imports(source) == []
