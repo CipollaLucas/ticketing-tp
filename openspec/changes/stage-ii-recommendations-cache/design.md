@@ -101,9 +101,9 @@ flowchart LR
 | Dense score | Mean, over the parts present, of `cos(weighted centroid of purchased-event vectors, e)` and `cos(preference query vector, e)`. |
 | Lexical score | TF-IDF with sublinear tf and smoothed idf over candidates and history. Tokens come from name, venue and description, with accents folded and Spanish and English stopwords removed, plus `venue:<slug>` and `organizer:<owner_id>` tokens. The profile is the weighted sum of the purchase vectors plus the preference vector. |
 | Popularity | Valid tickets sold in the last 90 days. Only events with at least one ticket enter this ranking. |
-| Fusion | `score(e) = sum over rankings s of w_s / (60 + rank_s(e))`, with `w_dense = 1.0`, `w_lexical = 0.7` and `w_popularity = 0.3`. Only the rankings that exist take part. |
-| Diversity | MMR over the top 30 fused items, with `λ = 0.7`. Similarity is the dense cosine when available, otherwise the lexical one. |
-| Ties | Earlier start, then event id. |
+| Fusion | `score(e) = sum over rankings s of w_s / (60 + rank_s(e))`, with `w_dense = 1.0`, `w_lexical = 0.7` and `w_popularity = 0.3`. Only the rankings that exist take part. `rank_s(e)` is the standard competition rank: events whose scores in ranking `s` are equal to 9 decimals share the best rank (1, 1, 3). Without this, equal sales would break dense ties by id and cancel the dense signal. |
+| Diversity | MMR over the top 30 fused items, with `λ = 0.7`: `λ * relevance(e) - (1 - λ) * max similarity to the items already picked`. Redundancy similarity is the dense cosine when available, otherwise the lexical one. **Relevance keeps the magnitude of the signals** instead of the RRF rank, which is nearly flat inside a pool of 30: `relevance(e) = sum of w_s * v_s(e) / sum of w_s` over the signals present, with `v_dense` and `v_lexical` the cosines clipped to `[0, 1]` and `v_popularity = tickets / best tickets in the pool`, then divided by the best relevance in the pool. The RRF score only decides who enters the pool and is the `score` in the response, which is therefore not monotonic with the final order. |
+| Ties | Earlier start, then event id. Scores are rounded to 9 decimals before any comparison, so floating-point noise never decides. |
 | Cold start | No history and no preferences: popularity only, with the `popularity` strategy. With no sales either: earliest start. |
 
 **Why each ranking:**
