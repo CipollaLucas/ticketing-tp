@@ -96,6 +96,14 @@ MAX_PREFERENCE_CHARS = 500
 SaveOutcome = Literal["saved", "too_long", "invalid"]
 
 
+class PreferencesUnavailable(Exception):
+    """Preference storage failed. The message is fixed and carries no text, statement or
+    parameters, because the driver errors it replaces would hold the customer's preference text."""
+
+    def __init__(self) -> None:
+        super().__init__("preference storage is unavailable")
+
+
 @dataclass(frozen=True)
 class PreferenceRecord:
     text: str
@@ -139,17 +147,37 @@ class DenseMatch:
 
 @runtime_checkable
 class PreferencesStorePort(Protocol):
+    """Customer preferences.
+
+    Raises:
+        PreferencesUnavailable: any storage failure (timeout, deadlock, shutdown, connection).
+            It is the only error that leaves this port for storage problems: its message and
+            chain hold no text, statement or parameters, so it may be logged and mapped to 503.
+        ValueError: `save` got a customer ID that is not a UUID (`get` answers None instead).
+    """
+
     def get(self, customer_id: str) -> PreferenceRecord | None:
         """The customer's saved preferences, or None when they never saved any."""
         ...
 
     def save(self, customer_id: str, text: str) -> PreferenceSaveResult:
-        """Replace the preferences. Over 500 characters answers `too_long` and changes nothing."""
+        """Replace the preferences. `too_long` (over 500 characters) and `invalid` change nothing."""
         ...
 
 
 @runtime_checkable
 class EmbeddingStorePort(Protocol):
+    """Event embeddings, keyed by `(event_id, model, content_sha256)`, and the dense ranking.
+
+    Raises:
+        ValueError: a vector that is not 768 finite float4 numbers, or an event ID that is not a
+            UUID in `insert`. Checked before any database access. Reads treat unknown or
+            non-UUID event IDs as absent.
+        sqlalchemy.exc.SQLAlchemyError: the database failed (connection, timeout). These errors
+            are not wrapped: their parameters are event IDs, hashes and vectors, never preference
+            text. The wiring maps them to "embedding unavailable" and degrades the signal.
+    """
+
     def existing_keys(self, model: str, keys: Sequence[EmbeddingKey]) -> frozenset[EmbeddingKey]:
         """The keys that already have a stored vector for the model."""
         ...

@@ -9,6 +9,7 @@ The content hash is computed by the caller; prompts are not built here. Event ID
 UUIDs cannot exist in the store, so reads treat them as absent and writes reject them.
 """
 
+import math
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -18,7 +19,7 @@ import sqlalchemy as sa
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import DataError, IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 
 from recommendations_service.application.ports import (
     DenseMatch,
@@ -26,10 +27,12 @@ from recommendations_service.application.ports import (
     EmbeddingRow,
     PreferenceRecord,
     PreferenceSaveResult,
+    PreferencesUnavailable,
 )
 
 EMBEDDING_DIMENSIONS = 768  # embeddinggemma:300m (ADR-0016); the column is vector(768)
 CHECK_VIOLATION = "23514"
+FLOAT4_MAX = 3.4028234663852886e38
 
 _metadata = sa.MetaData()
 _preferences = sa.Table(
@@ -65,9 +68,12 @@ def _require_uuid(value: str, what: str) -> UUID:
     return parsed
 
 
-def _check_dimensions(vector: Sequence[float]) -> None:
+def _check_vector(vector: Sequence[float]) -> None:
+    """768 finite numbers that fit a float4: anything else would only fail inside pgvector."""
     if len(vector) != EMBEDDING_DIMENSIONS:
         raise ValueError(f"an embedding has {EMBEDDING_DIMENSIONS} dimensions")
+    if not all(math.isfinite(x) and abs(x) <= FLOAT4_MAX for x in vector):
+        raise ValueError("an embedding holds only finite numbers that fit a float4")
 
 
 def _known_pairs(keys: Sequence[EmbeddingKey]) -> dict[tuple[UUID, str], EmbeddingKey]:
@@ -89,6 +95,24 @@ def _in_keys(model: str, pairs: Sequence[tuple[UUID, str]]) -> Any:
     )
 
 
+def _rank_statement(
+    model: str, query: Sequence[float], pairs: Sequence[tuple[UUID, str]], limit: int
+) -> Any:
+    distance = _embeddings.c.embedding.cosine_distance(list(query))
+    score = (1 - distance).label("score")
+    statement = (
+        sa.select(_embeddings.c.event_id, score)
+        .where(_in_keys(model, list(pairs)))
+        # A zero vector has an undefined (NaN) distance, which PostgreSQL sorts last when
+        # ascending and so first by score: leave those rows out.
+        .where(distance != sa.literal(float("nan"), sa.Float))
+        # The raw uuid column sorts bytewise: no collation is involved.
+        .order_by(sa.desc(score), _embeddings.c.event_id)
+        .limit(limit)
+    )
+    return statement
+
+
 class PgPreferencesStore:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
@@ -100,8 +124,16 @@ class PgPreferencesStore:
         statement = sa.select(_preferences.c.text, _preferences.c.updated_at).where(
             _preferences.c.customer_id == customer
         )
-        with self._engine.connect() as connection:
-            row = connection.execute(statement).first()
+        try:
+            with self._engine.connect() as connection:
+                row = connection.execute(statement).first()
+        except SQLAlchemyError:
+            failed = True
+        else:
+            failed = False
+        if failed:
+            # Raised outside the handler: no exception context, nothing to print or log.
+            raise PreferencesUnavailable
         return None if row is None else PreferenceRecord(row.text, row.updated_at)
 
     def save(self, customer_id: str, text: str) -> PreferenceSaveResult:
@@ -121,9 +153,18 @@ class PgPreferencesStore:
             # error is dropped: it carries the statement parameters, which hold the text.
             if getattr(error.orig, "sqlstate", None) == CHECK_VIOLATION:
                 return PreferenceSaveResult("too_long")
-            raise
+            failed = True
         except DataError:
             return PreferenceSaveResult("invalid")
+        except SQLAlchemyError:
+            failed = True
+        else:
+            failed = False
+        if failed:
+            # Any other failure (timeout, deadlock, shutdown, another constraint) would put the
+            # text in the error message. Raise a fixed one, outside the handler, so that it has
+            # no cause and no context either.
+            raise PreferencesUnavailable
         return PreferenceSaveResult("saved", updated_at)
 
 
@@ -161,7 +202,7 @@ class PgEmbeddingStore:
     def insert(self, model: str, rows: Sequence[EmbeddingRow]) -> int:
         values: dict[tuple[UUID, str], dict[str, Any]] = {}
         for row in rows:
-            _check_dimensions(row.vector)
+            _check_vector(row.vector)
             event_id = _require_uuid(row.key.event_id, "event_id")
             values.setdefault(
                 (event_id, row.key.content_sha256),
@@ -188,21 +229,11 @@ class PgEmbeddingStore:
     def rank(
         self, model: str, query: Sequence[float], keys: Sequence[EmbeddingKey], limit: int
     ) -> tuple[DenseMatch, ...]:
-        _check_dimensions(query)
+        _check_vector(query)
         pairs = _known_pairs(keys)
         if not pairs or limit <= 0:
             return ()
-        distance = _embeddings.c.embedding.cosine_distance(list(query))
-        score = (1 - distance).label("score")
-        statement = (
-            sa.select(_embeddings.c.event_id, score)
-            .where(_in_keys(model, list(pairs)))
-            # A zero vector has an undefined (NaN) distance, which PostgreSQL sorts last when
-            # ascending and so first by score: leave those rows out.
-            .where(distance != sa.literal(float("nan"), sa.Float))
-            .order_by(sa.desc(score), sa.cast(_embeddings.c.event_id, sa.Text))
-            .limit(limit)
-        )
+        statement = _rank_statement(model, query, list(pairs), limit)
         with self._engine.connect() as connection:
             rows = connection.execute(statement).all()
         return tuple(DenseMatch(str(row.event_id), float(row.score)) for row in rows)

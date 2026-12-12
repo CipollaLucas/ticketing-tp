@@ -15,11 +15,17 @@ from uuid import UUID, uuid4
 import numpy as np
 import pytest
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from alembic import command
-from recommendations_service.adapters.pg_store import PgEmbeddingStore, PgPreferencesStore
+from recommendations_service.adapters.pg_store import (
+    PgEmbeddingStore,
+    PgPreferencesStore,
+    _rank_statement,
+)
 from recommendations_service.application.ports import (
     DenseMatch,
     EmbeddingKey,
@@ -27,6 +33,7 @@ from recommendations_service.application.ports import (
     EmbeddingStorePort,
     PreferenceRecord,
     PreferencesStorePort,
+    PreferencesUnavailable,
 )
 
 DB_URL = os.getenv("TEST_POSTGRES_URL")
@@ -100,6 +107,91 @@ def test_writes_reject_wrong_dimensions_and_bad_ids(unused_engine: Engine):
         store.rank(MODEL, [0.1, 0.2], [key(uuid4())], 5)
     with pytest.raises(ValueError, match="customer"):
         PgPreferencesStore(unused_engine).save("nope", "jazz")
+
+
+def test_non_finite_or_out_of_range_numbers_are_rejected_before_the_database(
+    unused_engine: Engine,
+):
+    store = PgEmbeddingStore(unused_engine)
+    for bad in (float("nan"), float("inf"), float("-inf"), 1e39):
+        vector = [0.1] * (DIMENSIONS - 1) + [bad]
+        with pytest.raises(ValueError, match="finite"):
+            store.insert(MODEL, [EmbeddingRow(key(uuid4()), vector)])
+        with pytest.raises(ValueError, match="finite"):
+            store.rank(MODEL, vector, [key(uuid4())], 5)
+
+
+SECRET = "my-very-private-taste-xyzzy"
+
+
+class _FailingEngine:
+    """An engine whose every connection fails with the given SQLAlchemy error."""
+
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    def begin(self) -> Any:
+        raise self._error
+
+    def connect(self) -> Any:
+        raise self._error
+
+
+def _driver_errors() -> list[Exception]:
+    statement = "INSERT INTO customer_preferences (customer_id, text) VALUES (%s, %s)"
+    params = (str(uuid4()), SECRET)
+    return [
+        OperationalError(statement, params, Exception("canceling statement due to timeout")),
+        IntegrityError(statement, params, _SqlStateError("23505")),  # not the 500 check
+        OperationalError(statement, params, _SqlStateError("40P01")),  # deadlock
+    ]
+
+
+class _SqlStateError(Exception):
+    def __init__(self, sqlstate: str) -> None:
+        super().__init__("driver error")
+        self.sqlstate = sqlstate
+
+
+def _assert_text_free(error: BaseException) -> None:
+    assert SECRET not in str(error) and SECRET not in repr(error)
+    assert "parameters" not in str(error) and "INSERT" not in str(error)
+    assert error.__cause__ is None and error.__context__ is None
+
+
+@pytest.mark.parametrize("error", _driver_errors(), ids=["timeout", "other-integrity", "deadlock"])
+def test_preference_storage_failures_carry_no_text(
+    error: Exception, caplog: pytest.LogCaptureFixture
+):
+    assert SECRET in str(error)  # the raw SQLAlchemy error would leak it
+    store = PgPreferencesStore(_FailingEngine(error))  # type: ignore[arg-type]
+    with caplog.at_level(logging.DEBUG):
+        with pytest.raises(PreferencesUnavailable) as saved:
+            store.save(str(uuid4()), SECRET)
+        with pytest.raises(PreferencesUnavailable) as read:
+            store.get(str(uuid4()))
+    _assert_text_free(saved.value)
+    _assert_text_free(read.value)
+    assert SECRET not in caplog.text
+
+
+def test_an_unreachable_database_is_a_text_free_preference_error(unused_engine: Engine):
+    store = PgPreferencesStore(unused_engine)
+    with pytest.raises(PreferencesUnavailable) as saved:
+        store.save(str(uuid4()), SECRET)
+    with pytest.raises(PreferencesUnavailable) as read:
+        store.get(str(uuid4()))
+    _assert_text_free(saved.value)
+    _assert_text_free(read.value)
+
+
+def test_the_dense_ranking_orders_by_score_then_the_raw_event_id_column():
+    statement = _rank_statement(MODEL, [0.1] * DIMENSIONS, [(uuid4(), sha("x"))], 5)
+    sql = str(statement.compile(dialect=postgresql.dialect()))
+    order_by = sql.split("ORDER BY", 1)[1].split("LIMIT", 1)[0]
+    assert order_by.replace("\n", " ").split(",")[1].strip() == "event_embeddings.event_id"
+    assert "DESC" in order_by.split(",")[0]
+    assert "CAST" not in order_by
 
 
 # --- on PostgreSQL ------------------------------------------------------------------------
@@ -330,14 +422,37 @@ def test_ranking_is_restricted_to_candidate_keys_and_model(store: PgEmbeddingSto
     assert [m.event_id for m in matches] == [candidate.key.event_id]  # not close, stale or foreign
 
 
+@pytest.fixture
+def seq_scan_store(engine: Engine) -> Iterator[PgEmbeddingStore]:
+    """A store on connections that cannot use the primary-key index, so a table scan returns the
+    rows in insertion order and a missing ORDER BY tie-break is not hidden by the index order."""
+    assert DB_URL is not None
+    scanning = create_engine(DB_URL)
+
+    @event.listens_for(scanning, "connect")
+    def _no_index(dbapi_connection: Any, _record: Any) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("SET enable_indexscan = off; SET enable_bitmapscan = off")
+        cursor.close()
+        dbapi_connection.commit()
+
+    try:
+        yield PgEmbeddingStore(scanning)
+    finally:
+        scanning.dispose()
+
+
 @needs_postgres
-def test_equal_scores_are_ordered_by_event_id(store: PgEmbeddingStore):
+def test_equal_scores_are_ordered_by_event_id(
+    store: PgEmbeddingStore, seq_scan_store: PgEmbeddingStore
+):
     ids = sorted(uuid4() for _ in range(60))
     vector = [0.25] * DIMENSIONS
     store.insert(MODEL, [unit_row(i, "doc", vector) for i in reversed(ids)])
-    matches = store.rank(MODEL, [0.5] * DIMENSIONS, [key(i, "doc") for i in reversed(ids)], 60)
-    assert [m.event_id for m in matches] == [str(i) for i in ids]
-    assert all(m.score == pytest.approx(1.0, abs=1e-6) for m in matches)
+    for reader in (store, seq_scan_store):
+        matches = reader.rank(MODEL, [0.5] * DIMENSIONS, [key(i, "doc") for i in reversed(ids)], 60)
+        assert [m.event_id for m in matches] == [str(i) for i in ids]
+        assert all(m.score == pytest.approx(1.0, abs=1e-6) for m in matches)
 
 
 @needs_postgres
