@@ -1,6 +1,7 @@
 """Embedding adapters (design D5): `openai-compatible` over httpx, and `disabled`."""
 
 import logging
+import math
 from collections.abc import Sequence
 
 import httpx
@@ -51,6 +52,16 @@ class OpenAICompatibleEmbedding:
         self._transport = transport
 
     def embed(self, texts: Sequence[str], kind: EmbeddingKind) -> EmbeddingResult:
+        """Embed raw texts: `document_text(...)` for documents, the plain text for queries.
+
+        The EmbeddingGemma task prompt is added here, once. Callers never pre-prefix, and the
+        content hash of a stored vector is computed over the same raw text plus the model and
+        the prompt version, so a prompt change is a new key.
+
+        A header or body that cannot be encoded (a non-ASCII API key, a lone surrogate in a
+        text) is a `transport_error`: nothing is sent, and the error, which would quote the key
+        or the text, is dropped.
+        """
         prompted = [apply_prompt(kind, text) for text in texts]
         vectors: list[list[float]] = []
         try:
@@ -63,7 +74,7 @@ class OpenAICompatibleEmbedding:
                     vectors.extend(result.vectors)
         except httpx.TimeoutException:
             return self._failed("timeout")
-        except httpx.HTTPError:
+        except (httpx.HTTPError, UnicodeError):
             return self._failed("transport_error")
         return EmbeddingResult.ok(vectors)
 
@@ -101,7 +112,7 @@ class OpenAICompatibleEmbedding:
                 or ordered[index] is not None
                 or not isinstance(vector, list)
                 or len(vector) != self._dimensions
-                or not all(isinstance(v, int | float) and not isinstance(v, bool) for v in vector)
+                or not all(_finite_number(v) for v in vector)
             ):
                 return None
             ordered[index] = [float(v) for v in vector]
@@ -112,6 +123,11 @@ class OpenAICompatibleEmbedding:
         # Only the reason is logged: never the texts, the key or the response body.
         logger.warning("embedding provider unavailable: %s", reason)
         return EmbeddingResult.unavailable(reason)
+
+
+def _finite_number(value: object) -> bool:
+    """A JSON number that is not a boolean, NaN or an infinity (`1e400` parses as one)."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def build_embedding_port(settings: Settings) -> EmbeddingPort:

@@ -279,3 +279,55 @@ def test_settings_defaults_follow_design_d5():
     assert s.embedding_dimensions == 768
     assert s.embedding_api_key == ""
     assert s.embedding_timeout_seconds == 3.0
+
+
+@pytest.mark.parametrize(
+    "raw_body",
+    [
+        '{"data": [{"index": 0, "embedding": [NaN, 1.0, 2.0, 3.0]}]}',
+        '{"data": [{"index": 0, "embedding": [Infinity, 1.0, 2.0, 3.0]}]}',
+        '{"data": [{"index": 0, "embedding": [-Infinity, 1.0, 2.0, 3.0]}]}',
+        '{"data": [{"index": 0, "embedding": [1e400, 1.0, 2.0, 3.0]}]}',
+    ],
+)
+def test_non_finite_vector_entries_are_a_malformed_response(raw_body: str):
+    response = httpx.Response(
+        200, content=raw_body.encode(), headers={"content-type": "application/json"}
+    )
+    result = _adapter(Recorder(lambda r: response)).embed(["x"], QUERY)
+    assert result.available is False
+    assert result.reason == "malformed_response"
+    assert result.vectors == ()
+
+
+def test_a_non_ascii_api_key_is_a_transport_error_not_an_exception(caplog):
+    recorder = Recorder()
+    with caplog.at_level("DEBUG"):
+        result = _adapter(recorder, api_key="clave-secreta-ñ").embed(["x"], QUERY)
+    assert result.available is False
+    assert result.reason == "transport_error"
+    assert recorder.requests == []
+    assert "clave-secreta" not in caplog.text
+
+
+def test_text_that_cannot_be_encoded_is_a_transport_error_not_an_exception():
+    recorder = Recorder()
+    result = _adapter(recorder).embed(["lone surrogate \ud800"], QUERY)
+    assert (result.available, result.reason) == (False, "transport_error")
+    assert recorder.requests == []
+
+
+def test_callers_pass_raw_text_because_the_adapter_adds_the_task_prompt():
+    """The prompt is added here, once: a caller that pre-prefixed would send it twice.
+
+    So callers (the use case and the reindex) pass the raw `document_text(...)` or the raw
+    preference text, and the content hash of a vector is computed over that raw text.
+    """
+    recorder = Recorder()
+    raw = document_text("Noche de Jazz", "Teatro Colón", "Música en vivo")
+    _adapter(recorder).embed([raw, apply_prompt(DOCUMENT, raw)], DOCUMENT)
+    sent = recorder.bodies()[0]["input"]
+    assert sent[0] == apply_prompt(DOCUMENT, raw)
+    assert sent[1] == "title: title: " + raw
+    assert OpenAICompatibleEmbedding.embed.__doc__ is not None
+    assert "raw" in OpenAICompatibleEmbedding.embed.__doc__
