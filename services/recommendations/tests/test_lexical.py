@@ -99,6 +99,4 @@ def test_same_organizer_event_ranks_above_an_equal_event_of_another_organizer():
     other_org = event_tokens("Otra noche", "Sala B", "Música en vivo", "o2")
     model = TfidfModel.fit([purchase, same_org, other_org])
     profile = model.vectorize(purchase)
-    assert cosine(profile, model.vectorize(same_org)) > cosine(
-        profile, model.vectorize(other_org)
-    )
+    assert cosine(profile, model.vectorize(same_org)) > cosine(profile, model.vectorize(other_org))

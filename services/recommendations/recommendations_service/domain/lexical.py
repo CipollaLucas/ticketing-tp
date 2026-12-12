@@ -19,6 +19,7 @@ ORGANIZER_PREFIX = "organizer:"
 
 _WORD = re.compile(r"[a-z0-9]+")
 
+
 def _words(text: str) -> frozenset[str]:
     return frozenset(text.split())
 
