@@ -1,4 +1,5 @@
-"""Outbound ports to Identity, Events and Ticketing (design D2, D3) and to the own store (D6).
+"""Outbound ports to Identity, Events and Ticketing (design D2, D3), to the own store (D6) and
+to the cache (D9).
 
 Every call takes the sanitized correlation ID and never raises for a remote problem: the
 outcome says what happened, so the caller can answer 401/403 or degrade a signal.
@@ -106,7 +107,7 @@ class PreferencesUnavailable(Exception):
 
 @dataclass(frozen=True)
 class PreferenceRecord:
-    text: str
+    text: str = field(repr=False)  # never in a repr, so never in a log line or a traceback
     updated_at: datetime
 
 
@@ -196,4 +197,38 @@ class EmbeddingStorePort(Protocol):
         self, model: str, query: Sequence[float], keys: Sequence[EmbeddingKey], limit: int
     ) -> tuple[DenseMatch, ...]:
         """Cosine ranking over those keys only: score descending, then event ID ascending."""
+        ...
+
+
+class CacheUnavailable(Exception):
+    """The cache backend failed: refused connection, timeout or protocol error.
+
+    The message is fixed: the driver error it replaces could quote a key or a value.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("cache is unavailable")
+
+
+@runtime_checkable
+class CachePort(Protocol):
+    """Cache-aside strings with a TTL per key (design D9). Keys and TTLs: `application.cache`.
+
+    The use cases own the value format (JSON); a missing or expired key reads as None.
+
+    Raises:
+        CacheUnavailable: any backend failure. It is the only error that leaves this port; the
+            use case then skips the cache for the rest of the request and reports BYPASS.
+    """
+
+    def get(self, key: str) -> str | None:
+        """The stored value, or None when the key is missing or expired."""
+        ...
+
+    def set(self, key: str, value: str, ttl_seconds: int) -> None:
+        """Store the value for at most `ttl_seconds`."""
+        ...
+
+    def delete(self, key: str) -> None:
+        """Remove the key; a missing key is not an error."""
         ...
