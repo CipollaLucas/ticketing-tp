@@ -10,19 +10,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-from recommendations_service.domain.lexical import (
-    SparseVector,
-    TfidfModel,
-    cosine,
-    event_tokens,
-    tokenize,
-)
+from recommendations_service.domain.catalog import PUBLISHED, EventInfo
+from recommendations_service.domain.lexical import SparseVector, TfidfModel, cosine, tokenize
 from recommendations_service.domain.profile import (
     Purchase,
     dense_cosine,
     lexical_profile,
     purchase_weights,
 )
+from recommendations_service.domain.reasons import Reason, build_reasons
 
 RRF_K = 60
 WEIGHT_DENSE = 1.0
@@ -30,30 +26,11 @@ WEIGHT_LEXICAL = 0.7
 WEIGHT_POPULARITY = 0.3
 MMR_LAMBDA = 0.7
 MMR_POOL = 30
-PUBLISHED = "published"
 SCORE_DECIMALS = 9  # scores equal up to this many decimals share a rank
 
 Strategy = Literal["hybrid", "popularity"]
 HYBRID: Strategy = "hybrid"
 POPULARITY: Strategy = "popularity"
-
-
-@dataclass(frozen=True)
-class EventInfo:
-    """An event of the catalog copy, as far as ranking needs it."""
-
-    id: str
-    name: str
-    venue: str
-    description: str
-    owner_id: str
-    start_at: datetime
-    status: str = PUBLISHED
-    end_at: datetime | None = None
-
-    @property
-    def tokens(self) -> list[str]:
-        return event_tokens(self.name, self.venue, self.description, self.owner_id)
 
 
 @dataclass(frozen=True)
@@ -71,7 +48,7 @@ class DenseSignal:
 class Recommendation:
     event: EventInfo
     score: float
-    reasons: tuple[object, ...] = ()
+    reasons: tuple[Reason, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -224,7 +201,42 @@ def recommend(
     else:
         chosen = ordered[:limit]
 
-    items = tuple(Recommendation(by_id[i], fused.get(i, 0.0)) for i in chosen)
+    purchased_in_order = [purchased_events[p.event_id] for p, _ in weighted]
+
+    def nearest_purchase(event_id: str) -> tuple[EventInfo, float] | None:
+        """The nearest purchased event by the item's strongest signal (dense wins ties)."""
+        use_dense = dense is not None and event_id in dense_ranks
+        if use_dense and event_id in lexical_ranks:
+            use_dense = dense_ranks[event_id] <= lexical_ranks[event_id]
+        if not use_dense and event_id not in lexical_ranks:
+            return None
+        best: tuple[EventInfo, float] | None = None
+        for purchase in purchased_in_order:
+            if use_dense and dense is not None:
+                a, b = dense.vectors.get(event_id), dense.vectors.get(purchase.id)
+                if a is None or b is None:
+                    continue
+                value = dense_cosine(a, b)
+            else:
+                value = cosine(vectors[event_id], vectors[purchase.id])
+            if best is None or value > best[1]:
+                best = (purchase, value)
+        return best
+
+    items = tuple(
+        Recommendation(
+            by_id[i],
+            fused.get(i, 0.0),
+            build_reasons(
+                by_id[i],
+                purchased=purchased_in_order,
+                nearest=nearest_purchase(i),
+                preference_tokens=preference_tokens,
+                popular=i in popularity,
+            ),
+        )
+        for i in chosen
+    )
     return RankingResult(items=items, strategy=strategy)
 
 

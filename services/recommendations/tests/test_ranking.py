@@ -319,3 +319,40 @@ def test_scores_are_the_fused_rrf_scores():
         pytest.approx(0.3 / 62),
     ]
     assert math.isfinite(result.items[0].score)
+
+
+def test_ranking_weights_are_dense_1_lexical_07_popularity_03():
+    only_dense = recommend(
+        events=[ev("a")],
+        now=NOW,
+        dense=DenseSignal(scores={"a": 0.5}, vectors={"a": [1.0]}),
+    )
+    assert only_dense.items[0].score == pytest.approx(1.0 / 61)
+    past = ev("past", name="jazz club", days=-3)
+    only_lexical = recommend(
+        events=[ev("a", name="jazz club")],
+        now=NOW,
+        purchases=[Purchase("past", 1, NOW - timedelta(days=3))],
+        purchased_events={"past": past},
+    )
+    # The shared venue and organizer tokens make this event the only lexical match too.
+    assert only_lexical.items[0].score == pytest.approx(0.7 / 61)
+
+
+def test_dense_outweighs_lexical_when_each_ranks_a_different_event_first():
+    past = ev("past", name="jazz club noche", venue="V0", owner_id="o0", days=-3)
+    lexical_pick = ev("lexical", name="jazz club noche", venue="V1", owner_id="o1", days=5)
+    dense_pick = ev("dense", name="jazz", venue="V2", owner_id="o2", days=5)
+    result = recommend(
+        events=[lexical_pick, dense_pick],
+        now=NOW,
+        limit=1,
+        purchases=[Purchase("past", 1, NOW - timedelta(days=3))],
+        purchased_events={"past": past},
+        dense=DenseSignal(
+            scores={"lexical": 0.1, "dense": 0.9},
+            vectors={"lexical": [1.0, 0.0], "dense": [0.0, 1.0]},
+        ),
+    )
+    # dense: 1/61 + 0.7/62 against 1/62 + 0.7/61.
+    assert ids(result) == ["dense"]
