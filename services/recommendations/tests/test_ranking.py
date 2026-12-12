@@ -5,7 +5,6 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from recommendations_service.domain.lexical import TfidfModel, cosine
 from recommendations_service.domain.profile import (
     Purchase,
     dense_score,
@@ -306,14 +305,24 @@ def test_near_identical_dense_clones_leave_room_for_a_relevant_event_at_any_dist
 
 
 def test_near_identical_text_clones_leave_room_for_an_equally_relevant_distinct_event():
-    """Lexical only: the customer bought an orchestra and a ballet; the fourth is the ballet."""
+    """Lexical only. The customer bought an orchestra and a ballet. The fourth event is the
+    ballet: about as relevant as the clones (0.87 of the best clone, against 0.88 for the other
+    two) and not a near-duplicate of them. With lambda = 1, or with a lexical similarity of 0,
+    the third clone would take its place."""
     base = "orquesta sinfonica beethoven sala principal"
     clones = [
         ev("clone0", name=base, venue="V0", owner_id="o0", days=1),
         ev("clone1", name=base + " gala", venue="V0", owner_id="o0", days=2),
-        ev("clone2", name=base + " gala noche", venue="V0", owner_id="o0", days=3),
+        ev("clone2", name=base + " noche", venue="V0", owner_id="o0", days=3),
     ]
-    ballet = ev("other", name="ballet clasico tchaikovsky", venue="V2", owner_id="o2", days=5)
+    ballet = ev(
+        "other",
+        name="ballet tchaikovsky",
+        description="temporada completa de danza",
+        venue="V2",
+        owner_id="o2",
+        days=5,
+    )
     orchestra = ev("p1", name="orquesta sinfonica beethoven", venue="V8", owner_id="o8", days=-5)
     dancing = ev("p2", name="ballet clasico tchaikovsky", venue="V9", owner_id="o9", days=-6)
     result = recommend(
@@ -326,17 +335,18 @@ def test_near_identical_text_clones_leave_room_for_an_equally_relevant_distinct_
         ],
         purchased_events={"p1": orchestra, "p2": dancing},
     )
-    assert "other" in ids(result)
+    assert ids(result) == ["clone0", "other", "clone1"]
 
 
 def test_near_identical_dense_clones_keep_out_a_weakly_relevant_event():
-    """Spec 'Weakly relevant event does not displace a strong one' (dense). The trade-off at
-    lambda 0.7: a fourth event needs about 0.9 of a clone's relevance to displace the third."""
+    """Spec 'Weakly relevant event does not displace a strong one' (dense). The fourth event
+    has 0.4 of a clone's relevance; at lambda 0.7 it needs about 0.6 (distinct) to 0.9 (similar
+    to the clones) to displace the third clone."""
     vectors = {
         "clone0": [1.0, 0.0],
         "clone1": [0.998, 0.06],
         "clone2": [0.995, 0.1],
-        "other": [0.8, 0.6],
+        "other": [0.4, 0.9165],
     }
     assert "other" not in ids(_near_duplicates(vectors, profile=[1.0, 0.0]))
 
@@ -584,37 +594,6 @@ def test_fused_scores_that_are_equal_in_exact_arithmetic_tie_on_start_then_id():
     assert order_by_score(events, {"a": a_total, "b": b_total}) == ["b", "a"]
 
 
-@pytest.mark.parametrize("x_day,y_day", [(2, 5), (5, 2)])
-def test_float_noise_never_decides_between_events_tied_in_the_hybrid_path(x_day, y_day):
-    """x: lexical rank 1 and popularity rank 1; y: dense rank 1. Same RRF score up to ~1e-18
-    and the same relevance by construction; the earlier start must win whatever the floats say."""
-    past = ev("past", name="jazz", venue="V9", owner_id="o9", days=-3)
-    x = ev("x", name="jazz", venue="V1", owner_id="o1", days=x_day)
-    y = ev("y", name="futbol", venue="V2", owner_id="o2", days=y_day)
-    z = ev("z", name="teatro", venue="V3", owner_id="o3", days=9)
-    # x's lexical cosine, computed as the domain does, then a dense score for y that gives the
-    # same relevance: (0.7 * cos + 0.3 * 1) = 1.0 * dense.
-    tokens = {e.id: e.tokens for e in (x, y, z, past)}
-    model = TfidfModel.fit(tokens.values())
-    vec = {k: model.vectorize(t) for k, t in tokens.items()}
-    cos_x = cosine(vec["past"], vec["x"])
-    dense = DenseSignal(
-        scores={"y": 0.7 * cos_x + 0.3, "z": 0.1},
-        vectors={"y": [1.0, 0.0], "z": [0.0, 1.0]},
-    )
-    result = recommend(
-        events=[x, y, z],
-        now=NOW,
-        limit=3,
-        purchases=[Purchase("past", 1, NOW - timedelta(days=3))],
-        purchased_events={"past": past},
-        sales={"x": 5},
-        dense=dense,
-    )
-    expected = "x" if x_day < y_day else "y"
-    assert ids(result)[0] == expected
-
-
 def test_without_dense_vectors_for_purchases_the_nearest_purchase_falls_back_to_lexical():
     from recommendations_service.domain.reasons import SIMILAR_TO_PURCHASE
 
@@ -657,3 +636,81 @@ def test_a_purchase_without_tickets_is_not_part_of_the_profile():
     assert ids(result)[0] == "g"
     football_item = next(i for i in result.items if i.event.id == "f")
     assert all(r.event_id != "empty" for r in football_item.reasons)
+
+
+# --- fix round 3: float noise, tie-break and rounding contracts -----------------------------
+
+
+def test_mmr_relevance_values_are_rounded_to_9_decimals():
+    relevance = mmr_relevance(["a", "b"], {"a": 0.7, "b": 0.3}, None, None)
+    assert relevance == {"a": 1.0, "b": round(0.3 / 0.7, 9)}
+
+
+def test_mmr_relevance_ties_inputs_that_differ_by_less_than_the_9th_decimal():
+    pool = ["a", "b"]
+    assert mmr_relevance(pool, {"a": 0.1 + 0.2, "b": 0.3}, None, None) == {"a": 1.0, "b": 1.0}
+    # 0.3000000004 and 0.2999999996 round to the same 9-decimal value, 0.3.
+    noisy = {"a": 0.3000000004, "b": 0.2999999996}
+    assert mmr_relevance(pool, noisy, None, None) == {"a": 1.0, "b": 1.0}
+
+
+def test_the_reported_score_is_the_fused_score_rounded_to_9_decimals():
+    result = recommend(
+        events=[ev("a", days=1)],
+        now=NOW,
+        dense=DenseSignal(scores={"a": 0.5}, vectors={"a": [1.0]}),
+        sales={"a": 3},
+    )
+    assert result.items[0].score == round(1.0 / 61 + 0.3 / 61, 9)
+
+
+def _by_start(starts: dict[str, int]):
+    return lambda i: (NOW + timedelta(days=starts[i]), i)
+
+
+# Pairs (relevance, similarity to "c") whose MMR values are equal in exact arithmetic
+# (0.7 * 0.1 - 0.3 * 0.0 == 0.7 * 0.4 - 0.3 * 0.7) but not in floating point.
+_NOISY = {"c": (1.0, 0.0), "a": (0.1, 0.0), "b": (0.4, 0.7)}
+
+
+@pytest.mark.parametrize("input_order", [["c", "a", "b"], ["c", "b", "a"]])
+@pytest.mark.parametrize("earlier", ["a", "b"])
+def test_mmr_ties_are_decided_by_the_tie_break_key_not_by_float_noise(input_order, earlier):
+    assert 0.7 * 0.1 - 0.3 * 0.0 != 0.7 * 0.4 - 0.3 * 0.7  # the noise this test is about
+    relevance = {k: v[0] for k, v in _NOISY.items()}
+
+    def similarity(x: str, y: str) -> float:
+        return _NOISY[x if y == "c" else y][1]
+
+    later = "b" if earlier == "a" else "a"
+    starts = {"c": 0, earlier: 1, later: 2}
+    picked = mmr_select(input_order, relevance, similarity, 2, tie_break=_by_start(starts))
+    assert picked == ["c", earlier]
+
+
+@pytest.mark.parametrize("x_day,y_day", [(5, 2), (2, 5)])
+def test_dense_scores_equal_up_to_float_noise_tie_on_start(x_day, y_day):
+    """0.1 + 0.2 against 0.3: the float that is larger must not decide, the start does."""
+    dense = DenseSignal(
+        scores={"x": 0.1 + 0.2, "y": 0.3, "z": 0.05},
+        vectors={"x": [1.0, 0.0, 0.0], "y": [0.0, 1.0, 0.0], "z": [0.0, 0.0, 1.0]},
+    )
+    events = [ev("x", days=x_day), ev("y", days=y_day), ev("z", days=9)]
+    result = recommend(events=events, now=NOW, limit=3, dense=dense)
+    assert ids(result)[:2] == (["y", "x"] if y_day < x_day else ["x", "y"])
+
+
+@pytest.mark.parametrize("a_day,b_day", [(2, 5), (5, 2)])
+def test_equal_mmr_values_with_a_different_fused_order_are_decided_by_the_start(a_day, b_day):
+    """a: dense 0.5 (rank 2). b: dense 0.2 (rank 3) and the best seller, so its RRF score is
+    higher and the fused order puts it first. Their relevance is equal (0.5 / 1.3), so the
+    second pick is decided by the tie rule, not by the fused order."""
+    dense = DenseSignal(
+        scores={"a": 0.5, "b": 0.2, "c": 0.9},
+        vectors={"a": [1.0, 0.0, 0.0], "b": [0.0, 1.0, 0.0], "c": [0.0, 0.0, 1.0]},
+    )
+    events = [ev("a", days=a_day), ev("b", days=b_day), ev("c", days=1)]
+    result = recommend(events=events, now=NOW, limit=3, dense=dense, sales={"b": 10})
+    scores = {item.event.id: item.score for item in result.items}
+    assert scores["b"] > scores["a"]  # the fused order is b before a
+    assert ids(result)[:2] == ["c", "a" if a_day < b_day else "b"]

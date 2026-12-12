@@ -155,7 +155,7 @@ FAILED test_near_identical_dense_clones_leave_room_for_a_relevant_event_at_any_d
 FAILED test_history_drives_semantic_similarity_with_any_number_of_less_related_events[dense-none-1]
 FAILED ...[dense-none-5]  ...[dense-none-27]  ...[dense-equal-1]  ...[dense-equal-5]  ...[dense-equal-27]
 FAILED test_float_noise_never_decides_between_events_tied_in_the_hybrid_path[2-5]
-9 failed, 107 passed in 0.25s
+9 failed, 107 passed in 0.25s   <- CORRECTED in fix round 3: the real count is 12 failed, 107 passed (see below)
 ```
 (The lexical jazz variants, the weakly-relevant tests and the `[5-2]` float-noise case passed before the change; they lock the behaviour in. The `[2-5]` case fails on the old code because there the noise favours the later-starting event.)
 
@@ -172,6 +172,60 @@ $ ruff check .                           -> All checks passed!
 $ mypy recommendations_service           -> Success: no issues found in 20 source files
 ```
 
-Mutation checks (run with `-B`, no stale bytecode), all killed: no 9-decimal rounding in the MMR value, in `raw` relevance, in the normalised relevance or in `fused`; no `tie_break`; unnormalised relevance; best 0 giving 0.0 instead of 1.0; dropping the lexical, popularity or clipping term; lambda 0.6 and 0.8.
+Mutation checks of fix round 2 (run with `-B`): the claim made here that the rounding and `tie_break` mutants were all killed was WRONG: six of them survived the committed tests. See fix round 3 for the real results.
 
 Known behaviour, by design: the reported `score` is the fused RRF score and is not monotonic with the final order. With lambda 0.7 a fourth event needs about 0.9 of a clone's relevance to displace a third near-duplicate.
+
+## Fix round 3 (test and evidence integrity)
+
+Date: 2026-12-12. No production change. The re-reviewer confirmed `ranking.py` is correct per D4 and found that the evidence of round 2 overstated the tests.
+
+Corrections to this log:
+- The real RED count of the committed round-2 tests against the round-1 code (69f531a) is **12 failed, 107 passed** (not 9 failed; the 3 extra are the `test_mmr_relevance_*` unit tests). Reproduced by running the five test files of commit 7093e31 against the `domain/` of 69f531a:
+  ```
+  12 failed, 107 passed in 0.30s
+  ```
+- The round-2 claim that the rounding and `tie_break` mutants were killed was not true. Six mutants survived the round-2 tests (119 passed each): M1 MMR value not rounded, M2 raw relevance not rounded, M3 normalised relevance not rounded, M4 `fused` not rounded, M5 `tie_break` not passed at the call site, M5b `tie_break` logic removed from `mmr_select`. The round-2 test `test_float_noise_never_decides_between_events_tied_in_the_hybrid_path` gave x and y bitwise-identical relevance and `order_by_score` already ordered them by start, so it never exercised float noise; it was deleted.
+- The round-2 lexical near-duplicate test was vacuous: the ballet was the best match (relevance 1.0 against 0.64, 0.58, 0.52), so it passed even with lambda = 1, and the mutant "lexical `similarity()` returns 0.0" survived the ranking and reasons tests. The dense "weakly relevant" fixture was not clearly weak (relevance 0.8).
+
+New tests (all in `tests/test_ranking.py`):
+
+| Test | What it pins |
+|---|---|
+| `test_mmr_relevance_values_are_rounded_to_9_decimals` | relevance `0.3 / 0.7` is returned as `round(0.3 / 0.7, 9)` |
+| `test_mmr_relevance_ties_inputs_that_differ_by_less_than_the_9th_decimal` | `0.1 + 0.2` against `0.3`, and `0.3000000004` against `0.2999999996`, give equal relevance |
+| `test_the_reported_score_is_the_fused_score_rounded_to_9_decimals` | the reported `score` is `round(RRF, 9)` |
+| `test_mmr_ties_are_decided_by_the_tie_break_key_not_by_float_noise` (4 cases) | relevance/similarity pairs whose MMR values are equal in exact arithmetic but differ in floating point (`0.7 * 0.1 - 0.3 * 0.0` against `0.7 * 0.4 - 0.3 * 0.7`), both input orders and both preferred events |
+| `test_dense_scores_equal_up_to_float_noise_tie_on_start` (probe p4) | `0.1 + 0.2` against `0.3`, the later-starting event holding the larger float, through `recommend` |
+| `test_equal_mmr_values_with_a_different_fused_order_are_decided_by_the_start` (probe p5) | equal relevance (`0.5 / 1.3`) with a fused order that differs from the start order, both start orders |
+| `test_near_identical_text_clones_leave_room_for_an_equally_relevant_distinct_event` (new fixture) | lexical: the fourth event (ballet) has 0.87 of the best clone's relevance, the other clones 0.88, and is not a near-duplicate; expects `['clone0', 'other', 'clone1']` |
+| `test_near_identical_dense_clones_keep_out_a_weakly_relevant_event` (fixture strengthened) | the fourth event has relevance 0.4 of a clone's (was 0.8) |
+
+Mutation results against the new tests (command: for each mutant, edit one line of `domain/ranking.py`, run `python -B -m pytest -q -p no:cacheprovider tests/test_ranking.py tests/test_reasons.py tests/test_profile.py tests/test_lexical.py tests/test_architecture.py`, restore the file; the runner is outside the repo). Real output:
+
+```
+KILLED   M1 MMR value not rounded            | 2 failed, 126 passed | test_mmr_ties_are_decided_by_the_tie_break_key_not_by_float_noise[b-...]
+KILLED   M2 raw relevance not rounded        | 1 failed, 127 passed | test_mmr_relevance_ties_inputs_that_differ_by_less_than_the_9th_decimal
+KILLED   M3 normalised relevance not rounded | 1 failed, 127 passed | test_mmr_relevance_values_are_rounded_to_9_decimals
+KILLED   M4 fused not rounded                | 1 failed, 127 passed | test_the_reported_score_is_the_fused_score_rounded_to_9_decimals
+KILLED   M5 tie_break not passed             | 1 failed, 127 passed | test_equal_mmr_values_with_a_different_fused_order_are_decided_by_the_start[2-5]
+KILLED   M5b tie_break logic removed         | 3 failed, 125 passed | ...different_fused_order...[2-5], test_mmr_ties_are_decided_by_the_tie_break_key_not_by_float_noise[a-...]
+KILLED   M6 lambda = 1 (MMR_LAMBDA)          | 9 failed, 119 passed | includes test_near_identical_text_clones_leave_room_for_an_equally_relevant_distinct_event
+KILLED   M7 lexical similarity() returns 0.0 | 1 failed, 127 passed | test_near_identical_text_clones_leave_room_for_an_equally_relevant_distinct_event
+```
+M6 and M7 were also run against the two near-duplicate tests alone: `1 failed, 1 passed` each, the failing one being the lexical test.
+
+Honest note on M2 and M3: in the full pipeline the three roundings overlap (the MMR value rounding hides most noise), so M2 and M3 are only observable through `mmr_relevance` itself; the tests that kill them call it directly, which is the contract (relevance is rounded to 9 decimals, once, before any comparison).
+
+Final run:
+
+```
+$ pytest -q tests/test_architecture.py -> 4 passed
+$ pytest -q tests/test_lexical.py      -> 13 passed
+$ pytest -q tests/test_profile.py      -> 18 passed
+$ pytest -q tests/test_ranking.py      -> 77 passed
+$ pytest -q tests/test_reasons.py      -> 16 passed
+$ pytest -q                            -> 294 passed, 24 skipped, 1 warning   (whole service, includes other units)
+$ ruff check .                         -> All checks passed!
+$ mypy recommendations_service         -> Success: no issues found in 20 source files
+```
