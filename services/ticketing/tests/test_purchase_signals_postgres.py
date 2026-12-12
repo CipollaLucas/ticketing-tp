@@ -6,13 +6,17 @@ from uuid import UUID, uuid4
 
 import pytest
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session
 
 from alembic import command
 from ticketing_service.application import CustomerPurchase, EventPopularity
+from ticketing_service.main import app
 from ticketing_service.persistence import OrderItemRow, OrderRow, TicketRow, ZoneRow
 from ticketing_service.purchase_signals_persistence import SqlAlchemyPurchaseSignals
+from ticketing_service.recommendation_signals_http import purchase_signals
+from ticketing_service.settings import settings
 
 DB_URL = os.getenv("TEST_POSTGRES_URL")
 pytestmark = pytest.mark.skipif(not DB_URL, reason="Disposable PostgreSQL not configured")
@@ -153,3 +157,35 @@ def test_popularity_counts_only_orders_inside_the_window_most_sold_first(world):
             EventPopularity(e3, 3),
         ]
         assert port.popularity(now - timedelta(days=90), 1) == [EventPopularity(e1, 6)]
+
+
+def test_routes_serve_real_postgres_rows_end_to_end(world, monkeypatch):
+    engine, _, ann, _, _, (e1, e2, e3, _) = world
+    token = "test-only-recommendations-signals-secret-123456"
+    monkeypatch.setattr(settings, "recommendation_signals_enabled", True)
+    monkeypatch.setattr(settings, "recommendations_internal_token", token)
+
+    def real_port():
+        with Session(engine) as db:
+            yield SqlAlchemyPurchaseSignals(db)
+
+    app.dependency_overrides[purchase_signals] = real_port
+    headers = {"X-Internal-Service-Token": token}
+    try:
+        with TestClient(app) as client:
+            response = client.get(
+                f"/api/v1/internal/recommendation-signals/customers/{ann}/purchases",
+                headers=headers,
+            )
+            assert response.status_code == 200, response.text
+            assert response.headers["cache-control"] == "no-store"
+            assert [(row["event_id"], row["tickets"]) for row in response.json()] == [
+                (str(e1), 2),
+                (str(e2), 1),
+                (str(e3), 3),
+            ]
+            assert all(
+                set(row) == {"event_id", "tickets", "last_purchased_at"} for row in response.json()
+            )
+    finally:
+        app.dependency_overrides.clear()

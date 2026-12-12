@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     identity_internal_token: str = ""
     purchase_timeout_seconds: float = 2.0
     events_internal_token: str = ""
+    recommendation_signals_enabled: bool = False
+    recommendations_internal_token: str = ""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
