@@ -24,6 +24,8 @@ DEFAULT_TIMEOUT_SECONDS = 3.0
 class DisabledEmbedding:
     """Always unavailable. CI and any environment without a model use it."""
 
+    enabled = False
+
     def embed(self, texts: Sequence[str], kind: EmbeddingKind) -> EmbeddingResult:
         return EmbeddingResult.unavailable("disabled")
 
@@ -34,6 +36,8 @@ class OpenAICompatibleEmbedding:
     The JSON body holds only the model and the texts. The API key, when set, goes in the
     Authorization header. Nothing is retried; a failure is an unavailable result.
     """
+
+    enabled = True
 
     def __init__(
         self,

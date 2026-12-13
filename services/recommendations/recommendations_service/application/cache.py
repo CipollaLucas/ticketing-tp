@@ -8,7 +8,15 @@
 | `rec:v1:qemb:{model}:{sha256}` | preference query vector                  | 24 h  |
 | `rec:v1:list:{customer_id}`    | `{fingerprint, body}`                    | 120 s |
 
-No key holds preference text: the query vector is addressed by a hash of the text.
+Preference text and the cache:
+
+- Keys never hold preference text: the query vector is addressed by a hash of the text.
+- A list value may hold `reasons[].terms`, words derived from the customer's private preference
+  text. This is accepted: the same terms are in the response the customer receives.
+
+Rollback delay (accepted): a list HIT is served without asking the provider, so after the
+embedding provider is switched off a HIT can still report the semantic signal as `ok` for up to
+120 s (the list TTL). A MISS reports `disabled` at once.
 """
 
 import logging

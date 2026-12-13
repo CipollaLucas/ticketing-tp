@@ -322,7 +322,7 @@ def test_missing_vectors_are_embedded_in_batches_of_at_most_64(world: World):
 def test_a_failed_batch_stops_embedding_keeps_what_was_stored_and_degrades(world: World):
     world.catalog.events = [make_event(n, f"Jazz {n}", days=n) for n in range(1, 71)]
     world.preferences.records[CUSTOMER] = _prefs(world, "jazz")
-    world.embedding.fail_from_call = 3  # call 1 is the disabled-provider probe, 2 the 1st batch
+    world.embedding.fail_from_call = 2  # the 1st batch (call 1) works, the 2nd (call 2) times out
     result = world.run()
     assert result.outcome == "ok"
     assert result.signals is not None and result.signals.semantic == "unavailable"

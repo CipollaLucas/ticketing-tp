@@ -224,6 +224,11 @@ class FakeEmbedding:
         self.fail_from_call: int | None = None  # 1-based: that call and later ones time out
         self.calls: list[tuple[list[str], EmbeddingKind]] = []
 
+    @property
+    def enabled(self) -> bool:
+        """Like the adapters: only a provider switched off by configuration is not enabled."""
+        return self.reason != "disabled"
+
     def embed(self, texts: Sequence[str], kind: EmbeddingKind) -> EmbeddingResult:
         self.calls.append((list(texts), kind))
         if self.reason is not None:

@@ -53,6 +53,7 @@ from recommendations_service.application.codec import (
     vector_to_json,
 )
 from recommendations_service.application.embedding_keys import content_sha256, event_document
+from recommendations_service.application.embedding_sync import provider_enabled
 from recommendations_service.application.ports import (
     CachePort,
     CatalogPort,
@@ -435,11 +436,10 @@ class RecommendForCustomer:
         """Dense scores of the candidates (design D4, D6), or None and why.
 
         A provider disabled by configuration turns the signal off even when vectors are
-        stored: `disabled` is a rollback switch (design D5). An empty `embed` call is free:
-        the disabled adapter answers `disabled`, the HTTP adapter sends nothing.
+        stored: `disabled` is a rollback switch (design D5), read from the provider's `enabled`
+        attribute without calling it.
         """
-        probe = self._embeddings.embed([], QUERY)
-        if not probe.available and probe.reason == "disabled":
+        if not provider_enabled(self._embeddings):
             return None, "disabled"
         if not purchased and preference_text is None:
             return None, "ok"  # no profile: nothing to compare with

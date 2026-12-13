@@ -13,6 +13,11 @@ from fakes import (
 )
 from test_recommend_use_case import MODEL, World, _prefs, ids
 
+from recommendations_service.adapters.embedding import (
+    DisabledEmbedding,
+    OpenAICompatibleEmbedding,
+)
+from recommendations_service.application import cache as cache_module
 from recommendations_service.application import recommend as recommend_module
 from recommendations_service.application.cache import (
     CATALOG_KEY,
@@ -22,6 +27,8 @@ from recommendations_service.application.cache import (
 )
 from recommendations_service.application.codec import CacheValueError, loads, vector_from_json
 from recommendations_service.application.embedding_keys import content_sha256
+from recommendations_service.application.embedding_sync import provider_enabled
+from recommendations_service.application.recommend import RecommendForCustomer
 from recommendations_service.domain.ranking import MMR_POOL, DenseSignal
 
 
@@ -91,9 +98,7 @@ def test_loads_reports_a_value_that_is_not_text_as_a_cache_value_error():
 
 
 @pytest.mark.parametrize("hostile", [DEEP, "1234"])
-def test_a_hostile_cached_catalog_copy_is_a_miss_read_again_from_events(
-    world: World, hostile: str
-):
+def test_a_hostile_cached_catalog_copy_is_a_miss_read_again_from_events(world: World, hostile: str):
     world.catalog.events = [make_event(1, "Jazz"), make_event(2, "Tango")]
     world.cache.set(CATALOG_KEY, hostile, 60)
 
@@ -154,3 +159,72 @@ def test_a_cached_query_vector_of_the_wrong_length_is_a_miss_not_a_store_error(w
     assert [kind for texts, kind in world.embedding.calls if texts == ["jazz"]] == ["query"]
     cached = vector_from_json(world.cache.entries[key][0], DIMENSIONS)
     assert len(cached) == DIMENSIONS
+
+
+# --- 5. The cache module documents what it holds and the accepted delays ------------------------
+
+
+def test_the_cache_module_documents_list_terms_and_the_rollback_delay():
+    doc = " ".join((cache_module.__doc__ or "").split()).lower()
+    assert "reasons[].terms" in doc and "preference text" in doc  # list values: accepted
+    assert "keys never" in doc  # ...while keys never hold text
+    assert "120 s" in doc and "semantic" in doc and "switched off" in doc  # rollback delay
+
+
+# --- 6. "Disabled" is read from the provider, not probed with an empty call ---------------------
+
+
+class _PlainPort:
+    """An embedding port written before `enabled` existed: only `embed`."""
+
+    def embed(self, texts, kind):
+        raise AssertionError("not used")
+
+
+def test_provider_enabled_reads_the_attribute_and_defaults_to_enabled():
+    assert provider_enabled(DisabledEmbedding()) is False
+    assert (
+        provider_enabled(OpenAICompatibleEmbedding("http://provider.invalid/v1", "m", DIMENSIONS))
+        is True
+    )
+    assert provider_enabled(_PlainPort()) is True  # a port without the attribute still works
+
+
+def test_a_request_never_calls_embed_with_no_texts(world: World):
+    world.catalog.events = [make_event(1, "Jazz"), make_event(2, "Tango")]
+    world.signals.sales = {make_event(1, "Jazz").id: 3}
+
+    world.run()
+    world.preferences.records[CUSTOMER] = _prefs(world, "jazz")
+    world.run()
+
+    assert world.embedding.calls  # the preference query and the documents were embedded
+    assert all(texts for texts, _ in world.embedding.calls)
+
+
+def test_a_provider_that_reports_itself_disabled_is_not_called_at_all(world: World):
+    world.catalog.events = [make_event(1, "Jazz"), make_event(2, "Tango")]
+    world.preferences.records[CUSTOMER] = _prefs(world, "jazz")
+    world.embedding.reason = "disabled"
+
+    result = world.run()
+
+    assert result.signals is not None and result.signals.semantic == "disabled"
+    assert world.embedding.calls == []
+    assert world.store.calls == []
+
+
+def test_a_port_without_enabled_is_treated_as_enabled(world: World):
+    use_case = RecommendForCustomer(
+        identity=world.identity,
+        catalog=world.catalog,
+        signals=world.signals,
+        preferences=world.preferences,
+        embeddings=_PlainPort(),
+        embedding_store=world.store,
+        cache=world.cache,
+        model=MODEL,
+        clock=world.clock,
+    )
+    world.catalog.events = [make_event(1, "Jazz")]
+    assert use_case("customer-token-abc", "req", 10).outcome == "ok"  # no history: no embedding
