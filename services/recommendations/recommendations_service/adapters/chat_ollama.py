@@ -1,4 +1,5 @@
-"""Chat adapters (design D14): `OllamaChat` on Ollama's native API, and `DisabledChat`."""
+"""Chat adapters (`stage-ii-event-chat` design D3): `OllamaChat` on Ollama's native API, and
+`DisabledChat`."""
 
 import time
 from collections.abc import Generator

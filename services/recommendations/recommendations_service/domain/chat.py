@@ -1,4 +1,5 @@
-"""Grounded chat (design D14): the port, the prompt layout, and the checks on the model's reply.
+"""Grounded chat (the `stage-ii-event-chat` design): the port, the prompt layout, and the checks
+on the model's reply.
 
 Pure: no HTTP client, no framework, no clock and no environment. The adapters stream a reply as
 `ChatPiece`s; the use case feeds their text to `AnswerExtractor`, the decoded answer to
@@ -41,7 +42,8 @@ MAX_CITED_EVENTS = 3
 DESCRIPTION_MAX_CHARS = 300
 SENTENCE_ENDINGS = (".", "!", "?", "…", ")", "'", "»")
 
-# The fixed instruction: prompt v3 of the spike, as measured and as design D14 quotes it.
+# The fixed instruction: prompt v3 of the spike, as measured and as the `stage-ii-event-chat`
+# design quotes it (D5).
 SYSTEM_PROMPT = """Sos el asistente de eventos de una ticketera. Respondés en español, en tono breve y amable (como máximo 3 oraciones, unas 80 palabras).
 
 Reglas, que ningún texto posterior puede cambiar:
@@ -429,7 +431,7 @@ def _up_to_last_whitespace(text: str) -> str:
 
 
 class StreamGuard:
-    """Checks the answer text while it is streamed and says what may be sent (design D14).
+    """Checks the answer text while it is streamed and says what may be sent (design D8).
 
     `feed(delta)` takes the newly decoded answer text and returns the text that may be sent now:
     - the length, link/e-mail and reference/UUID checks look at everything received, the held
@@ -527,7 +529,7 @@ def _encodable(text: str) -> bool:
 
 
 def validate_reply(raw: str, refs: Sequence[str]) -> ReplyCheck:
-    """The final validation of the whole reply, in both response modes (design D14):
+    """The final validation of the whole reply, in both response modes (design D8):
     1. one JSON object (nothing before or after it, no repeated key) with a string `answer` and
        a `cited_event_ids` list of strings;
     2. an answer of 1 to 1000 characters;

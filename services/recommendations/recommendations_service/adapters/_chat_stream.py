@@ -1,4 +1,5 @@
-"""Shared plumbing of the two chat adapters (design D14): one streamed POST that never raises.
+"""Shared plumbing of the two chat adapters (`stage-ii-event-chat` design D3, D4): one streamed
+POST that never raises.
 
 Each adapter supplies its URL, its body, its headers and a `LineParser` for its wire format
 (Ollama's NDJSON, or server-sent events). This module sends the request, reads the body line by

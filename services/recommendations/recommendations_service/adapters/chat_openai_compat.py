@@ -1,4 +1,5 @@
-"""`OpenAiCompatChat` (design D14): an OpenAI-compatible chat provider, streamed, no vendor SDK.
+"""`OpenAiCompatChat` (`stage-ii-event-chat` design D4): an OpenAI-compatible chat provider,
+streamed, no vendor SDK.
 
 `POST {CHAT_BASE_URL}/chat/completions` works with Ollama's own `/v1` and most hosted providers.
 No paid provider is exercised by this project: CI uses a fake server, and the local run uses

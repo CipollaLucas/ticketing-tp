@@ -49,7 +49,8 @@ class Settings(BaseSettings):
     # every batch would time out and nothing would be stored. It applies to the reindex command
     # only; a user request keeps `embedding_timeout_seconds`.
     embedding_reindex_timeout_seconds: float = 60.0
-    # Chat (design D14). Off by default: the chat route then answers 404 before the bearer.
+    # Chat (`stage-ii-event-chat` design D13). Off by default: the chat route then answers 404
+    # before the bearer.
     chat_enabled: bool = False
     # `ollama` (Ollama's native API), `openai_compat` or `disabled` (CI, the preview overlay).
     chat_provider: Literal["ollama", "openai_compat", "disabled"] = "ollama"

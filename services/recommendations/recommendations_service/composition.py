@@ -128,8 +128,9 @@ def _base_url_host(url: str) -> str:
 
 
 def build_chat_port(settings: Settings) -> ChatPort:
-    """The chat provider of design D14. Nothing connects here. The start line names the provider,
-    the model and the base URL's host, never the URL itself or a key."""
+    """The chat provider of `stage-ii-event-chat` design D3, D4 and D13. Nothing connects here.
+    The start line names the provider, the model and the base URL's host, never the URL itself or
+    a key."""
     if settings.chat_provider == "disabled":
         chat_logger.info("chat provider=disabled")
         return DisabledChat()

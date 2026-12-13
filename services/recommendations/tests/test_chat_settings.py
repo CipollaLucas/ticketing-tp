@@ -1,4 +1,5 @@
-"""The `chat_*` settings of design D14 (validated at start), `build_chat_port` and `Services.chat`.
+"""The `chat_*` settings of `stage-ii-event-chat` design D13 (validated at start), `build_chat_port`
+and `Services.chat`.
 
 A bad value stops the app: `Settings()` raises when the module is imported, so uvicorn never
 serves. The error names the setting and never repeats a secret.

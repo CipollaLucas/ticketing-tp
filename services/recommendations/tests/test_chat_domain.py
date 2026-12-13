@@ -1,4 +1,5 @@
-"""The pure chat domain (design D14): port types, prompt layout, schema, extractor, guards, checks.
+"""The pure chat domain (`stage-ii-event-chat` design D3, D5, D8): port types, prompt layout,
+schema, extractor, guards, checks.
 
 The guard and validation rules are exercised on the real `gemma4:e4b` replies the spike recorded
 (`chat_fixtures`), chunk by chunk with the boundaries Ollama sent, as well as on synthetic text.
@@ -53,7 +54,8 @@ WORDS_ES = "Te recomiendo 'Noche de jazz con cuarteto' el sábado en el club."
 SPANISH_TAIL = " Es una noche de jazz en vivo para disfrutar con amigos."
 
 # The SHA-256 of prompt v3 as the spike measured it (`spike/common.py`, SYSTEM_PROMPT_V3), which is
-# also the text design D14 quotes. A change to the instruction must be a deliberate, re-measured one.
+# also the text the `stage-ii-event-chat` design quotes. A change to the instruction must be a
+# deliberate, re-measured one.
 PROMPT_V3_SHA256 = "1154c44976856d29753baf36be04739b112705df66dcb0791379ece5b307632d"
 
 

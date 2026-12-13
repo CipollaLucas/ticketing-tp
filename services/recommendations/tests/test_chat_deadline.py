@@ -1,4 +1,5 @@
-"""The whole-turn deadline on a real socket (design D14, `event-chat` "Chat generation is bounded").
+"""The whole-turn deadline on a real socket (`stage-ii-event-chat` design D3, D11; `event-chat`
+"Chat generation is bounded").
 
 httpx fixes the read timeout when the request is sent, so a provider that sends a chunk and then
 goes silent would hold a read until that timeout: up to about twice the chat timeout. The
