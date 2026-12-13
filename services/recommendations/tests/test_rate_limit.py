@@ -13,7 +13,7 @@ import os
 import threading
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import redis
@@ -128,25 +128,58 @@ def test_the_key_names_the_customer_and_the_window_and_holds_no_text(
     assert cache.ops("set") == [] and cache.ops("get") == []
 
 
-@pytest.mark.parametrize("into_window", [0, 1, 250, 599, 0.4, 250.7, 599.6])
+@pytest.mark.parametrize(
+    "into_window", [0, 1, 250, 599, 0.4, 100.3, 250.7, 599.6, 599.9985, 599.999]
+)
 def test_the_counter_expires_no_later_than_the_end_of_its_window(
     limiter: ChatRateLimiter, cache: FakeCache, clock: FakeClock, into_window: float
 ):
+    """...and less than 1 ms before it: an earlier expiry would let a message of the same window
+    start a fresh count (U33 review I1)."""
     clock.advance(into_window)
     limiter.check(CUSTOMER)
 
     key = chat_rate_key(CUSTOMER, window_of(clock()))
     window_end = datetime.fromtimestamp((window_of(clock()) + 1) * WINDOW, UTC)
-    expires = cache.expires_at(key)
-    left = (window_end - clock()).total_seconds()
-    if left >= 1:
-        assert expires <= window_end
-        assert (window_end - expires).total_seconds() < 1  # ...and not long before it
-    else:
-        # Redis expiries are whole seconds and at least 1: in the window's last second the key
-        # outlives the window by less than a second. The next window uses a new key anyway.
-        assert cache.ttls[key] == 1
-    assert cache.ttls[key] >= 1
+    gap = window_end - cache.expires_at(key)
+    assert timedelta(0) <= gap < timedelta(milliseconds=1)
+    assert cache.counter_ttls_ms[key] >= 1
+
+
+def test_in_the_last_millisecond_the_counter_lives_1_ms(
+    limiter: ChatRateLimiter, cache: FakeCache, clock: FakeClock
+):
+    """`PEXPIRE key 0` would delete it at once, so the minimum is 1 ms: the counter outlives its
+    window by under a millisecond. The next window uses a new key anyway."""
+    clock.advance(WINDOW - 0.0004)
+    limiter.check(CUSTOMER)
+
+    key = chat_rate_key(CUSTOMER, window_of(clock()))
+    assert cache.counter_ttls_ms[key] == 1
+
+
+# Regression (U33 review I1): whole-second expiries ended the counter up to 1 s early.
+def test_a_burst_at_the_end_of_the_window_still_counts_the_earlier_messages(
+    limiter: ChatRateLimiter, clock: FakeClock
+):
+    clock.advance(100.3)
+    assert all(d.allowed for d in send(limiter, LIMIT))
+    clock.advance(599.5 - 100.3)
+
+    burst = send(limiter, LIMIT)
+
+    assert [d.allowed for d in burst] == [False] * LIMIT  # the 21st message is refused
+    assert burst[0].retry_after == 1
+
+
+def test_in_process_a_burst_at_the_end_of_the_window_still_counts_the_earlier_messages(
+    limiter: ChatRateLimiter, cache: FakeCache, clock: FakeClock
+):
+    cache.fail = True
+    clock.advance(100.3)
+    assert all(d.allowed for d in send(limiter, LIMIT))
+    clock.advance(599.5 - 100.3)
+    assert limiter.check(CUSTOMER).allowed is False
 
 
 def test_the_counter_of_an_ended_window_is_never_read_again(
@@ -230,7 +263,7 @@ def test_an_unexpected_cache_error_is_not_swallowed(clock: FakeClock):
     """The port promises `CacheUnavailable` and nothing else; anything else is a bug."""
 
     class Broken(FakeCache):
-        def increment(self, key: str, ttl_seconds: int) -> int:
+        def increment(self, key: str, ttl_ms: int) -> int:
             raise RuntimeError("bug")
 
     limiter = ChatRateLimiter(Broken(clock), limit=2, window_seconds=WINDOW, clock=clock)
@@ -289,7 +322,7 @@ def test_on_redis_the_21st_message_is_refused_and_the_key_ends_with_its_window()
         assert 1 <= decisions[-1].retry_after <= math.ceil(left) + 1
         assert key == f"rec:v1:chat:rate:{customer}:{index}"
         assert client.get(key) == "21"
-        assert 0 < client.ttl(key) <= math.ceil(left)  # expires with the window, not later
+        assert 0 < client.pttl(key) <= math.ceil(left * 1000)  # expires with the window
         assert limiter.check(str(uuid.uuid4())).allowed is True  # per customer
     finally:
         client.delete(*client.keys(f"rec:v1:chat:rate:{customer}:*") or ["none"])

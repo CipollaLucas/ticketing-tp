@@ -3,8 +3,10 @@
 At most `limit` messages per customer in each fixed window of `window_seconds`, windows aligned to
 the epoch (`window_index = floor(now / window)`). The count lives in the distributed cache under
 `rec:v1:chat:rate:{customer_id}:{window_index}` (`CachePort.increment`), which expires with its
-window. A message over the limit is refused with the seconds left in the window, for
-`Retry-After`. A refused message is counted too, which in a fixed window changes nothing.
+window, to the millisecond: an expiry even a fraction of a second early would let a message of the
+same window start a fresh count. A message over the limit is refused with the seconds left in the
+window, for `Retry-After`. A refused message is counted too, which in a fixed window changes
+nothing.
 
 When the cache is unavailable the count moves to process memory, keyed the same way, so the bound
 holds per process instead of disappearing exactly when the system is degraded; a cache outage
@@ -12,11 +14,10 @@ never refuses a message and never becomes an error. The switch is logged once, w
 """
 
 import logging
-import math
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from recommendations_service.application.cache import chat_rate_key
 from recommendations_service.application.ports import CachePort, CacheUnavailable
@@ -24,6 +25,10 @@ from recommendations_service.application.ports import CachePort, CacheUnavailabl
 logger = logging.getLogger(__name__)
 
 STORE_UNAVAILABLE = "rate limit store unavailable: in-process counter"
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_MILLISECOND = timedelta(milliseconds=1)
+_SECOND = timedelta(seconds=1)
 
 
 def _utc_now() -> datetime:
@@ -57,7 +62,7 @@ class ChatRateLimiter:
             raise ValueError("the chat rate limit and window must be at least 1")
         self._cache = cache
         self._limit = limit
-        self._window = window_seconds
+        self._window = timedelta(seconds=window_seconds)
         self._clock = clock
         self._lock = threading.Lock()
         self._local: dict[str, int] = {}
@@ -66,22 +71,24 @@ class ChatRateLimiter:
 
     def check(self, customer_id: str) -> RateDecision:
         """Count one message of the customer and say whether it may be answered."""
-        now = self._clock().timestamp()
-        window_index = math.floor(now / self._window)
-        left = (window_index + 1) * self._window - now  # in (0, window]
+        # timedelta arithmetic is exact (whole microseconds), unlike float timestamps.
+        elapsed = self._clock() - _EPOCH
+        window_index = elapsed // self._window
+        left = (window_index + 1) * self._window - elapsed  # in (0, window]
         key = chat_rate_key(customer_id, window_index)
-        # Redis expiries are whole seconds: the floor makes the counter expire no later than the
-        # end of its window (at most 1 s before it), except in the window's last second, where the
-        # 1 s minimum outlives it by less than a second. The next window has a key of its own.
-        ttl = max(1, math.floor(left))
+        # A relative expiry, so the app and Redis clocks need not agree. The floor to the
+        # millisecond ends the counter at most 1 ms before its window (never after it), except in
+        # the window's last millisecond, where the 1 ms minimum outlives it by under a millisecond.
+        # The next window has a key of its own.
+        ttl_ms = max(1, left // _MILLISECOND)
         try:
-            count = self._cache.increment(key, ttl)
+            count = self._cache.increment(key, ttl_ms)
         except CacheUnavailable:
             count = self._count_in_process(key, window_index)
         else:
             self._store_down = False
         if count > self._limit:
-            return RateDecision(allowed=False, retry_after=max(1, math.ceil(left)))
+            return RateDecision(allowed=False, retry_after=max(1, -(-left // _SECOND)))
         return RateDecision(allowed=True)
 
     def local_counters(self) -> int:

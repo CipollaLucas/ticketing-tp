@@ -17,5 +17,5 @@ class NullCache:
     def delete(self, key: str) -> None:
         return None
 
-    def increment(self, key: str, ttl_seconds: int) -> int:
+    def increment(self, key: str, ttl_ms: int) -> int:
         raise CacheUnavailable

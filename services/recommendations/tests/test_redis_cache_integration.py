@@ -10,11 +10,13 @@ Start a disposable server like CI does (design D11):
 The tests use keys of their own (`it:` plus a random ID) and remove them.
 """
 
+import math
 import os
 import socket
 import time
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import cast
 
 import pytest
@@ -23,6 +25,7 @@ import redis
 from recommendations_service.adapters.redis_cache import RedisCache
 from recommendations_service.application.cache import RequestCache
 from recommendations_service.application.ports import CacheUnavailable
+from recommendations_service.application.rate_limit import ChatRateLimiter
 
 TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "")
 needs_redis = pytest.mark.skipif(not TEST_REDIS_URL, reason="TEST_REDIS_URL is not set")
@@ -30,6 +33,10 @@ needs_redis = pytest.mark.skipif(not TEST_REDIS_URL, reason="TEST_REDIS_URL is n
 
 def ttl_of(name: str) -> int:
     return cast(int, redis.Redis.from_url(TEST_REDIS_URL).ttl(name))
+
+
+def pttl_of(name: str) -> int:
+    return cast(int, redis.Redis.from_url(TEST_REDIS_URL).pttl(name))
 
 
 @pytest.fixture
@@ -96,19 +103,52 @@ def test_a_value_expires_when_its_ttl_runs_out(cache: RedisCache, key: str):
 
 @needs_redis
 def test_increment_counts_from_one_and_sets_the_ttl_every_time(cache: RedisCache, key: str):
-    assert [cache.increment(key, 120) for _ in range(3)] == [1, 2, 3]
-    assert 115 < ttl_of(key) <= 120
-    cache.increment(key, 30)  # the expiry follows the latest call
-    assert 25 < ttl_of(key) <= 30
+    assert [cache.increment(key, 120_000) for _ in range(3)] == [1, 2, 3]
+    assert 115_000 < pttl_of(key) <= 120_000
+    cache.increment(key, 30_500)  # the expiry follows the latest call, to the millisecond
+    assert 30_000 < pttl_of(key) <= 30_500
     assert cache.get(key) == "4"
 
 
 @needs_redis
 def test_a_counter_expires_when_its_ttl_runs_out(cache: RedisCache, key: str):
-    assert cache.increment(key, 1) == 1
-    time.sleep(1.2)
+    assert cache.increment(key, 300) == 1
+    time.sleep(0.5)
     assert cache.get(key) is None
-    assert cache.increment(key, 1) == 1
+    assert cache.increment(key, 300) == 1
+
+
+@needs_redis
+def test_on_redis_a_counter_lives_until_its_window_ends_so_a_late_burst_is_refused():
+    """Regression (U33 review I1): with whole-second expiries, 20 messages 0.1 s into a 2 s
+    window left a counter that expired 1.1 s in, and 20 more at 1.6 s started a fresh count in
+    the same window. The limiter's clock is real time shifted so that "now" is 0.1 s into a
+    window; the expiry Redis applies is relative, so the shift does not matter to it."""
+    window, limit = 2, 20
+    customer = str(uuid.uuid4())
+    real_start = time.time()
+    shift = real_start - (math.floor(real_start / window) * window + 0.1)
+
+    def clock() -> datetime:
+        return datetime.fromtimestamp(time.time() - shift, UTC)
+
+    cache = RedisCache.from_url(TEST_REDIS_URL, timeout_seconds=0.2)
+    client = redis.Redis.from_url(TEST_REDIS_URL, decode_responses=True)
+    limiter = ChatRateLimiter(cache, limit=limit, window_seconds=window, clock=clock)
+    try:
+        first = [limiter.check(customer).allowed for _ in range(limit)]
+        assert time.time() - real_start < 0.3  # the old expiry would have been before 1.4 s
+        time.sleep(max(0.0, 1.5 - (time.time() - real_start)))  # 1.6 s into the window
+        late = limiter.check(customer)
+
+        assert first == [True] * limit
+        assert time.time() - real_start < 1.9  # still the same window
+        assert late.allowed is False
+        assert late.retry_after == 1
+    finally:
+        client.delete(*client.keys(f"rec:v1:chat:rate:{customer}:*") or ["none"])
+        client.close()
+        cache.close()
 
 
 @needs_redis

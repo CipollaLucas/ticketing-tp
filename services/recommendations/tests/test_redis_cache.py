@@ -1,7 +1,7 @@
 """`redis_cache` (design D9) against an injected stub client: no Redis, no network.
 
 The adapter is a thin get / set-with-TTL / delete, plus the chat's counter (`increment`: INCR and
-EXPIRE in one MULTI). Keys and TTLs belong to `application.cache` and the use cases; here they are
+PEXPIRE in one MULTI). Keys and TTLs belong to `application.cache` and the use cases; here they are
 passed through untouched. Any client failure is
 `CacheUnavailable`, with a fixed message that never carries the key, the value or the URL.
 """
@@ -38,8 +38,8 @@ class StubPipeline:
         self.queued.append(("incr", key))
         return self
 
-    def expire(self, key, seconds):
-        self.queued.append(("expire", key, seconds))
+    def pexpire(self, key, milliseconds):
+        self.queued.append(("pexpire", key, milliseconds))
         return self
 
     def execute(self):
@@ -157,25 +157,30 @@ def test_every_client_error_is_cache_unavailable(error, operation):
     assert raised.value.__suppress_context__ is True
 
 
-def test_increment_runs_incr_and_expire_in_one_multi_and_returns_the_count():
+def test_increment_runs_incr_and_pexpire_in_one_multi_and_returns_the_count():
     client = StubClient()
     client.pipeline_reply = [7, True]
 
-    count = RedisCache(client).increment("rec:v1:chat:rate:abc:42", 300)
+    count = RedisCache(client).increment("rec:v1:chat:rate:abc:42", 299_700)
 
     assert count == 7
     assert client.calls == [
         (
             "execute",
             True,  # MULTI/EXEC: the counter never exists without its expiry
-            (("incr", "rec:v1:chat:rate:abc:42"), ("expire", "rec:v1:chat:rate:abc:42", 300)),
+            (
+                ("incr", "rec:v1:chat:rate:abc:42"),
+                # Milliseconds: a whole-second expiry would end the counter up to 1 s before its
+                # window, and a message in that gap would start a fresh count.
+                ("pexpire", "rec:v1:chat:rate:abc:42", 299_700),
+            ),
         )
     ]
     assert client.pipelines[0].reset_called is True
 
 
-def test_increment_never_sets_an_expiry_below_one_second():
-    """`EXPIRE key 0` would delete the counter at once, so it could never reach the limit."""
+def test_increment_never_sets_an_expiry_below_one_millisecond():
+    """`PEXPIRE key 0` would delete the counter at once, so it could never reach the limit."""
     client = StubClient()
     RedisCache(client).increment("k", 0)
     RedisCache(client).increment("k", -3)

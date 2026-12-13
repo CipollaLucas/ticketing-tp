@@ -1,6 +1,6 @@
 """`redis_cache` (design D9): the cache port over Redis, with a 200 ms timeout.
 
-A thin get / set-with-TTL / delete, and the chat's counter (`increment`: INCR and EXPIRE in one
+A thin get / set-with-TTL / delete, and the chat's counter (`increment`: INCR and PEXPIRE in one
 MULTI). The keys and TTLs are the use cases' (`application.cache`); this module adds none. Any client failure (refused connection, timeout, protocol or memory
 error) becomes `CacheUnavailable` with a fixed message: the driver error is not chained,
 because it could quote a key or a value, and nothing here logs. The Redis URL may hold a
@@ -62,13 +62,13 @@ class RedisCache:
         except Exception:  # noqa: BLE001
             raise CacheUnavailable from None
 
-    def increment(self, key: str, ttl_seconds: int) -> int:
-        """INCR and EXPIRE in one MULTI/EXEC, so the counter never exists without its expiry.
-        `EXPIRE 0` would delete it at once, so the expiry is at least 1 s."""
+    def increment(self, key: str, ttl_ms: int) -> int:
+        """INCR and PEXPIRE in one MULTI/EXEC, so the counter never exists without its expiry.
+        `PEXPIRE 0` would delete it at once, so the expiry is at least 1 ms."""
         try:
             with self._client.pipeline(transaction=True) as pipe:
                 pipe.incr(key)
-                pipe.expire(key, max(1, ttl_seconds))
+                pipe.pexpire(key, max(1, ttl_ms))
                 reply = pipe.execute()
             count = reply[0]
             if isinstance(count, bytes | str):
