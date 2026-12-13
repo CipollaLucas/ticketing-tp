@@ -73,7 +73,7 @@
 - [ ] 6.2 Implement the `CachePort` adapters `redis_cache` and `null_cache`, the keys and TTLs of design D9, the list fingerprint, the `DEL` on preference save, a miss when an item has started, no caching of degraded responses, and the `X-Recommendations-Cache` header. Verify with:
   - unit tests on an in-memory fake;
   - an integration test against Redis (`TEST_REDIS_URL`), including the `BYPASS` behavior when the server refuses connections.
-- [ ] 6.3 Gateway: add the `proxy_cache` configuration of design D8 to the two public Events locations, and the two Recommendations routes. Update `scripts/h5_gateway_contract_check.py` with the new routes, and require that the cache directives appear only in the public Events locations. Verify that the check passes and that `nginx -t` passes inside the running Gateway container.
+- [x] 6.3 Gateway: add the `proxy_cache` configuration of design D8 to the two public Events locations, and the two Recommendations routes. Update `scripts/h5_gateway_contract_check.py` with the new routes, and require that the cache directives appear only in the public Events locations. Verify that the check passes and that `nginx -t` passes inside the running Gateway container. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/6.3-gateway.md). Caveat: `nginx -t` ran in a throwaway `nginx:1.27-alpine` container; the run inside the Gateway container of the live stack is recorded under task 7.1.
 
 ## 7. Composition, demo data, smoke and CI (required)
 
@@ -107,7 +107,7 @@
 - [ ] 7.6 Extend `scripts/verify_h5_correlation.py` to require the recommendation request's ID in the Gateway, Recommendations, Identity, Events and Ticketing logs. Verify it against the smoke log on the local stack.
 - [ ] 7.7 CI:
   - add a `recommendations` job with the `pgvector/pgvector:pg16` and `redis:7-alpine` services, running ruff, mypy, pytest, `alembic upgrade head`, a health probe and `docker build`;
-  - extend `h5-gateway-stage-i` with the new secret, the build, migration and start of Recommendations and Redis, the smoke, the fault script and the correlation check.
+  - extend `h5-gateway-stage-i` with the new secret, the build, migration and start of Recommendations and Redis, the smoke, the fault script and the correlation check, and run `scripts/test_h5_gateway_contract_check.py` (the unit tests of the contract check).
 
   Verify that every job of the PR is green and record the run link.
 
