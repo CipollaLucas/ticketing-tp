@@ -31,7 +31,11 @@ from recommendations_service.application.embedding_keys import (
     content_sha256,
     event_document,
 )
-from recommendations_service.application.ports import EmbeddingKey, PreferenceRecord
+from recommendations_service.application.ports import (
+    EmbeddingKey,
+    PreferenceRecord,
+    PurchasesResult,
+)
 from recommendations_service.application.recommend import (
     RecommendationResult,
     RecommendForCustomer,
@@ -720,6 +724,28 @@ def test_another_limit_is_a_miss(world: World):
     cached_world(world)
     world.run(limit=3)
     assert world.run(limit=4).cache == "MISS"
+
+
+# Scenario: More than 50 purchased events (the documented limit, critic S2-REC-OWNED-EVENT-BEYOND-50)
+def test_the_50_most_recent_purchases_are_excluded_and_the_oldest_beyond_them_is_not(world: World):
+    """Ticketing is asked for the latest 50 purchases (`PURCHASES_LIMIT`, newest first) and only
+    those are excluded: of 51 owned events, the 50 newest never appear, the oldest may."""
+    events = [make_event(n, f"Event {n}", days=n) for n in range(1, 52)]
+    world.catalog.events = events
+    newest_first = [purchase(e, days_ago=n) for n, e in enumerate(events, start=1)]
+
+    def honours_the_limit(customer_id: str, request_id: str | None, limit: int = 50):
+        world.signals.purchase_calls.append((customer_id, request_id, limit))
+        return PurchasesResult("ok", tuple(newest_first[:limit]))
+
+    world.signals.customer_purchases = honours_the_limit  # type: ignore[method-assign]
+
+    result = world.run(limit=20)
+
+    assert world.signals.purchase_calls[0][2] == 50
+    recommended = set(ids(result))
+    assert recommended.isdisjoint({e.id for e in events[:50]})  # the 50 most recent purchases
+    assert recommended == {events[50].id}  # the oldest purchase is outside the guarantee
 
 
 def test_another_embedding_model_is_a_miss(world: World):
