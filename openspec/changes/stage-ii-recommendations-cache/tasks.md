@@ -159,5 +159,5 @@ Nothing below was dropped silently. Each item not done stays unticked above and 
 
 ## Workflow follow-up
 
-- After the PR is approved and CI is green, archive this change as the last commit of the PR (`openspec archive stage-ii-recommendations-cache --yes`), run `openspec validate --all --strict` and `openspec validate --archived`, and push.
+- Deviation (2026-12-13): #117 was squash-merged (`1dcc948`, by CipollaLucas, not the author) before the archive commit was added, with CI green on its head `b9183de` ([run 49152293757](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49152293757)). GitHub records the merge, not a formal approving review; the team reported Lucas's approval. The change is archived in the follow-up PR `chore/openspec-archive-stage-ii`, with `validate --all --strict` and `validate --archived` (OpenSpec 2.1.1), and ADR-0015 and ADR-0016 move to Accepted there.
 - Done on 2026-12-13: after #115 and #116 were squash-merged, the branch was rebased with `git rebase --onto origin/main 9189037` and force-pushed with the user's approval. The only conflict was the H5 paragraph of `README.md`, and both sides were kept. CI ran green on the new head `bb59c6c` ([run 49150658974](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49150658974), 13 of 13 jobs). The rebase surfaced task 11.8.

@@ -28,5 +28,5 @@
 ## Workflow follow-up
 
 - When archiving, add one `../` to the evidence links in this file: the archive is one directory deeper.
-- After the PR is approved and CI is green, archive this change as the last commit (`openspec archive h5-demo-bash-guide --yes`), re-validate and push.
+- Deviation (2026-12-13): #116 was squash-merged (`a347d3c`) by CipollaLucas, who did not author it, before the archive commit was added. GitHub records a COMMENTED review and the merge, not an approving review. This change is archived in the follow-up PR `chore/openspec-archive-stage-ii`, with `validate --all --strict` and `--archived` (2.1.1). The guide was later adapted to Stage II by `stage-ii-recommendations-cache` task 11.8.
 - After #110 merges, rebase onto `main` (`git rebase --onto origin/main chore/stage-i-openspec-closure`) and re-run CI. If #115 merged first, resolve the BITACORA row conflict.
