@@ -353,7 +353,7 @@ Everything above the 200 rows is decided **before** the response starts. A strea
 
 **Concurrency cap.** `CHAT_MAX_CONCURRENT = 2` is a process-wide `BoundedSemaphore`, acquired without blocking.
 - A third concurrent turn gets the `busy` fallback at once.
-- The slot is held for the whole generation, stream included, and released in `finally`: on `done`, a guard stop, a timeout, or a client disconnect (Starlette cancels the response, the generator closes the port's iterator, and that closes the httpx stream).
+- The slot is held for the whole generation, stream included, and released in `finally`: on `done`, a guard stop, a timeout, or a client disconnect. After a disconnect the turn's worker thread notices it at the use case's next event, closes the turn in its own thread (which closes the port's iterator and the httpx stream) and frees the slot. While a read is blocked inside the adapter, for example during prompt evaluation before the first chunk, the slot is freed at the latest at the whole-turn deadline, `CHAT_TIMEOUT_SECONDS`.
 - U29 measured three concurrent turns at 1.7, 3.1 and 4.9 s, because Ollama serializes them.
 
 **Per-customer rate limit (Redis, fixed window).** At most `CHAT_RATE_LIMIT = 20` messages per customer per `CHAT_RATE_WINDOW_SECONDS = 600`.
@@ -644,3 +644,9 @@ The retrieval page, the limiter and the JSON route deviate in these ways; none c
 - The log line's outcome also takes `fixed` (a fixed answer without the model), `refused` (401, 403, 503, or the catalog unavailable) and `cancelled` (the turn closed before `done`), and it adds `model_ms`. It still holds no text.
 - `history` is sent oldest first; the query rule reads its last item as the latest earlier message.
 - With `WEB_CONCURRENCY` above 1 the service warns at start, because the in-process fallback counter multiplies the limit by the number of workers while Redis is down.
+
+The stream mode deviates in these ways; none contradicts the specs:
+- One worker thread per turn owns the use case's generator from the first event to `close()` and hands each frame to the response through a bounded channel of 16 frames; the response class keeps Starlette's disconnect handling but never hands the generator to Starlette's threadpool iteration. There is no hook that aborts a read blocked inside the adapter (D10 states the bound).
+- Provider text is normalized once where it enters the turn: a surrogate pair split across two pieces is joined again, and a lone half gives the `invalid_output` fallback in both modes. No text that cannot be encoded reaches a frame.
+- Only the errors of a response that is gone count as a client that left. Any other error in the turn's own code ends with the `unavailable` fallback in both modes, logged by type only, never as a 5xx and never as `cancelled`.
+- A client that leaves before the first frame still lets the model run until its first released token; the turn is then closed and logged as `cancelled`.

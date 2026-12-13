@@ -125,7 +125,7 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
 
 ## 3. Streaming (demoable with `curl -N -H 'Accept: text/event-stream'`)
 
-- [ ] 3.1 Stream mode of the route:
+- [x] 3.1 Stream mode of the route:
   - `Accept: text/event-stream` gives a `StreamingResponse` of `token`, `replace` and `done` frames, with `no-store` and `X-Accel-Buffering: no`;
   - errors before the stream keep their JSON status;
   - a client disconnect closes the port iterator and releases the slot;
@@ -138,6 +138,8 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - a short valid answer (fewer than 8 words) streams as exactly one `token`, equal to the answer, before `done`.
 
   Extend the smoke with one streamed request through the Gateway (`disabled`: one `replace` and one `done`).
+
+  Done: commits `1c9803f` (a port whose `close()` raises never escapes the turn; tests that pin the non-blocking concurrency cap and the thread that closes the port), `40b4505` (smoke), `efb352e` (stream mode), `f120fb2`. The task review found that a model reply with half of a UTF-16 surrogate pair, for example an emoji split across two OpenAI-compatible deltas, ended the stream without `done` and logged the turn as `cancelled`, while JSON mode gave a fallback; reproduced with both adapters. `f120fb2` joins split pairs again, gives a lone half the `invalid_output` fallback in both modes, and treats only the errors of a gone response as a client that left; a scoped re-review confirmed the fix. Results: the six chat test files 499 passed in each of three runs; whole service 1595 passed, 0 skipped with PostgreSQL and Redis; `ruff` clean; `mypy` reported no issues in 91 files; mutation checks caught, among them handing the generator to Starlette's threadpool iteration. On the local stack (`disabled`, with the code before `f120fb2`; that fix changes the service but not the smoke, and the next live run, 4.2, includes it), the smoke passed all 64 checks, 3 of them for the stream through the Gateway (one `replace` and one `done`, `no-store`, not a Gateway `HIT`). With `disabled` both frames are written at once, so this run does not show that the Gateway passes frames on as they are written; that is part of 5.2.
 
 ## 4. React panel (reads the stream of section 3)
 
