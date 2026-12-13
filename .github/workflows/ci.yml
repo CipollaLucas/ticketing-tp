@@ -330,7 +330,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -e '.[dev]'
       - run: ruff check .
-      - run: mypy recommendations_service tests demo h5_recommendations_smoke.py
+      - run: mypy recommendations_service tests demo h5_recommendations_smoke.py evaluate.py
       - run: pytest -q -rs
       - run: alembic upgrade head
       - run: alembic current
