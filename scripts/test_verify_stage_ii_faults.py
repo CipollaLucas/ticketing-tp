@@ -1,5 +1,7 @@
 """Pure-helper tests of verify_stage_ii_faults.py (no Docker, no network)."""
 import json
+import signal
+import subprocess
 import unittest
 
 import verify_stage_ii_faults as faults
@@ -293,6 +295,40 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(started, ["events-1", "redis-1"])
         self.assertEqual(len(failures), 1)
         self.assertIn("events-1", failures[0])
+
+    def test_a_timeout_or_os_error_does_not_stop_the_restore_loop(self):
+        started = []
+
+        def start(name):
+            started.append(name)
+            if name == "events-1":
+                raise subprocess.TimeoutExpired(cmd="docker start", timeout=300)
+            if name == "cache-1":
+                raise OSError("docker not found")
+
+        guard = faults.StopGuard(start=start, wait_healthy=lambda _: None, out=lambda _: None)
+        for name in ("redis-1", "cache-1", "events-1"):
+            guard.stopped(name)
+        failures = guard.restore()
+        self.assertEqual(started, ["events-1", "cache-1", "redis-1"])
+        self.assertEqual(len(failures), 2)
+        self.assertIn("events-1", failures[0])
+        self.assertIn("cache-1", failures[1])
+        self.assertEqual(guard.pending, ["cache-1", "events-1"])
+
+    def test_interrupt_signals_are_ignored_during_the_restore_and_put_back_after(self):
+        seen = {}
+
+        def start(_name):
+            seen["sigint"] = signal.getsignal(signal.SIGINT)
+            seen["sigterm"] = signal.getsignal(signal.SIGTERM)
+
+        before = (signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM))
+        guard = faults.StopGuard(start=start, wait_healthy=lambda _: None, out=lambda _: None)
+        guard.stopped("redis-1")
+        guard.restore()
+        self.assertEqual(seen, {"sigint": signal.SIG_IGN, "sigterm": signal.SIG_IGN})
+        self.assertEqual((signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM)), before)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,8 @@ the two dependencies the cache design says can fail:
 3. Provider disabled: the default stack runs `EMBEDDING_PROVIDER=disabled`, so the response must be
    degraded with `signals.semantic == "disabled"` (Ollama is not started and its volume is not used).
 
-Whatever was stopped is restarted in a `finally`, also on a failed assertion or Ctrl-C. A PASS or
+Whatever was stopped is restarted in a `finally`, also on a failed assertion, Ctrl-C or SIGTERM
+(not on SIGKILL, which cannot be handled). A PASS or
 FAIL line is printed per check and a final summary; the exit status is 0 only if every check passed.
 Never printed: tokens, passwords, response bodies other than a summary of the recommendation body.
 
@@ -240,16 +241,26 @@ class StopGuard:
             self.pending.remove(name)
 
     def restore(self) -> list[str]:
-        """Restart everything still stopped; keeps going after a failure and returns them."""
+        """Restart everything still stopped; keeps going after any failure and returns them.
+
+        SIGINT and SIGTERM are ignored while it runs, so a second Ctrl-C or SIGTERM cannot abort
+        the loop and leave a container stopped; the previous handlers are put back afterwards.
+        """
         failures: list[str] = []
-        for name in list(reversed(self.pending)):
-            try:
-                self._out(f"restoring {name}")
-                self._start(name)
-                self._wait(name)
-                self.restarted(name)
-            except FaultError as error:
-                failures.append(f"{name}: {error}")
+        previous = {sig: signal.signal(sig, signal.SIG_IGN) for sig in (signal.SIGINT, signal.SIGTERM)}
+        try:
+            for name in list(reversed(self.pending)):
+                try:
+                    self._out(f"restoring {name}")
+                    self._start(name)
+                    self._wait(name)
+                    self.restarted(name)
+                except Exception as error:  # noqa: BLE001 - one container must not stop the others
+                    detail = str(error) or type(error).__name__
+                    failures.append(f"{name}: {detail}")
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
         return failures
 
 
