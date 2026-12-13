@@ -21,22 +21,23 @@ This folder is the index of all the evidence of the OpenSpec change `stage-ii-re
 | Task 2.1, the spike with a real embedding model (Ollama `embeddinggemma`) | PENDING the user's approval to mount the `ollama` volume; not run |
 | Semantic ranking quality (the `dense` signal with a real model) | NOT verified: every live run used `EMBEDDING_PROVIDER=disabled`, or a throwaway stub provider (below) |
 | A `HIT` on a recommendation list (`X-Recommendations-Cache: HIT`) | Observed only with a throwaway stub embedding provider, NOT Ollama. Without a model it cannot happen: a degraded list is never cached |
-| Task 8.4, browser UAT (Chromium) and the Recommendations OpenAPI check | PENDING |
+| Task 8.4, browser UAT (Chromium) and the Recommendations OpenAPI check | Done locally, with caveats: OpenAPI check 15 operations, UAT exit 0 in real Chromium (Playwright 1.62), two screenshots ([8.4-browser-uat.md](8.4-browser-uat.md)). Not run on GitHub: the CI pins Playwright 1.56 |
 | Task 9.3, the orq-lite `critic` and `qa` reviews on the PR head | PENDING (they need the PR) |
-| Task 9.4, the Spanish demo guide verified command by command on a fresh stack | PENDING (guide verification in progress; its evidence file is not part of this index yet) |
+| Task 9.4, the Spanish demo guide verified command by command on a fresh stack | Done: all 21 `bash` blocks run as written, without Ollama ([9.4-guide-run.md](9.4-guide-run.md)); the Ollama part (section 10) is not verified |
+| Task 9.5, the delivery documents | Done ([9.5-delivery-docs.md](9.5-delivery-docs.md)); resynced after the final whole-branch review |
 | Production cutover | Still NO-GO, as before this change |
 
 ## How to read this folder
 
 - One file per task or group of tasks, named after the task id: `1.3-scaffold.md`, `4-ranking-domain.md`, `7.4-smoke.md`, ... Each has the commands run and their real output. Failing runs (RED) are kept next to the passing ones (GREEN).
 - Task ids are those of [`tasks.md`](../../../openspec/changes/stage-ii-recommendations-cache/tasks.md); design decisions (D1 to D14) are in [`design.md`](../../../openspec/changes/stage-ii-recommendations-cache/design.md) and the binding scenarios in the specs under `openspec/changes/stage-ii-recommendations-cache/specs/`.
-- Decision records: [ADR-0015, caching strategy by type of data](../../ADR-0015-caching-strategy.md) and [ADR-0016, hybrid content-based recommender and embedding providers](../../ADR-0016-hybrid-recommender.md). Both still say `Status: Proposed`; the change to Accepted is part of the delivery task 9.5.
+- Decision records: [ADR-0015, caching strategy by type of data](../../ADR-0015-caching-strategy.md) and [ADR-0016, hybrid content-based recommender and embedding providers](../../ADR-0016-hybrid-recommender.md). Both say `Status: Proposed — implemented in this change; acceptance pending PR review and CI`; the change to Accepted is part of the archive commit, after the PR is approved and CI is green. The delivery documents ([ENTREGA-ETAPA-II.md](../../ENTREGA-ETAPA-II.md), [BITACORA.md](../../BITACORA.md)) say the same.
 - Test counts depend on what the environment offered. "with PG" means a disposable PostgreSQL (pgvector) was available through `TEST_POSTGRES_URL`; "with Redis" means `TEST_REDIS_URL`. Skipped tests are the ones that need them and are counted as skipped, not as passed.
 
 ## Method
 
 1. **OpenSpec first.** Proposal, specs (the scenarios are the acceptance criteria), design (decisions D1 to D14) and tasks were written before the code. Where design and specs disagreed, the specs won. Two spec/design changes were made on purpose while implementing, both visible in the git history: the near-duplicate scenario of the MMR diversity requirement was reworded and a "weakly relevant event" scenario added (see [4-ranking-domain.md](4-ranking-domain.md), fix round 2), and the `caching-policy` spec was amended so that degraded recommendation lists are never cached (commit `753162f`; the consequence for the smoke is Decision 3 of [7.4-smoke.md](7.4-smoke.md)).
-2. **Subagent-driven development.** The tasks were grouped into work units. Each unit was built by one implementer agent working on its own commits, then checked by an independent reviewer agent against the spec scenarios and the code quality. A review that found problems produced a fix round, which was re-reviewed, until the reviewer approved. The review reports are working notes and are not part of this folder; the fix rounds they caused are recorded in the evidence files: [4-ranking-domain.md](4-ranking-domain.md) (three rounds), [5.2-pg-store.md](5.2-pg-store.md), [7.1-7.2-compose.md](7.1-7.2-compose.md), [7.4-smoke.md](7.4-smoke.md) and [8.1-8.3-react.md](8.1-8.3-react.md) (one round each). The AI-agent reviews of the delivered PR (task 9.3) are separate and PENDING.
+2. **Subagent-driven development.** The tasks were grouped into work units. Each unit was built by one implementer agent working on its own commits, then checked by an independent reviewer agent against the spec scenarios and the code quality. A review that found problems produced a fix round, which was re-reviewed, until the reviewer approved. The review reports are working notes and are not part of this folder; the fix rounds they caused are recorded in the evidence files: [4-ranking-domain.md](4-ranking-domain.md) (three rounds), [5.2-pg-store.md](5.2-pg-store.md), [7.1-7.2-compose.md](7.1-7.2-compose.md), [7.4-smoke.md](7.4-smoke.md), [8.1-8.3-react.md](8.1-8.3-react.md) and [8.4-browser-uat.md](8.4-browser-uat.md) (one round each). The AI-agent reviews of the delivered PR (task 9.3) are separate and PENDING.
 3. **TDD.** The tests were written first. The RED output (failing before the code) and the GREEN output are in each evidence file. Several files add mutation checks: a defect is introduced on purpose and the tests must fail ([2.2](2.2-embedding-port.md), [3](3-ticketing-signals.md), [4](4-ranking-domain.md), [5.2](5.2-pg-store.md), [6.1](6.1-events-cache-headers.md), [7.3](7.3-demo-seed.md)).
 4. **Live runs on a disposable Compose project.** The stack runs as the project `h5-gateway-uat` (the CI project name is `h5-gateway-ci`), always with `down --remove-orphans` and never with `-v`, so no volume of any other project is touched. Databases are tmpfs. The `ollama` volume was never mounted and no Ollama container was started in any run.
 5. **Process-only secrets.** Every secret of the live runs (`H3_INTERNAL_TOKEN`, `H4_SALES_TOKEN`, `H5_SIGNALS_TOKEN`, `H3_TEST_PASSWORD`, `DEMO_SEED_PASSWORD`) was generated inside the single process that ran the stack and was never written to a file or printed. The folder is checked for secrets at the end of this file.
@@ -47,7 +48,7 @@ Command classes: **pytest** = `pytest -q -rs` in the service directory (Python 3
 
 | Task | Evidence | Command class | Real result |
 | --- | --- | --- | --- |
-| 1.1, 1.2 | [ADR-0015](../../ADR-0015-caching-strategy.md), [ADR-0016](../../ADR-0016-hybrid-recommender.md) | documents | Written; no run. ADR status still Proposed |
+| 1.1, 1.2 | [ADR-0015](../../ADR-0015-caching-strategy.md), [ADR-0016](../../ADR-0016-hybrid-recommender.md) | documents | Written; no run. Status: Proposed, acceptance pending PR review and CI |
 | 1.3 | [1.3-scaffold.md](1.3-scaffold.md) | pytest, lint, `docker build` and `docker run` | RED: 1 failed, 3 passed (architecture test). GREEN: ruff clean, `9 passed` on the host and in the image; `/health` answered from the container |
 | 1.4 | [1.4-migration.md](1.4-migration.md) | pytest with PG; `alembic upgrade/downgrade` | RED: `No 'script_location' key`. GREEN: migration tests `6 passed` with PG, 9 passed and 6 skipped without; upgrade creates the `vector` extension and both tables, downgrade removes them |
 | 2.1 | none | spike with Ollama | PENDING the user's approval of the `ollama` volume; not run |
@@ -65,21 +66,21 @@ Command classes: **pytest** = `pytest -q -rs` in the service directory (Python 3
 | 7.1, 7.2 | [7.1-7.2-compose.md](7.1-7.2-compose.md) | `docker compose config`; live | Live without Ollama: 9 services healthy plus the Gateway (no healthcheck), `nginx -t` OK inside the Gateway, schema and `vector` extension present. The Ollama overlays were verified with `config` only |
 | 7.3 | [7.3-demo-seed.md](7.3-demo-seed.md) | pytest; live seed | Suite `606 passed, 32 skipped`. Seed: `users created 7`, `organizers promoted 3`, `events created 24`, `purchases placed 10`; the second run is a no-op (`users created 0, existing 7`, `events created 0, existing 24`, `purchases placed 0, already recorded 10`) |
 | 7.4 | [7.4-smoke.md](7.4-smoke.md) | live, `h5-recommendations-smoke` | No model: `PASS: all 48 Stage II recommendation and cache checks`, exit 0, `H5_RECOMMENDATIONS_HIT_OBSERVED=false`. With a throwaway stub provider (mode `ok`): `all 50 ... checks`, exit 0, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`. Negative runs fail as expected (pinning `ok` without a model: exit 1; refused environments: exit 2). The with-Ollama run is owed |
-| 7.5 | [7.5-faults.md](7.5-faults.md) | live, `scripts/verify_stage_ii_faults.py` from the host | `PASS: all 26 Stage II fault-injection checks`, exit 0, on two separate fresh stacks. A SIGTERM during the Redis outage restarted Redis (`redis state after: running healthy`) and the script exited 1. Refusals exit 2. Unit tests of the script: `Ran 32 tests ... OK` |
-| 7.6 | [7.6-correlation.md](7.6-correlation.md) | live, `scripts/verify_h5_correlation.py` | The recommendation request ID is found in the logs of five processes (Gateway, Recommendations, Identity, Events, Ticketing): exit 0 on a cold catalog copy; exit 1 with a clear message when the warm copy means Events is never called, and on the two negative controls. 17 new unit tests; all `scripts/` tests `Ran 80 tests ... OK` |
+| 7.5 | [7.5-faults.md](7.5-faults.md) | live, `scripts/verify_stage_ii_faults.py` from the host | `PASS: all 26 Stage II fault-injection checks`, exit 0, on two separate fresh stacks. A SIGTERM during the Redis outage restarted Redis (`redis state after: running healthy`) and the script exited 1. Refusals exit 2. Unit tests of the script: `Ran 32 tests ... OK` when it was recorded. After the final review, `StopGuard.restore` also survives a `TimeoutExpired`/`OSError` and ignores a second SIGINT/SIGTERM (two new unit tests, covered by unit tests only, no live rerun) |
+| 7.6 | [7.6-correlation.md](7.6-correlation.md) | live, `scripts/verify_h5_correlation.py` | The recommendation request ID is found in the logs of five processes (Gateway, Recommendations, Identity, Events, Ticketing): exit 0 on a cold catalog copy; exit 1 with a clear message when the warm copy means Events is never called, and on the two negative controls. 17 new unit tests; all `scripts/` tests `Ran 80 tests ... OK` when it was recorded (108 after task 8.4, 110 after the final-review `StopGuard` fix) |
 | 7.7 | [7.7-ci.md](7.7-ci.md) | local simulation of `ci.yml` | `recommendations` job commands: ruff clean, mypy `no issues found in 61 source files`, `697 passed` with PG and Redis and nothing skipped, `0001_recommendations (head)`. The 14 steps of the extended `h5-gateway-stage-i` job ran live, all `exit=0`. Not run on GitHub: run link PENDING |
 | 8.1 to 8.3 | [8.1-8.3-react.md](8.1-8.3-react.md) | vitest, `tsc`, `eslint`, `vite build` | `67 passed` in 9 test files after one fix round (64 before it); `tsc`, `eslint` and `vite build` clean. Components render on the server: effects and real DOM focus are left to 8.4 |
-| 8.4 | none | browser UAT | PENDING |
-| 9.1 | this file | grep and link check | See the last section |
+| 8.4 | [8.4-browser-uat.md](8.4-browser-uat.md), [8.4-carousel.png](8.4-carousel.png), [8.4-focus-ring.png](8.4-focus-ring.png) | `verify_h5_frontend_openapi.py`, `h5_react_browser_uat.py` in real Chromium; live | Done locally, with caveats. OpenAPI: `PASS: 15 React operations match independently owned OpenAPI methods`. UAT: exit 0 (carousel keyboard, preferences, ETag/304, `Vary`, 401 banner, owner/admin see nothing), two screenshots. One defect found and fixed in this change (the focus ring was clipped by `.reco-list`). Unit tests of `scripts/`: `Ran 108 tests ... OK`. Caveats: Playwright 1.62 locally, CI pins 1.56 and has not run; 404/503 hiding through the Gateway, demo mode and a server-side 422 are not verified in the browser; the production-build probe used a scratch script outside the repository |
+| 9.1 | this file | grep and link check | See the last section. The task text asks for a spike section: it is PENDING (task 2.1) |
 | 9.2, 9.3 | none | PR, CI, AI-agent reviews | PENDING (need the PR) |
-| 9.4 | `9.4-guide-run.md` (expected, not part of this index yet) | guide verified on a fresh stack | PENDING (guide verification in progress) |
-| 9.5 | none | delivery document | PENDING |
+| 9.4 | [9.4-guide-run.md](9.4-guide-run.md) | the 21 `bash` blocks of the guide, run as written on a fresh stack | Done, without Ollama; the run printed 0 occurrences of each of the five process-only secrets; run 3 OK after four guide defects were found and fixed in runs 1 and 2 |
+| 9.5 | [9.5-delivery-docs.md](9.5-delivery-docs.md) | delivery documents and link check | Done: [ENTREGA-ETAPA-II.md](../../ENTREGA-ETAPA-II.md), the root README line, the bitácora row; ADR status is Proposed (see above) |
 
 ## Cache header transcript
 
 Real lines, copied from the evidence files named in each block. The first three blocks come from live runs of the stack; the fourth from the stub-upstream run of 6.3. Header names are shown as each tool printed them.
 
-**Gateway to Events (public catalog, anonymous).** Live stack, [7.1-7.2-compose.md](7.1-7.2-compose.md):
+**Gateway to Events (public catalog, anonymous), excerpt.** Live stack, [7.1-7.2-compose.md](7.1-7.2-compose.md):
 
 ```
 ### catalog #1 (expect MISS)
@@ -101,7 +102,7 @@ etag: "1bf0aee83e245ceb7667d232d536ce40"
 x-recommendations-cache: MISS
 ```
 
-**Fault injection, live**, [7.5-faults.md](7.5-faults.md) (the response body summary that follows `Vary` on each line is omitted here):
+**Fault injection, live (excerpt)**, [7.5-faults.md](7.5-faults.md) (the response body summary that follows `Vary` on each line is omitted here):
 
 ```
 [prime] GET /api/v1/events?limit=61 -> 200 X-Cache-Status=MISS X-Recommendations-Cache=<absent> Cache-Control=public, max-age=10, s-maxage=30 ETag="5ae5801cb1c7a08fb1c7361f15c7ca5f" Vary=<absent>
@@ -112,7 +113,7 @@ x-recommendations-cache: MISS
 [events back] GET /api/v1/events?limit=61 -> 200 X-Cache-Status=REVALIDATED X-Recommendations-Cache=<absent> Cache-Control=public, max-age=10, s-maxage=30 ETag="5ae5801cb1c7a08fb1c7361f15c7ca5f" Vary=<absent>
 ```
 
-**Smoke assertions, live**, [7.4-smoke.md](7.4-smoke.md). The `304` and the `HIT` of a recommendation list are recorded only as the smoke's own check lines (there is no raw header dump of them in this folder; the 304 route behaviour is also covered by the HTTP tests of [5.4](5.4-http-routes.md) and [6.1](6.1-events-cache-headers.md)). The `HIT` line comes from the run with the throwaway stub provider, not from Ollama:
+**Smoke assertions, live (excerpt)**, [7.4-smoke.md](7.4-smoke.md). The `304` and the `HIT` of a recommendation list are recorded only as the smoke's own check lines (there is no raw header dump of them in this folder; the 304 route behaviour is also covered by the HTTP tests of [5.4](5.4-http-routes.md) and [6.1](6.1-events-cache-headers.md)). The `HIT` line comes from the run with the throwaway stub provider, not from Ollama:
 
 ```
 PASS: a matching If-None-Match gets 304 without a body and keeps the ETag
@@ -127,7 +128,7 @@ PASS: no /api/v1/me/* response was served from the Gateway cache (23 seen)
 
 In the run without a model the same smoke prints `PASS: the repeated request reports MISS (degraded list, never cached; 1 request)`.
 
-**Gateway against a stub upstream**, [6.3-gateway.md](6.3-gateway.md) (a stub that answers `Cache-Control: public, max-age=10, s-maxage=2`; it is not the real Events service):
+**Gateway against a stub upstream (excerpt)**, [6.3-gateway.md](6.3-gateway.md) (a stub that answers `Cache-Control: public, max-age=10, s-maxage=2`; it is not the real Events service):
 
 ```
 anon 1:      200 X-Cache-Status: MISS
@@ -158,8 +159,20 @@ Every live run of this folder used `EMBEDDING_PROVIDER=disabled`, so the `semant
 - **Degraded lists are never cached.** Only a complete list (every signal `ok`) is stored. This amended the `caching-policy` spec during the change; it is why, without a model, a repeated request is a `MISS`, never a `HIT`.
 - **The stub provider is not reproducible.** See above: it lives outside the repository.
 - **Weights and popularity dominance.** The RRF weights `1.0 / 0.7 / 0.3` (dense, lexical, popularity, design D4) are starting values. In the live seed the personas' own purchases are the only sales in the stack, so another persona's best seller appears in each persona's top 3 as a `popular` item next to the items that match their own theme ([7.3-demo-seed.md](7.3-demo-seed.md), "Recommendations through the Gateway"). This is a calibration observation, not a defect of the contract; the offline evaluation of task 10.1 (optional) is the place to tune it and has not been written.
+- **Only the latest 50 purchases are excluded.** Recommendations fetches `PURCHASES_LIMIT = 50` purchased events from Ticketing and the domain excludes exactly those. A customer who holds tickets for more than 50 distinct events (ordered by last purchase) can be recommended one they own, which the `event-recommendations` spec forbids. Accepted and documented (design D4, Candidates row) instead of changing the code late; fetching up to 200, Ticketing's maximum, while the profile keeps 50, is a one-line follow-up that was not taken.
+- **Provider switch versus a list `HIT`.** The list fingerprint does not include whether the provider is enabled. After switching to `EMBEDDING_PROVIDER=disabled`, a cached list can still be served as a `HIT` with `semantic: ok` for up to 120 s (the list TTL); a `MISS` reports `disabled` at once (documented in `application/cache.py` and ADR-0016, Rollback).
+- **No request-level deadline.** The hop timeouts are per call (Identity 2 s, Ticketing 2 s twice, up to 5 catalog pages of 2 s, embeddings 3 s per batch of 64 texts) while the Gateway has `proxy_read_timeout 5s`. With slow but alive dependencies the client gets a 504 instead of the degraded 200; with dependencies that are down the calls fail fast and the degraded 200 works. The reindex warm-up keeps the embedding path to one query batch.
+- **An OpenAI-compatible provider must return 768 dimensions.** The store is `vector(768)` and the adapter sends no `dimensions` parameter; otherwise the semantic signal is always `unavailable`. The OpenAI case has never been run.
+- **Reason terms in Redis.** The cached list value holds `reasons[].terms`, words derived from the customer's preference text (accepted in `application/cache.py`). They are words that also occur in public event text. The preference text itself is never stored in Redis.
 - **Privacy of preference text.** Preference text is kept out of store errors (see [5.2-pg-store.md](5.2-pg-store.md), fix round 1) and out of cache keys ([5.5-reindex.md](5.5-reindex.md), item 5). The local variables of a failing frame could still hold it if an error tracker captured locals; none is configured in this change.
 - **CI.** The new and extended CI jobs have been simulated locally only. The first GitHub run may show differences listed in [7.7-ci.md](7.7-ci.md), "What was only locally simulated, or not run at all" (for example the runner's Python version and the Chromium UAT on a stack that the smoke has already seeded).
+
+## Spec scenarios covered by construction
+
+Two scenarios have no test that asserts them directly; the evidence is the shape of the configuration and the code, read in the final review.
+
+- **`customer-preferences`, "Logs omit the text" (the Gateway half).** The Gateway's only access log format, `h5_access` in `gateway/three-service-preview.conf` (lines 9 and 10), writes `request_id`, `method`, `$uri` (path without the query), `status`, `request_time` and `upstream_response_time`: no request body and no query arguments, so the preference text cannot reach it. The Recommendations half is asserted by `test_the_preference_text_is_never_logged` ([5.4-http-routes.md](5.4-http-routes.md)). The Gateway half has no live check of its own.
+- **`hexagonal-modules`, "holds no credentials for their databases".** The Compose service `h5-recommendations` (`docker-compose.h5-gateway-preview.yml`) receives one `DATABASE_URL`, its own (`h5-recommendations-db`); the other settings are three service URLs, the two service tokens and `REDIS_URL`. Its adapters reach Identity, Events and Ticketing over HTTP only, and the architecture test forbids frameworks, ORM and HTTP in `domain/`.
 
 ## Deferred minors
 
@@ -167,10 +180,10 @@ Items the reviews found and the team consciously left for a hygiene pass or a la
 
 - **Gateway contract check:** it can be evaded in a few ways (an `include`, quoted directive names, `proxy_store`/`fastcgi_cache`, nested location attribution); harden if time.
 - **Events:** the OpenAPI does not advertise `304`; `NO_STORE` is defined twice; no test for the catalog ETag changing when an event starts.
-- **Recommendations:** the vector dimension `768` is repeated in three places (add a drift test or share one constant); a corrupt non-UTF-8 cache value is reported as `BYPASS`, not as a miss; the exception `PreferencesUnavailable` is not picklable; two tests depend on `REDIS_URL` not being exported in the shell.
-- **Smoke and faults:** the smoke checks the `403` only for an `event_owner`, not for an administrator; the smoke service has no Compose profile; `__pycache__` is copied into the image (no `.dockerignore`, pre-existing); `StopGuard.restore()` in the fault script handles `FaultError` but not every subprocess or OS error; the correlation check matches the log field by substring.
-- **React:** a mixed-language 422 message; focus loss when a card is unmounted or the textarea is disabled; the over-limit message styling; the 401 banner and the mount effects need the browser UAT (8.4).
-- **Evidence wording:** a few counts and phrases in the evidence files are queued for correction (for example `7.3-demo-seed.md` says 17 dataset tests where the suite has 18).
+- **Recommendations:** the vector dimension `768` is repeated in four places, one of them the overridable setting `EMBEDDING_DIMENSIONS` (add a drift test or share one constant; a different value makes the semantic signal `unavailable`, not a startup failure); a corrupt non-UTF-8 cache value is reported as `BYPASS`, not as a miss; the exception `PreferencesUnavailable` is not picklable; two tests depend on `REDIS_URL` not being exported in the shell.
+- **Smoke and faults:** the smoke checks the `403` only for an `event_owner`, not for an administrator; the smoke service has no Compose profile; `__pycache__` is copied into the image (no `.dockerignore`, pre-existing); the correlation check matches the log field by substring.
+- **React:** a mixed-language 422 message; focus loss when a card is unmounted or the textarea is disabled; the over-limit message styling. The 401 banner and the mount effects were checked in the 8.4 browser UAT.
+- **Evidence wording:** corrected in the final-review pass (`7.3-demo-seed.md` dataset tests 17 to 18, `7.6-correlation.md` wording, `7.5-faults.md` excerpt label, `8.4-browser-uat.md` stale sentence).
 
 ## Verification of this README
 
@@ -182,7 +195,7 @@ Command, run from this folder on 2026-12-13 over every file including this READM
 grep -rEin 'passw[o]rd=|toke[n]=|secre[t]=|api[_-]?ke[y]|bearer [a-z0-9]|ey[J]|[0-9a-f]{64}' . | cut -d: -f1,2 | sort -V
 ```
 
-Real output (file and line of each match; 19 matches, none is a secret):
+Real output (file and line of each match; 22 matches, none is a secret):
 
 ```
 1.4-migration.md:10
@@ -203,27 +216,45 @@ Real output (file and line of each match; 19 matches, none is a secret):
 7.4-smoke.md:174
 7.4-smoke.md:373
 7.4-smoke.md:447
-README.md:136
+9.4-guide-run.md:227
+9.4-guide-run.md:540
+9.5-delivery-docs.md:64
+README.md:137
 ```
 
 Every match was read and is harmless:
 
 - `1.4-migration.md:10`, `3-ticketing-signals.md:24`, `5.2-pg-store.md:26`: a `docker run` for a disposable PostgreSQL whose password is the placeholder `<throwaway>`, not a value.
 - `2.2-embedding-port.md:9` and `:54`: the name of the setting that holds the embedding provider's credential and the name of a test that mentions it; no value.
-- `5.1-adapters.md:25` and `:60`, `5.4-http-routes.md:99`, `6.3-gateway.md:65`, `7.3-demo-seed.md:58`, `7.4-smoke.md:117`, `:174`, `:373`, `:447` and `README.md:136`: the word for the authentication scheme, in prose or in a check label ("401 with a ... challenge"); the pattern matches that word followed by a space and a letter.
+- `5.1-adapters.md:25` and `:60`, `5.4-http-routes.md:99`, `6.3-gateway.md:65`, `7.3-demo-seed.md:58`, `7.4-smoke.md:117`, `:174`, `:373`, `:447`, `9.5-delivery-docs.md:64` and `README.md:137`: the word for the authentication scheme, in prose or in a check label ("401 with a ... challenge"); the pattern matches that word followed by a space and a letter.
 - `6.3-gateway.md:72`: an `Authorization` header of the form scheme plus the dummy word `test-token`, which a stub upstream saw; a fixed dummy word used in the test, not a credential.
 - `7.1-7.2-compose.md:13`: an environment assignment whose right side is a reference to a process variable (no value). `:364`: an `export` of the signals-token variable with the placeholder `<that value>`.
 - `7.4-smoke.md:24`: a call signature in prose whose password argument is the literal ellipsis.
+- `9.4-guide-run.md:227`: an environment assignment whose right side is a reference to a process variable (`$H3_TEST_...`), no value. `:540`: a negative test of the guide that sends the scheme word plus the made-up word `inventado` (Spanish for "invented") to show a 401; not a credential.
 
-No match is a token, password, API key, JWT (`ey` plus `J`) or 64-character hexadecimal string. The folder holds 32-character hexadecimal request and trace IDs and ETags, which are not secrets. The evidence files state that the live-run secrets were generated per process and never written down. The scan covers the files that exist today; any evidence file added later (for example for task 9.4) has to be scanned again.
+No match is a token, password, API key, JWT (`ey` plus `J`) or 64-character hexadecimal string. The folder holds 32-character hexadecimal request and trace IDs and ETags, which are not secrets. The evidence files state that the live-run secrets were generated per process and never written down. The scan covers the files that exist today (including `9.4-guide-run.md` and `9.5-delivery-docs.md`, which the first version of this scan predated); any evidence file added later has to be scanned again.
 
 ### Relative links
 
-A small script resolved every relative Markdown link of this README against the file system:
+A small script (kept outside the repository; the method is the one of [9.5-delivery-docs.md](9.5-delivery-docs.md)) resolved every relative Markdown link of this README and of every document touched by the final-review fix wave against the file system, on 2026-12-13:
 
 ```
-python3 -I check_links.py README.md
-relative links: 52, resolved: 52, missing: 0, external or anchor skipped: 0
+python3 -I check_links.py <the files listed below>
+evidence/README.md: relative links 66, resolved 66, missing 0
+evidence/7.3-demo-seed.md: relative links 0, resolved 0, missing 0
+evidence/7.5-faults.md: relative links 0, resolved 0, missing 0
+evidence/7.6-correlation.md: relative links 0, resolved 0, missing 0
+evidence/8.4-browser-uat.md: relative links 2, resolved 2, missing 0
+evidence/9.5-delivery-docs.md: relative links 0, resolved 0, missing 0
+docs/ENTREGA-ETAPA-II.md: relative links 38, resolved 38, missing 0
+docs/BITACORA.md: relative links 11, resolved 11, missing 0
+README.md: relative links 22, resolved 22, missing 0
+docs/ADR-0015-caching-strategy.md: relative links 5, resolved 5, missing 0
+docs/ADR-0016-hybrid-recommender.md: relative links 2, resolved 2, missing 0
+openspec/changes/stage-ii-recommendations-cache/design.md: relative links 2, resolved 2, missing 0
+openspec/changes/stage-ii-recommendations-cache/proposal.md: relative links 0, resolved 0, missing 0
+TOTAL: relative links 148, resolved 148, missing 0
+(in the listing, `evidence/` stands for this folder; the root `README.md` line is the repository's)
 ```
 
-The `9.4` evidence file is deliberately not linked above (it does not exist yet); the links to the pending PR and CI run are text lines, not links.
+The links to the pending PR and CI run are text lines, not links. The `9.4` and `9.5` evidence files are linked from the tables above.
