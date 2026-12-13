@@ -40,4 +40,4 @@
 .prefs-status{font-size:12px;margin:0}
 .prefs-status.prefs-ok{color:#416249}
 .prefs-status.prefs-error{color:#a3401f}
-@media(max-width:980px){.recommendations-section{grid-template-columns:1fr}}
+@media(max-width:980px){.recommendations-section{grid-template-columns:minmax(0,1fr)}}
