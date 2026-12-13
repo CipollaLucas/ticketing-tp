@@ -4,8 +4,8 @@ Date of this index: 2026-12-13. Branch: `feat/stage-ii-recommendations-cache`.
 
 | Item | Status |
 | --- | --- |
-| Pull request | [#117](https://github.com/CipollaLucas/ticketing-tp/pull/117) (open against `main`, stacked on #115) |
-| GitHub Actions run | [run 49140184568](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49140184568): all 13 jobs green on `515fdbb` (includes 10.1, hardening and the review fixes); the first run, [49130394805](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49130394805), was green on `4182dd3` when the PR was opened. Commits after `515fdbb` that change code need their own run |
+| Pull request | [#117](https://github.com/CipollaLucas/ticketing-tp/pull/117) (open against `main`; rebased on `main` on 2026-12-13, after #115 and #116 were merged) |
+| GitHub Actions run | [run 49150658974](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49150658974): all 13 jobs green on `bb59c6c`, the head after the rebase on `main`. Before the rebase: [run 49140184568](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49140184568): all 13 jobs green on `515fdbb` (includes 10.1, hardening and the review fixes); the first run, [49130394805](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49130394805), was green on `4182dd3` when the PR was opened. Commits after `515fdbb` that change code need their own run |
 
 This folder is the index of all the evidence of the OpenSpec change `stage-ii-recommendations-cache`: a Recommendations service with hybrid, explainable event recommendations, and a caching policy per type of data (browser, Gateway `proxy_cache`, and the Redis cache of the Recommendations service). It lists every run with its command class and its real result, says what was NOT verified, and records the known limits. Every number below is copied from a file in this folder; nothing is estimated.
 
