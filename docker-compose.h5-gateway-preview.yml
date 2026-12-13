@@ -55,6 +55,10 @@ services:
       # No model by default: recommendations degrade to lexical + popularity. The optional
       # docker-compose.h5-ollama.yml switches this to the local Ollama.
       EMBEDDING_PROVIDER: disabled
+      # Chat (stage-ii-event-chat design D13): on, with no model, so the smoke and CI exercise the
+      # route, the 429 and the fallback through the Gateway. The Ollama overlay selects a provider.
+      CHAT_ENABLED: "true"
+      CHAT_PROVIDER: disabled
     depends_on:
       h5-recommendations-db:
         condition: service_healthy
