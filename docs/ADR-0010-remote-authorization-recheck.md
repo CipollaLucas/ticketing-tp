@@ -2,6 +2,8 @@
 
 Status: Proposed. No runtime cutover.
 
+**Status update (2026-12-04, stage-i-openspec-closure):** implemented: merged in [#46](https://github.com/CipollaLucas/ticketing-tp/pull/46) on 2026-11-24 with 7/7 checks green. Legacy write authentication was not switched (production cutover NO-GO).
+
 The current Legacy backend serializes purchase role checks with local `users` row locks, but the Identity service owns a separate PostgreSQL database. A remote introspection call cannot participate in that local database transaction, and an Identity role can change immediately after introspection. **Two remote checks do not provide atomic authorization with respect to remote revocations.**
 
 This increment introduces only a pure application-side `verify_remote_authorization` gate with no transport, ORM or FastAPI dependency. It validates roles against each fresh Identity response, compares UUID/username with the initial snapshot and propagates remote session rejection and availability failures. Tests simulate revocation, role changes, identity drift and outages between initial and subsequent checks. No endpoint invokes the gate yet; current Legacy purchase locking and session authority stay unchanged.

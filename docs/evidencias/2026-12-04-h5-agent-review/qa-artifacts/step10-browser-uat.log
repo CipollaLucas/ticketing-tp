@@ -1,0 +1,4 @@
+# attempt 1 used system Python 3.10 -> ImportError datetime.UTC (environment, not product); attempt 2 with Python 3.12.13:
+PASS: Chromium React UI owner, customer and administrator via isolated H5 Gateway
+PASS: draft, zone, publication, simulated purchase and ticket listing without Legacy
+BROWSER_UAT_EXIT=0

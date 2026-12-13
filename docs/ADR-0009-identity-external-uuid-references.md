@@ -2,6 +2,8 @@
 
 Status: Implementation awaiting CI. Local database rollout requires operator approval.
 
+**Status update (2026-12-04, stage-i-openspec-closure):** implemented: merged in [#44](https://github.com/CipollaLucas/ticketing-tp/pull/44) on 2026-11-24 with 7/7 checks green. Migration `0005_external_identity_refs` is applied by `alembic upgrade head`; no separate operator approval was recorded.
+
 Identity is the future source of truth for user accounts. The next schema-level prerequisite is removing the Legacy users FK constraints from events.owner_id and orders.customer_id, retaining their UUID values and unique/index constraints.
 
 The users and auth_sessions tables remain in the legacy database; currently logged-in Legacy sessions are not copied or revoked. The existing FastAPI authorization stays unchanged.

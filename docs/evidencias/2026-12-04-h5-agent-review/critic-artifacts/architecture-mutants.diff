@@ -1,0 +1,22 @@
+diff --color -ru -x __pycache__ main-ca40c92/services/events/events_service/publication.py work/mut-arch/events_service/publication.py
+--- main-ca40c92/services/events/events_service/publication.py	2026-11-25 15:21:29.000000000 -0300
++++ work/mut-arch/events_service/publication.py	2026-12-04 13:00:11.794814277 -0300
+@@ -4,6 +4,7 @@
+ before any cross-service call, so its command_id and revision can be retried.
+ No HTTP route or remote sale-gate invocation is introduced here.
+ """
++import sqlalchemy  # mutant: infrastructure import in application core
+ from dataclasses import dataclass
+ from datetime import UTC, datetime
+ from typing import Protocol
+diff --color -ru -x __pycache__ main-ca40c92/services/ticketing/ticketing_service/no_sales_close.py work/mut-arch-t/ticketing_service/no_sales_close.py
+--- main-ca40c92/services/ticketing/ticketing_service/no_sales_close.py	2026-11-25 15:21:29.000000000 -0300
++++ work/mut-arch-t/ticketing_service/no_sales_close.py	2026-12-04 13:00:12.039823596 -0300
+@@ -5,6 +5,7 @@
+ same Ticketing transaction as the sale-gate transition.
+ """
+ 
++import sqlalchemy  # mutant
+ from typing import Protocol
+ from uuid import UUID
+ 

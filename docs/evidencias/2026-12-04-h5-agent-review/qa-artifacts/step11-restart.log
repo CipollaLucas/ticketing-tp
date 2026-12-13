@@ -1,0 +1,38 @@
+ Container h5-qa-review-h4-ticketing-1  Restarting
+ Container h5-qa-review-h3-events-1  Restarting
+ Container h5-qa-review-h3-identity-1  Restarting
+ Container h5-qa-review-h3-events-1  Started
+ Container h5-qa-review-h4-ticketing-1  Started
+ Container h5-qa-review-h3-identity-1  Started
+ Container h5-qa-review-h3-identity-db-1  Running
+ Container h5-qa-review-h4-ticketing-db-1  Running
+ Container h5-qa-review-h3-identity-1  Running
+ Container h5-qa-review-h3-events-db-1  Running
+ Container h5-qa-review-h3-events-1  Running
+ Container h5-qa-review-h4-ticketing-1  Running
+ Container h5-qa-review-h4-ticketing-db-1  Waiting
+ Container h5-qa-review-h3-identity-db-1  Waiting
+ Container h5-qa-review-h3-events-db-1  Waiting
+ Container h5-qa-review-h3-events-db-1  Healthy
+ Container h5-qa-review-h4-ticketing-db-1  Healthy
+ Container h5-qa-review-h3-identity-db-1  Healthy
+ Container h5-qa-review-h3-identity-db-1  Waiting
+ Container h5-qa-review-h3-events-db-1  Waiting
+ Container h5-qa-review-h4-ticketing-1  Waiting
+ Container h5-qa-review-h4-ticketing-db-1  Waiting
+ Container h5-qa-review-h3-events-1  Waiting
+ Container h5-qa-review-h3-identity-1  Waiting
+ Container h5-qa-review-h3-identity-db-1  Healthy
+ Container h5-qa-review-h3-events-db-1  Healthy
+ Container h5-qa-review-h4-ticketing-db-1  Healthy
+ Container h5-qa-review-h3-events-1  Healthy
+ Container h5-qa-review-h3-identity-1  Healthy
+ Container h5-qa-review-h4-ticketing-1  Healthy
+ Container h5-qa-review-h5-gateway-1  Recreate
+ Container h5-qa-review-h5-gateway-1  Recreated
+ Container h5-qa-review-h5-gateway-1  Starting
+ Container h5-qa-review-h5-gateway-1  Started
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+PASS: Identity, Events and Ticketing respond through fresh Gateway
+RESTART_EXIT=0

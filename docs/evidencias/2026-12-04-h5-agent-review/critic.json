@@ -1,0 +1,130 @@
+{
+ "version": 2,
+ "status": "complete",
+ "decision": "block",
+ "approved": false,
+ "summary": "Bounded H5 architecture is technically sound. No product correctness defect found in service boundaries, the purchase UoW, idempotency, the Events-Ticketing sale-gate protocol, Identity introspection (fail-closed, revocation) or Gateway internal-route blocking. Merge and CI facts and the 15-row ledger are verified, and all 5 scope dispositions are confirmed (row 1 with a recorded deviation, row 2 with an OpenSpec condition). Blocking item: the PostgreSQL race tests do not detect removal of either gate-row FOR UPDATE lock (medium); the deterministic reproduction confirms the real code is correct. Four low findings: 401 mapped to 403, request ID not forwarded on the Ticketing-to-Events hop, hexagonal partial conformance, H5 OpenSpec change fails strict validation. Team-facing decision: REQUIRE MORE TESTS (narrow); it becomes ACCEPT BOUNDED H5 WITH CONDITIONS once the two discriminating lock tests are green on main. Production cutover stays NO-GO.",
+ "findings": [
+  {
+   "id": "H5-TKT-RACE-TESTS-NONDISCRIMINATING",
+   "category": "test-adequacy",
+   "severity": "medium",
+   "state": "open",
+   "location": "services/ticketing/tests/test_purchase_postgres.py:136-174,216-248; services/ticketing/tests/test_zone_publish_race_postgres.py:63-70; locks at services/ticketing/ticketing_service/purchase_persistence.py:51-59 and zone_configuration_http.py:173-181",
+   "trigger": "Delete .with_for_update() from the purchase gate read (purchase_persistence.py:56) or from the zone-creation gate read (zone_configuration_http.py:176) and run the Ticketing suite against PostgreSQL 16.",
+   "impact": "Expected: at least one test fails. Observed: all tests stay green. The race tests call release.set() right after starting the competitor and never check that it is waiting on the lock. The product code is correct today, but a regression would merge green: a no-sales close (unpublish) could commit while a purchase is in flight, leaving a confirmed order on a closed gate, and a zone could commit after sales opened.",
+   "evidence": [
+    "Purchase-lock mutant (work/mut-gate): test_purchase_postgres.py plus test_zone_publish_race_postgres.py passed 15 of 15 runs (8 passed each); full suite 117 passed.",
+    "Zone-lock mutant (work/mut-zone): zone race and zone HTTP tests passed 15 of 15 runs; full suite 117 passed.",
+    "work/repro/repro_locks.py on the real code: 'close BLOCKED >=3s behind purchase txn', then ConfirmedSalesExist, final gate=open orders=1; 'opener BLOCKED behind zone writer'.",
+    "work/repro/repro_locks.py on mut-gate: 'close FINISHED while purchase txn still open -> closed'; final gate=closed orders=1 -> INVARIANT VIOLATED.",
+    "work/repro/repro_locks.py on mut-zone: 'opener COMMITTED while zone writer txn still open'; zone committed afterwards (201)."
+   ],
+   "origins": [
+    "services/ticketing/tests/test_purchase_postgres.py",
+    "services/ticketing/tests/test_zone_publish_race_postgres.py",
+    "PR #101",
+    "docs/H5-ZONE-GATE-RECONCILIATION.md"
+   ],
+   "resolution": ""
+  },
+  {
+   "id": "H5-TKT-AUTH-401-MAPPED-403",
+   "category": "contract",
+   "severity": "low",
+   "state": "open",
+   "location": "services/ticketing/ticketing_service/purchase_admission.py:98-99; purchase_http.py:119-120; customer_tickets_http.py:114-115",
+   "trigger": "Expired, revoked or logged-out bearer on POST /api/v1/orders, POST /api/v1/events/{id}/orders or GET /api/v1/me/tickets.",
+   "impact": "Expected: 401 with WWW-Authenticate: Bearer (docs/API-ETAPA-I.md:170; H5 spec 'preserves its published response contract'; Events does this at commands.py:100-104). Observed: 403 'Invalid or revoked Identity session' with no WWW-Authenticate. Contract clients treat an expired session as a missing permission.",
+   "evidence": [
+    "work/repro/repro_ticketing_http.py: Identity MockTransport returns 401 -> Ticketing responds 403 {'detail': 'Invalid or revoked Identity session'}, WWW-Authenticate: None.",
+    "tests/test_customer_tickets_http.py:138-144 asserts 403 for a revoked token; h5_gateway_smoke.py:263 accepts {401, 403}."
+   ],
+   "origins": [
+    "services/ticketing/ticketing_service/purchase_admission.py",
+    "docs/API-ETAPA-I.md"
+   ],
+   "resolution": ""
+  },
+  {
+   "id": "H5-TKT-REQUEST-ID-EVENTS-HOP",
+   "category": "observability",
+   "severity": "low",
+   "state": "open",
+   "location": "services/ticketing/ticketing_service/purchase_admission.py:110-121 (called from purchase_http.py:112); services/ticketing/ticketing_service/inventory_http.py:52-60",
+   "trigger": "Any purchase or inventory request through the Gateway.",
+   "impact": "Expected: the Gateway X-Request-ID is forwarded to Events (ADR-0005 'Propagar X-Request-ID entre servicios'; H5 spec audit scenario 'at each relevant service hop'). Observed: no header is sent, so Events logs a random ID and the Events admission check of a purchase cannot be correlated in the bitacora.",
+   "evidence": [
+    "work/repro/repro_ticketing_http.py: Identity hop X-Request-ID='trace0123456789'; Events hop X-Request-ID=None; public_event signature (event_id, now) has no request_id parameter.",
+    "scripts/verify_h5_correlation.py checks only the publish trace."
+   ],
+   "origins": [
+    "services/ticketing/ticketing_service/purchase_admission.py",
+    "docs/ADR-0005-microservices-hexagonal.md"
+   ],
+   "resolution": ""
+  },
+  {
+   "id": "H5-ARCH-HEXAGONAL-PARTIAL",
+   "category": "architecture-conformance",
+   "severity": "low",
+   "state": "open",
+   "location": "services/ticketing/ticketing_service/zone_configuration_http.py:132-214; services/events/tests/test_architecture.py:8; services/ticketing/tests/test_architecture.py:10-16",
+   "trigger": "Zone configuration is a write use case (gate upsert, lock, state check, inventory insert, commit) implemented inside the inbound HTTP adapter with direct ORM access. The boundary tests check only a subset of the core modules.",
+   "impact": "The ADR-0005 'prohibiciones verificables' are not fully enforced: a framework import added to the Events publication/unpublish core or to Ticketing no_sales_close.py would not fail CI. The zone invariant can be tested only through SQL and HTTP. No runtime defect.",
+   "evidence": [
+    "Mutant with 'import sqlalchemy' in events_service/publication.py: tests/test_architecture.py -> 1 passed.",
+    "Mutant with 'import sqlalchemy' in ticketing_service/no_sales_close.py: tests/test_architecture.py -> 1 passed."
+   ],
+   "origins": [
+    "docs/ADR-0005-microservices-hexagonal.md"
+   ],
+   "resolution": ""
+  },
+  {
+   "id": "H5-OPENSPEC-CHANGE-INVALID",
+   "category": "process-spec",
+   "severity": "low",
+   "state": "open",
+   "location": "openspec/changes/h5-gateway-stage-i-cutover/specs/gateway-stage-i/spec.md; .github/workflows/ci.yml:15-28",
+   "trigger": "npx --yes @fission-ai/openspec@2.1.1 validate h5-gateway-stage-i-cutover --strict",
+   "impact": "The H5 change fails strict validation and CI does not validate it. Archiving would not carry the H5 requirements into the main specs, which blocks the archive step the decision record asks for (assignment deliverable: 'Changes archivados con specs, design y tasks').",
+   "evidence": [
+    "Exit 1: 'No delta sections found' and 'Change must have at least one delta'; 5 warnings that the requirements are not carried into the main spec by archive.",
+    "The CI openspec job validates 14 named changes and h5-gateway-stage-i-cutover is not among them."
+   ],
+   "origins": [
+    "openspec/changes/h5-gateway-stage-i-cutover"
+   ],
+   "resolution": ""
+  }
+ ],
+ "limitations": [
+  "Did not start the full H5 stack (owned by the QA reviewer). H4/H5 compose smokes, Chromium UAT, restart/restore/abort scripts and OpenAPI verification were not re-run; relied on green CI runs 45674318417 and 45660017482.",
+  "Did not run the real-HTTP purchase-vs-unpublish race (h4_concurrent_http_smoke.py) against the lock mutants; its detection is timing-dependent.",
+  "Gateway probes used a standalone nginx with upstreams at 127.0.0.1: routing and blocking decisions only, not upstream behaviour.",
+  "Frontend code (beyond the coreApi.ts error mapping), the Legacy backend and the Identity backfill/canary/backup scripts were not reviewed.",
+  "No load test and no timeout-budget measurement; the gateway 5 s read timeout vs the 2 s + 2 s admission calls was reviewed by reading only.",
+  "Open PR #110 and other branches were not reviewed or used as evidence."
+ ],
+ "reviewed_revision": "ca40c925c7ff23d4410396810d5db32f0dd764a2 (main, PR #109); git tree 79c41518ced40df2a734236efb937f1e5a2073a1; snapshot matched 432/432 tracked blob hashes before and after the test runs",
+ "evidence": [
+  "gh pr view 109/105/101/103/91/93/94/82/92 -R CipollaLucas/ticketing-tp -> 109, 105, 101, 103, 91, 93, 94 MERGED (109 merge=ca40c925, 105 merge=ff3c3a49 head=f0d2bf1a); 82 and 92 CLOSED with mergedAt=null",
+  "gh run view 45674318417 / gh run list --branch main -> push run on ca40c92: success, 12/12 jobs success",
+  "gh run view 45660017482 -> pull_request run on head f0d2bf1a: success, 12/12 jobs; main push run 45660637368 also 12/12 success",
+  "ledger loop over 15 PRs and runs from docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md -> 15/15 MATCH (merged, head SHA equals run head, conclusion success)",
+  "gh api actions/jobs/<id>/logs (run 45674318417) -> CI: ticketing 117 passed, events 158 passed, identity 30 passed, no skips",
+  "git diff --stat ff3c3a4 ca40c92 -> 5 files, docs/README/tasks only",
+  "identity: ruff check . ; mypy identity ; alembic upgrade head ; pytest -q -> exit 0 for each; 30 passed",
+  "events: ruff check . ; mypy events_service ; pytest -q -rs ; alembic upgrade head -> exit 0 for each; 158 passed",
+  "ticketing: ruff check . ; mypy ticketing_service ; pytest -q -rs ; alembic upgrade head -> exit 0 for each; 117 passed",
+  "standalone nginx:1.27-alpine with gateway/three-service-preview.conf; 18 curl --path-as-is probes -> nginx -t ok; every /api/v1/internal variant got 404 JSON or 503; only public routes proxied",
+  "python work/repro/repro_ticketing_http.py -> Identity 401 -> Ticketing 403 without WWW-Authenticate; Events hop X-Request-ID None; exit 0",
+  "identity Settings() without IDENTITY_INTERNAL_TOKEN -> ValidationError string_too_short (startup refuses; no empty-token bypass)",
+  "pytest x15 on the purchase-lock and zone-lock mutants -> 15/15 pass each; full suite 117 passed each",
+  "python work/repro/repro_locks.py on real, mut-gate and mut-zone -> real: OK (close blocked, then refused); mut-gate: VIOLATION; mut-zone: opener committed while zone writer open",
+  "architecture-test mutants with 'import sqlalchemy' in publication.py and no_sales_close.py -> test_architecture.py 1 passed each",
+  "npx --yes @fission-ai/openspec@2.1.1 validate h5-gateway-stage-i-cutover --strict -> exit 1: no delta sections",
+  "artifact: /tmp/claude-1000/s/932520922685/scratchpad/h5-review/technical-review.md"
+ ]
+}

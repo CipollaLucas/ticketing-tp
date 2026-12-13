@@ -1,0 +1,1858 @@
+h3-events-1  | INFO:     Started server process [1]
+h3-events-1  | INFO:     Waiting for application startup.
+h3-events-1  | INFO:     Application startup complete.
+h3-events-1  | INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
+h3-events-1  | request_id=f92ff6564ec047a4ae773559d822703e method=GET path=/health status=200 duration_ms=35.15
+h3-events-1  | INFO:     127.0.0.1:33558 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=45b08c439b1949c9b7370b407b18afbb method=GET path=/health status=200 duration_ms=1.65
+h3-events-1  | INFO:     127.0.0.1:55472 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=7971ddf4fb0f44b6b4c3793d857ee0b5 method=GET path=/health status=200 duration_ms=1.53
+h3-events-1  | INFO:     127.0.0.1:55488 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=5fa7131177ee4600ac9469b5a6d62f6f method=GET path=/health status=200 duration_ms=1.15
+h3-events-1  | INFO:     127.0.0.1:55494 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=be1c12750bd248088f546932eb43ab46 method=GET path=/openapi.json status=200 duration_ms=26.48
+h3-events-1  | INFO:     127.0.0.1:55502 - "GET /openapi.json HTTP/1.1" 200 OK
+h3-events-1  | request_id=e18de4d3458b4fe786a6fbbf136e3cc8 method=GET path=/health status=200 duration_ms=1.68
+h3-events-1  | INFO:     127.0.0.1:43220 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=36444a6984ab4283a3b58b47e454e23c method=GET path=/health status=200 duration_ms=1.30
+h3-events-1  | INFO:     127.0.0.1:43236 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=169f442a9faf7925a5ca798e32a63438 method=POST path=/api/v1/events status=422 duration_ms=3.40
+h3-events-1  | INFO:     172.23.0.8:35114 - "POST /api/v1/events HTTP/1.1" 422 Unprocessable Entity
+h3-events-1  | request_id=4974e7834b2368cecca098d48ca1f3ce method=POST path=/api/v1/events status=201 duration_ms=74.15
+h3-events-1  | INFO:     172.23.0.8:35120 - "POST /api/v1/events HTTP/1.1" 201 Created
+h3-events-1  | request_id=39716a3408de981d7a385c43427c6730 method=GET path=/api/v1/owner/events status=200 duration_ms=25.73
+h3-events-1  | INFO:     172.23.0.8:35132 - "GET /api/v1/owner/events HTTP/1.1" 200 OK
+h3-events-1  | request_id=b8412eaad084c316c3310bcec887d985 method=GET path=/api/v1/owner/events status=403 duration_ms=10.84
+h3-events-1  | INFO:     172.23.0.8:35134 - "GET /api/v1/owner/events HTTP/1.1" 403 Forbidden
+h3-events-1  | request_id=6357c9f06885a28331fd01ea4b8f71f2 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=404 duration_ms=3.46
+h3-events-1  | INFO:     172.23.0.8:35142 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=ea21dd0f39d62091c62d540fee603824 method=GET path=/api/v1/owner/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/sale-gate-readiness status=200 duration_ms=23.00
+h3-events-1  | INFO:     172.23.0.5:42892 - "GET /api/v1/owner/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/sale-gate-readiness HTTP/1.1" 200 OK
+h3-events-1  | request_id=13f34f174178279180ff115bc32d889c method=GET path=/api/v1/owner/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/sale-gate-readiness status=404 duration_ms=16.91
+h3-events-1  | INFO:     172.23.0.5:42898 - "GET /api/v1/owner/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/sale-gate-readiness HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=9a951eacdc895a043a21e98e7b939533 method=POST path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/publish status=200 duration_ms=108.65
+h3-events-1  | INFO:     172.23.0.8:35158 - "POST /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/publish HTTP/1.1" 200 OK
+h3-events-1  | request_id=2cb4950cf5e097bcce99c5a846118e68 method=GET path=/api/v1/owner/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/sale-gate-readiness status=404 duration_ms=10.68
+h3-events-1  | INFO:     172.23.0.5:42914 - "GET /api/v1/owner/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/sale-gate-readiness HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=3c54ff428820e2ca4988ef69c092a0b2 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=1.45
+h3-events-1  | INFO:     172.23.0.8:35174 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=67a35cf1dbbadc2b0dc2cdcc1355805e method=GET path=/api/v1/events status=200 duration_ms=4.87
+h3-events-1  | INFO:     172.23.0.8:35176 - "GET /api/v1/events HTTP/1.1" 200 OK
+h3-events-1  | request_id=98aab0365dab49109203b0ae2e98c362 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=2.03
+h3-events-1  | INFO:     172.23.0.5:42922 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=d2dfe9af9f544c62875e1548c9abc18f method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=1.71
+h3-events-1  | INFO:     172.23.0.5:42936 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=c627cc9cdb02490481cc8755fca81c99 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=2.61
+h3-events-1  | INFO:     172.23.0.5:42952 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=49767f21497218d18815d1141dee3a57 method=POST path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/unpublish status=409 duration_ms=59.73
+h3-events-1  | INFO:     172.23.0.8:35190 - "POST /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/unpublish HTTP/1.1" 409 Conflict
+h3-events-1  | request_id=a66aad29204f5b7ea33e4b01c08d767f method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=2.82
+h3-events-1  | INFO:     172.23.0.8:35194 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=8b8f70fc23344ee88e3199f940ed9d5c method=GET path=/health status=200 duration_ms=1.71
+h3-events-1  | INFO:     127.0.0.1:43242 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=08299fdb0e304569a5512c690e61c782 method=GET path=/health status=200 duration_ms=1.75
+h3-events-1  | INFO:     127.0.0.1:60118 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=bb7f6a7181eb433f99dd563c73d98f68 method=GET path=/health status=200 duration_ms=1.33
+h3-events-1  | INFO:     127.0.0.1:60120 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=33537db4c0da4c7e8e68ca6f3825f484 method=GET path=/health status=200 duration_ms=1.87
+h3-events-1  | INFO:     127.0.0.1:60128 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=2bb99e66b13341acaaf04532d88a165f method=GET path=/health status=200 duration_ms=1.55
+h3-events-1  | INFO:     127.0.0.1:46126 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=9565c746ade248d384055aed6579c1aa method=GET path=/health status=200 duration_ms=1.10
+h3-events-1  | INFO:     127.0.0.1:46142 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=34d6e9bca7d64a4ebd8d4e881afccb7d method=GET path=/health status=200 duration_ms=1.62
+h3-events-1  | INFO:     127.0.0.1:46154 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=fcba6c85cfd5497ab584409036edd652 method=GET path=/health status=200 duration_ms=1.78
+h3-events-1  | INFO:     127.0.0.1:46170 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=cf9ebdbb7fcb432eba0a7fe58d9de78b method=GET path=/health status=200 duration_ms=1.36
+h3-events-1  | INFO:     127.0.0.1:37794 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=2da66af671f4408d80faf364fd61a90f method=GET path=/health status=200 duration_ms=1.55
+h3-events-1  | INFO:     127.0.0.1:37804 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=a43f7c85c03b4ce69efa18d0d0f036eb method=GET path=/health status=200 duration_ms=1.66
+h3-events-1  | INFO:     127.0.0.1:37818 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=7901e5f9613e4d4087c98eec66a715a7 method=GET path=/health status=200 duration_ms=1.51
+h3-events-1  | INFO:     127.0.0.1:41848 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=6b82d227bc71496f9763fc4d0aedfe5d method=GET path=/health status=200 duration_ms=1.40
+h3-events-1  | INFO:     127.0.0.1:41864 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=cd98b417d78f47de9c4229b9969248e3 method=GET path=/health status=200 duration_ms=1.64
+h3-events-1  | INFO:     127.0.0.1:41872 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=56976c3d74434309a15c8b48f3af845c method=GET path=/health status=200 duration_ms=1.96
+h3-events-1  | INFO:     127.0.0.1:53542 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=3aec9e8751f349c38f74c35879dd9fca method=GET path=/health status=200 duration_ms=1.48
+h3-events-1  | INFO:     127.0.0.1:53558 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=0b0599fbeb75491f8a83be9198ceb84c method=GET path=/health status=200 duration_ms=1.54
+h3-events-1  | INFO:     127.0.0.1:53562 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=48719cbde10448a69247a77d7fb333f4 method=GET path=/health status=200 duration_ms=1.78
+h3-events-1  | INFO:     127.0.0.1:35072 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=76ed320876c64c7f93c29bb0e786a909 method=GET path=/health status=200 duration_ms=1.70
+h3-events-1  | INFO:     127.0.0.1:35084 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=789011caa96041bc8478cf8a0abe6b9e method=GET path=/health status=200 duration_ms=1.34
+h3-events-1  | INFO:     127.0.0.1:35096 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=a6c1457cb92d441cba83511eaaf0e6d3 method=GET path=/health status=200 duration_ms=1.90
+h3-events-1  | INFO:     127.0.0.1:47908 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=85471b3143b74beeac886dc0ad9ba717 method=GET path=/health status=200 duration_ms=1.52
+h3-events-1  | INFO:     127.0.0.1:47924 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=92e3a13b7e5149ec82fbb3a6f8696756 method=GET path=/health status=200 duration_ms=1.51
+h3-events-1  | INFO:     127.0.0.1:47928 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=faa00edef1be453080f8fc5524f9d3c3 method=GET path=/health status=200 duration_ms=1.16
+h3-events-1  | INFO:     127.0.0.1:47940 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=36fef7c0eb7d41d49113195e5ac4f935 method=GET path=/health status=200 duration_ms=1.63
+h3-events-1  | INFO:     127.0.0.1:42212 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=a89c341988c84319b1e4c89391a96ee2 method=GET path=/health status=200 duration_ms=1.13
+h3-events-1  | INFO:     127.0.0.1:42214 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=e3987f1e98d24041bba85b9958e91c52 method=GET path=/health status=200 duration_ms=1.62
+h3-events-1  | INFO:     127.0.0.1:42226 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=3c291576ba5446ef92ee5b258162c1ba method=GET path=/health status=200 duration_ms=1.38
+h3-events-1  | INFO:     127.0.0.1:42944 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=f229079d489845ca842b8d7290c2d865 method=GET path=/health status=200 duration_ms=1.60
+h3-events-1  | INFO:     127.0.0.1:42952 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=4477348b6b0b4420acc6cae354db9679 method=GET path=/health status=200 duration_ms=1.33
+h3-events-1  | INFO:     127.0.0.1:42960 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=c88703b81de44f04aa84d244b743608d method=GET path=/health status=200 duration_ms=1.48
+h3-events-1  | INFO:     127.0.0.1:41046 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=be246effc7e0435ab97973ec05a4f4d2 method=GET path=/health status=200 duration_ms=1.79
+h3-events-1  | INFO:     127.0.0.1:41052 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=cd14cdf7d1534d758a7b42068a740490 method=GET path=/health status=200 duration_ms=1.50
+h3-events-1  | INFO:     127.0.0.1:41064 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=f12815e467444d9ca4667f4fed70aa9a method=GET path=/health status=200 duration_ms=1.84
+h3-events-1  | INFO:     127.0.0.1:48852 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=4906eb4458a8477094d5b6c013e7b2b9 method=GET path=/health status=200 duration_ms=2.01
+h3-events-1  | INFO:     127.0.0.1:48864 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=b0312f67080840e0a77132c63b490a8a method=GET path=/health status=200 duration_ms=1.58
+h3-events-1  | INFO:     127.0.0.1:48868 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=6df62f8e8edb41c698b1407887595aab method=GET path=/health status=200 duration_ms=1.62
+h3-events-1  | INFO:     127.0.0.1:48874 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=2f4effed40044fdeb587cddb3e94a29c method=GET path=/health status=200 duration_ms=1.88
+h3-events-1  | INFO:     127.0.0.1:42072 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=a8e90300de8e4d138dd4977d0e6ebe07 method=GET path=/health status=200 duration_ms=1.08
+h3-events-1  | INFO:     127.0.0.1:42078 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=6b6b361e194b4f728a0d2202245091da method=GET path=/health status=200 duration_ms=1.73
+h3-events-1  | INFO:     127.0.0.1:42084 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=9b061370d7e041a4a2145a06901db1d7 method=GET path=/health status=200 duration_ms=1.75
+h3-events-1  | INFO:     127.0.0.1:41972 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=e34999f404cf4fc199f75523795f303a method=GET path=/health status=200 duration_ms=1.76
+h3-events-1  | INFO:     127.0.0.1:41988 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=4b90816f6cc74b57bbfcf63b17b181ad method=GET path=/health status=200 duration_ms=1.83
+h3-events-1  | INFO:     127.0.0.1:42004 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=3333eac925e140fdaa1656b64178e446 method=GET path=/health status=200 duration_ms=1.68
+h3-events-1  | INFO:     127.0.0.1:43634 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=7747766c342c42bd82bad3235553e043 method=GET path=/health status=200 duration_ms=1.71
+h3-events-1  | INFO:     127.0.0.1:43636 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=c51e3f83c21d4da898f46f23c45901df method=GET path=/health status=200 duration_ms=1.64
+h3-events-1  | INFO:     127.0.0.1:43644 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=14fc1ffeccd74f70840d0d438747b454 method=GET path=/health status=200 duration_ms=1.84
+h3-events-1  | INFO:     127.0.0.1:57312 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=25cf90943818498e80f9b5503c72f1b6 method=GET path=/health status=200 duration_ms=1.34
+h3-events-1  | INFO:     127.0.0.1:57322 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=050dba7c1bc548e58214bea10df6283a method=GET path=/health status=200 duration_ms=1.50
+h3-events-1  | INFO:     127.0.0.1:57326 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=913a4cc08f51768de1d1d01814df352a method=GET path=/api/v1/events status=200 duration_ms=3.59
+h3-events-1  | INFO:     172.23.0.8:55512 - "GET /api/v1/events?limit=1&offset=0 HTTP/1.1" 200 OK
+h3-events-1  | request_id=73d3a604cc2f43cb94e3282cd56f0e84 method=GET path=/health status=200 duration_ms=1.46
+h3-events-1  | INFO:     127.0.0.1:35720 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=81921af5546a49c79afa7be27435f7d7 method=GET path=/health status=200 duration_ms=1.56
+h3-events-1  | INFO:     127.0.0.1:35728 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=4461b5d97d7f41fb9993584a12518a83 method=GET path=/health status=200 duration_ms=1.27
+h3-events-1  | INFO:     127.0.0.1:35744 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=2bdee037dab341b7ab961930228f7b3d method=GET path=/health status=200 duration_ms=1.39
+h3-events-1  | INFO:     127.0.0.1:35748 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=b6e06c1affd04f6b8ae7b39c94c90977 method=GET path=/health status=200 duration_ms=1.67
+h3-events-1  | INFO:     127.0.0.1:38880 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=60e44e21f916447eaa03c36f08309fdb method=GET path=/health status=200 duration_ms=1.36
+h3-events-1  | INFO:     127.0.0.1:38892 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=9d649279c4304bb4afc9900a7ddff026 method=GET path=/health status=200 duration_ms=1.85
+h3-events-1  | INFO:     127.0.0.1:38898 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=816ace0a7e624e498e9d1df5895e107e method=GET path=/health status=200 duration_ms=1.85
+h3-events-1  | INFO:     127.0.0.1:34428 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=18bd3777160546c69bfdf56d8874c49b method=GET path=/health status=200 duration_ms=1.73
+h3-events-1  | INFO:     127.0.0.1:34436 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=5831a6cb28c749b7afc8729bab886293 method=GET path=/health status=200 duration_ms=1.49
+h3-events-1  | INFO:     127.0.0.1:34450 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=5804d36391fd458bb13516e506b49283 method=GET path=/health status=200 duration_ms=1.88
+h3-events-1  | INFO:     127.0.0.1:60854 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=3c309ed7618d242a03d05cfc63c12380 method=GET path=/api/v1/events status=200 duration_ms=3.65
+h3-events-1  | INFO:     172.23.0.8:60636 - "GET /api/v1/events?limit=20&offset=0 HTTP/1.1" 200 OK
+h3-events-1  | request_id=ba52c4650ee413a3680bd8f15340cfc8 method=GET path=/api/v1/events status=200 duration_ms=3.74
+h3-events-1  | INFO:     172.23.0.8:60646 - "GET /api/v1/events?limit=20&offset=0 HTTP/1.1" 200 OK
+h3-events-1  | request_id=a523f88edbc9481bab2913a0e989f47e method=GET path=/api/v1/events status=200 duration_ms=3.35
+h3-events-1  | INFO:     172.23.0.8:60650 - "GET /api/v1/events?limit=20&offset=0 HTTP/1.1" 200 OK
+h3-events-1  | request_id=9f62ae869b304fc64d5c2a8383d532a6 method=POST path=/api/v1/events status=201 duration_ms=21.71
+h3-events-1  | INFO:     172.23.0.8:60654 - "POST /api/v1/events HTTP/1.1" 201 Created
+h3-events-1  | request_id=1aaeef4b489698797f28fb23e6f5a21e method=GET path=/api/v1/owner/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/sale-gate-readiness status=200 duration_ms=17.62
+h3-events-1  | INFO:     172.23.0.5:57228 - "GET /api/v1/owner/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/sale-gate-readiness HTTP/1.1" 200 OK
+h3-events-1  | request_id=516e99b4383dcc8ba54fcb5c54370600 method=POST path=/api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/publish status=200 duration_ms=78.42
+h3-events-1  | INFO:     172.23.0.8:60666 - "POST /api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/publish HTTP/1.1" 200 OK
+h3-events-1  | request_id=1f949ebdd02db1a44d7b487721d3a87e method=GET path=/api/v1/owner/events status=200 duration_ms=18.34
+h3-events-1  | INFO:     172.23.0.8:60668 - "GET /api/v1/owner/events HTTP/1.1" 200 OK
+h3-events-1  | request_id=4517deed4f045f6f284353fe06e21228 method=GET path=/api/v1/events status=200 duration_ms=3.16
+h3-events-1  | INFO:     172.23.0.8:60676 - "GET /api/v1/events?limit=20&offset=0 HTTP/1.1" 200 OK
+h3-events-1  | request_id=713a75aaaa63b52e2feff211af136686 method=GET path=/api/v1/events status=200 duration_ms=6.98
+h3-events-1  | INFO:     172.23.0.8:60684 - "GET /api/v1/events?limit=100&offset=0 HTTP/1.1" 200 OK
+h3-events-1  | request_id=58d992a164a26ab79a6ccaaca4e9a828 method=GET path=/api/v1/events status=200 duration_ms=3.59
+h3-events-1  | INFO:     172.23.0.8:60690 - "GET /api/v1/events?limit=20&offset=0 HTTP/1.1" 200 OK
+h3-events-1  | request_id=ffb3e1b5c65749968e297d5215ad487e method=GET path=/api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec status=200 duration_ms=2.61
+h3-events-1  | INFO:     172.23.0.5:57244 - "GET /api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec HTTP/1.1" 200 OK
+h3-events-1  | request_id=cfe38fe6b9754c0e9d56f9995638480f method=GET path=/api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec status=200 duration_ms=2.72
+h3-events-1  | INFO:     172.23.0.5:57258 - "GET /api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec HTTP/1.1" 200 OK
+h3-events-1  | request_id=dce964bef3994bfc89386b820e27a5bf method=GET path=/api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec status=200 duration_ms=2.75
+h3-events-1  | INFO:     172.23.0.5:57264 - "GET /api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec HTTP/1.1" 200 OK
+h3-events-1  | request_id=1eeb7908a8894f29b41eec54f2a76fb9 method=GET path=/health status=200 duration_ms=1.21
+h3-events-1  | INFO:     127.0.0.1:60858 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=25f37885ec17405880f40c2aa7723dee method=GET path=/health status=200 duration_ms=1.18
+h3-events-1  | INFO:     127.0.0.1:60868 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=e193c2b79bdf4757bb380d1bef6c51bd method=GET path=/health status=200 duration_ms=2.03
+h3-events-1  | INFO:     127.0.0.1:47116 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=b7f00797f1a741f29d7177ee1492f1ea method=GET path=/health status=200 duration_ms=1.86
+h3-events-1  | INFO:     127.0.0.1:47120 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=c7d6b633a3004a4d85dba4ea87cd0134 method=GET path=/health status=200 duration_ms=1.11
+h3-events-1  | INFO:     127.0.0.1:47126 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=8609f2e40cc04bbf96665b844edb25c1 method=GET path=/health status=200 duration_ms=1.58
+h3-events-1  | INFO:     127.0.0.1:51766 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=988cfc3aa6df414ea3eb5d08fec66e98 method=GET path=/health status=200 duration_ms=1.42
+h3-events-1  | INFO:     127.0.0.1:51772 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=ac55457ff6644b3488ab54550b00d214 method=GET path=/health status=200 duration_ms=1.86
+h3-events-1  | INFO:     127.0.0.1:51778 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | INFO:     Shutting down
+h3-events-1  | INFO:     Waiting for application shutdown.
+h3-events-1  | INFO:     Application shutdown complete.
+h3-events-1  | INFO:     Finished server process [1]
+h3-events-1  | INFO:     Started server process [1]
+h3-events-1  | INFO:     Waiting for application startup.
+h3-events-1  | INFO:     Application startup complete.
+h3-events-1  | INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
+h3-events-1  | request_id=79c4115bcda740609752ca4ecbe93b2f method=GET path=/health status=200 duration_ms=38.03
+h3-events-1  | INFO:     127.0.0.1:54932 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=139dc2cd6d74db78220437de06e5ad77 method=GET path=/api/v1/events status=200 duration_ms=11.45
+h3-events-1  | INFO:     172.23.0.8:60082 - "GET /api/v1/events?limit=1&offset=0 HTTP/1.1" 200 OK
+h3-events-1  | request_id=2677baa66e704985bf6871bca374b80c method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=3.43
+h3-events-1  | INFO:     172.23.0.6:48136 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=2a12df43d613464ea6deafe88b8ed83d method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=2.63
+h3-events-1  | INFO:     172.23.0.6:48142 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=947ce692ce01423ca7ac9af6e40807ef method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=2.28
+h3-events-1  | INFO:     172.23.0.6:48156 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=7a1844db120e4957adab7c19fa2780f4 method=GET path=/health status=200 duration_ms=1.43
+h3-events-1  | INFO:     127.0.0.1:54936 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=07282ee98b0749419ade3af9bc58432e method=GET path=/health status=200 duration_ms=1.70
+h3-events-1  | INFO:     127.0.0.1:54944 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=086c075c3b8d4a9d9b8c78eb268a61a5 method=GET path=/health status=200 duration_ms=1.61
+h3-events-1  | INFO:     127.0.0.1:37084 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=433575e29d7a41798df372b37a8b8ddd method=GET path=/health status=200 duration_ms=1.18
+h3-events-1  | INFO:     127.0.0.1:37094 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=743cc95191e84210a8380d220004fc4f method=GET path=/health status=200 duration_ms=1.48
+h3-events-1  | INFO:     127.0.0.1:37108 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=60ade628b36a4ae98d944e297394c6c9 method=GET path=/health status=200 duration_ms=1.35
+h3-events-1  | INFO:     127.0.0.1:33072 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=fcb97705eb96484eb16c36170ea251fe method=GET path=/health status=200 duration_ms=1.21
+h3-events-1  | INFO:     127.0.0.1:33084 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=cbb2059ba954445ebd6a6a7f57549be3 method=GET path=/health status=200 duration_ms=1.77
+h3-events-1  | INFO:     127.0.0.1:33088 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=03dd425c159d6a9e530d9590bc20c3a8 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=2.49
+h3-events-1  | INFO:     172.23.0.8:45046 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h3-events-1  | request_id=4eda222e7e494ed5b8df608d60100de5 method=GET path=/health status=200 duration_ms=1.32
+h3-events-1  | INFO:     127.0.0.1:33104 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=cd209e8150b34b66bbc32d2bcc3a21e9 method=GET path=/health status=200 duration_ms=1.64
+h3-events-1  | INFO:     127.0.0.1:60168 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=2620a0e76f1e4766bfcfa6cffcc91f56 method=GET path=/health status=200 duration_ms=2.01
+h3-events-1  | INFO:     127.0.0.1:60176 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=7f999dd103764edf8a119f269b65865d method=GET path=/health status=200 duration_ms=1.52
+h3-events-1  | INFO:     127.0.0.1:60190 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=5e2cabb385e44035a504896132b29ecd method=GET path=/health status=200 duration_ms=1.43
+h3-events-1  | INFO:     127.0.0.1:45942 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=1ab3c39225194ceb83c71557084e5722 method=GET path=/health status=200 duration_ms=1.31
+h3-events-1  | INFO:     127.0.0.1:45956 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=3f65d84a718e42b187e98b25471635af method=GET path=/health status=200 duration_ms=1.36
+h3-events-1  | INFO:     127.0.0.1:45970 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=d3747e0114e84303b8dc2f69d81bbbee method=GET path=/health status=200 duration_ms=1.35
+h3-events-1  | INFO:     127.0.0.1:53464 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=9fd5d4d26e82474a8831fdad958c8df9 method=GET path=/health status=200 duration_ms=1.46
+h3-events-1  | INFO:     127.0.0.1:53472 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=d418b9c51d0541b8af0becc1ce071684 method=GET path=/health status=200 duration_ms=1.44
+h3-events-1  | INFO:     127.0.0.1:53478 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=c9e2347d74514a7e9aae86bd12bb496d method=GET path=/health status=200 duration_ms=1.55
+h3-events-1  | INFO:     127.0.0.1:51744 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | INFO:     127.0.0.1:51748 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=b0db9b707aa64355b1cd673e9e69f9eb method=GET path=/health status=200 duration_ms=1.25
+h3-events-1  | request_id=acf7e4ccb4524adcbcd402056afdb0be method=GET path=/health status=200 duration_ms=1.62
+h3-events-1  | INFO:     127.0.0.1:51760 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=7b21a58f8e9240c4834fa6d55e16d3dc method=GET path=/health status=200 duration_ms=1.59
+h3-events-1  | INFO:     127.0.0.1:37362 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=3006838f161c42daa3b994c77d8940ad method=GET path=/health status=200 duration_ms=1.71
+h3-events-1  | INFO:     127.0.0.1:37378 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=5e6400cdb3c24721810afda1813bbda1 method=GET path=/health status=200 duration_ms=1.70
+h3-events-1  | INFO:     127.0.0.1:37392 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=acc967ba7e31461ba1fac9d0fa694c21 method=GET path=/health status=200 duration_ms=1.61
+h3-events-1  | INFO:     127.0.0.1:37404 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=ef5d857e2fc343df9533e98b90ffbe21 method=GET path=/health status=200 duration_ms=1.60
+h3-events-1  | INFO:     127.0.0.1:44094 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=71f2edcd008b49479bbae95f7d61a747 method=GET path=/health status=200 duration_ms=1.55
+h3-events-1  | INFO:     127.0.0.1:44096 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=4276465291d741a8bd1d4708b58762db method=GET path=/health status=200 duration_ms=1.25
+h3-events-1  | INFO:     127.0.0.1:44112 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=928b90d11e4645419fb14bda36dc1ef6 method=GET path=/health status=200 duration_ms=1.37
+h3-events-1  | INFO:     127.0.0.1:43150 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=b785fe320a7e4de5b8c16a6cd263882b method=GET path=/health status=200 duration_ms=1.46
+h3-events-1  | INFO:     127.0.0.1:43158 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=64daba5d691e4b1abdd9c1c9b22c4554 method=GET path=/health status=200 duration_ms=1.38
+h3-events-1  | INFO:     127.0.0.1:43174 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=359fd547bd8b42308b01e73164c23459 method=GET path=/health status=200 duration_ms=1.43
+h3-events-1  | INFO:     127.0.0.1:52734 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=38161a7972904a3ab28264b684b10ba2 method=GET path=/health status=200 duration_ms=1.54
+h3-events-1  | INFO:     127.0.0.1:52744 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=7b677e64dc064fa4bf5daae378256311 method=GET path=/health status=200 duration_ms=1.72
+h3-events-1  | INFO:     127.0.0.1:52756 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=4ed0b82f389f41c4a55d6d294fbbd8ee method=GET path=/health status=200 duration_ms=1.58
+h3-events-1  | INFO:     127.0.0.1:38418 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=d95fe04188dc486b85a3bb48c2c70903 method=GET path=/health status=200 duration_ms=1.12
+h3-events-1  | INFO:     127.0.0.1:38426 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=0df2b5b8a80342fc8874b25d55c736e7 method=GET path=/health status=200 duration_ms=1.71
+h3-events-1  | INFO:     127.0.0.1:38432 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=52bfbb81c49648838b01edae9b8bfa1e method=GET path=/health status=200 duration_ms=1.13
+h3-events-1  | INFO:     127.0.0.1:39664 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=b307b0d69f94a4ef75c54f44db3b8371 method=GET path=/api/v1/owner/events status=401 duration_ms=1.54
+h3-events-1  | INFO:     172.23.0.8:46582 - "GET /api/v1/owner/events HTTP/1.1" 401 Unauthorized
+h3-events-1  | request_id=a839ca29ab23c20bf69866a7d429b176 method=POST path=/api/v1/events status=401 duration_ms=1.15
+h3-events-1  | INFO:     172.23.0.8:46592 - "POST /api/v1/events HTTP/1.1" 401 Unauthorized
+h3-events-1  | request_id=a5a32e0da3ec571496d8623774d39fa7 method=POST path=/api/v1/events status=201 duration_ms=49.99
+h3-events-1  | INFO:     172.23.0.8:46600 - "POST /api/v1/events HTTP/1.1" 201 Created
+h3-events-1  | request_id=75cc4443cd5c661d3c922e3e35aca2b3 method=POST path=/api/v1/events status=403 duration_ms=19.01
+h3-events-1  | INFO:     172.23.0.8:46614 - "POST /api/v1/events HTTP/1.1" 403 Forbidden
+h3-events-1  | request_id=3848b2b27e143bb822746e4be41be6f3 method=GET path=/api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-readiness status=404 duration_ms=12.82
+h3-events-1  | INFO:     172.23.0.6:41744 - "GET /api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-readiness HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=43c68cbc843d3de66ca843737f41a1ff method=GET path=/api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-readiness status=404 duration_ms=22.88
+h3-events-1  | INFO:     172.23.0.6:41760 - "GET /api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-readiness HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=2837acad2c4843893ff3c098322be7f6 method=GET path=/api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-readiness status=200 duration_ms=17.25
+h3-events-1  | INFO:     172.23.0.6:41770 - "GET /api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-readiness HTTP/1.1" 200 OK
+h3-events-1  | request_id=313157298f254d2db1b07cbdb913b1ad method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=404 duration_ms=2.93
+h3-events-1  | INFO:     172.23.0.6:41786 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=dd80006198ddb67c45ff662726f22102 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=404 duration_ms=2.19
+h3-events-1  | INFO:     172.23.0.8:46618 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=308cc738779a473225703f5d8e51e57d method=POST path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/publish status=403 duration_ms=19.49
+h3-events-1  | INFO:     172.23.0.8:46620 - "POST /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/publish HTTP/1.1" 403 Forbidden
+h3-events-1  | request_id=d35bf03bc5df66be85cc7257212bd2f2 method=POST path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/publish status=403 duration_ms=21.08
+h3-events-1  | INFO:     172.23.0.8:46632 - "POST /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/publish HTTP/1.1" 403 Forbidden
+h3-events-1  | request_id=ac679a0f092e575a4677fdc8d6e95b40 method=GET path=/api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-readiness status=404 duration_ms=13.77
+h3-events-1  | INFO:     172.23.0.8:46646 - "GET /api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-readiness HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=c9a27d17073223f1a6f731179df8f47f method=PUT path=/api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-provision status=404 duration_ms=1.44
+h3-events-1  | INFO:     172.23.0.8:46654 - "PUT /api/v1/owner/events/e87556b0-9185-43da-b403-1c1e2867db87/sale-gate-provision HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=795774f0953b932edc62db1c1b39890f method=POST path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/publish status=200 duration_ms=52.11
+h3-events-1  | INFO:     172.23.0.8:46668 - "POST /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/publish HTTP/1.1" 200 OK
+h3-events-1  | request_id=9de3aca481754882a43e62f9d3134f28 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.58
+h3-events-1  | INFO:     172.23.0.6:41794 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=f9fffb2fed494a39871e285a5cc4f7fa method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.46
+h3-events-1  | INFO:     172.23.0.6:41810 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=3df6e47a09704f4a8c04bc29971b2f50 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.24
+h3-events-1  | INFO:     172.23.0.6:41822 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=59bafba739524ee89ebe8e03bc7cc0ed method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.18
+h3-events-1  | INFO:     172.23.0.6:41826 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=4d47daeab23245a2ad91a485eb45b7cb method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.85
+h3-events-1  | INFO:     172.23.0.6:41832 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=dd8a938564dd462985196ce9f8dc070b method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.66
+h3-events-1  | INFO:     172.23.0.6:41842 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=39f95f4d4be94af0bacc54849895a3a4 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.16
+h3-events-1  | INFO:     172.23.0.6:41854 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=7cf403bc40a14ffba5f0fe41417dc1d7 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=3.24
+h3-events-1  | INFO:     172.23.0.6:41856 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=91052bfdb5ba41cd8607fa571844c561 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=13.33
+h3-events-1  | INFO:     172.23.0.6:41836 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=35f0af60d4e440aca2888e89cb27e5a8 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=11.81
+h3-events-1  | INFO:     172.23.0.6:41860 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=64676a8f30af43489e6772e22bdfdad8 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=3.12
+h3-events-1  | INFO:     172.23.0.6:41866 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=7cada3ccb5b24c0eb17a72c9e93772b1 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.82
+h3-events-1  | INFO:     172.23.0.6:41872 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=335de1c93c924eef9c0e7b59d0004597 method=GET path=/health status=200 duration_ms=1.21
+h3-events-1  | INFO:     127.0.0.1:39668 - "GET /health HTTP/1.1" 200 OK
+h3-events-1  | request_id=d183d69ce0b54ed493629c3faae1ea71 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.25
+h3-events-1  | INFO:     172.23.0.6:41888 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=364995cf76a2484e863f9fe8e3fa9273 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.66
+h3-events-1  | INFO:     172.23.0.6:41896 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=a4e639de0a8444cf9b12b2ec82325c45 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.61
+h3-events-1  | INFO:     172.23.0.6:41912 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=82644000d1884e319fa0a5c7ff51afbb method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=3.92
+h3-events-1  | INFO:     172.23.0.6:41900 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | INFO:     172.23.0.6:41944 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=72f8a9ab71584fe3be5e6fa2ed6619c8 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=4.14
+h3-events-1  | request_id=a909edbfa5ff4f5bb8da4f16f5ead5f9 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=5.34
+h3-events-1  | INFO:     172.23.0.6:41928 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=ea90595f338d436497125e210ce7e9c8 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=5.18
+h3-events-1  | INFO:     172.23.0.6:41960 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=e1d99412ab6946cd810cf2a6744b651a method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.17
+h3-events-1  | INFO:     172.23.0.6:41972 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=82618d58d2a64e8e8b8c0e3535327ec9 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.16
+h3-events-1  | INFO:     172.23.0.6:41978 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=0854177193c8473589a709e07ff65869 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.75
+h3-events-1  | INFO:     172.23.0.6:41994 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=9064c67c57d24b2a87f4a0970e450fb2 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.30
+h3-events-1  | INFO:     172.23.0.6:42002 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=4c4e4143a75e409f83112cd5d5cfaa11 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.22
+h3-events-1  | INFO:     172.23.0.6:42016 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=14d04eed47ed467c986a3508091c423b method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.96
+h3-events-1  | INFO:     172.23.0.6:42032 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=0933ead0a95f4f21b45799c483000af4 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.28
+h3-events-1  | INFO:     172.23.0.6:42034 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=cfce8e34f11040a487567eda5486e6ac method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.31
+h3-events-1  | INFO:     172.23.0.6:42046 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=4502e224d6524b718bcc8926606db76a method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.96
+h3-events-1  | INFO:     172.23.0.6:42048 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1  | request_id=678f8cf436ca86487a8b3aad40b2d924 method=POST path=/api/v1/events status=201 duration_ms=21.09
+h3-events-1  | INFO:     172.23.0.8:46672 - "POST /api/v1/events HTTP/1.1" 201 Created
+h3-events-1  | request_id=65c4774f82b34c605f352a6ca96c5024 method=GET path=/api/v1/owner/events/d7b62dda-b541-4072-a195-3083610df483/sale-gate-readiness status=200 duration_ms=19.13
+h3-events-1  | INFO:     172.23.0.6:42052 - "GET /api/v1/owner/events/d7b62dda-b541-4072-a195-3083610df483/sale-gate-readiness HTTP/1.1" 200 OK
+h3-events-1  | request_id=e333f0e0300d4aa052b1d7b4c391ae6a method=POST path=/api/v1/events/d7b62dda-b541-4072-a195-3083610df483/publish status=200 duration_ms=78.11
+h3-events-1  | INFO:     172.23.0.8:46680 - "POST /api/v1/events/d7b62dda-b541-4072-a195-3083610df483/publish HTTP/1.1" 200 OK
+h3-events-1  | request_id=49de620f1999d506155886b3c4302a50 method=POST path=/api/v1/events/d7b62dda-b541-4072-a195-3083610df483/unpublish status=200 duration_ms=86.08
+h3-events-1  | INFO:     172.23.0.8:46686 - "POST /api/v1/events/d7b62dda-b541-4072-a195-3083610df483/unpublish HTTP/1.1" 200 OK
+h3-events-1  | request_id=cddcae07d18a40589f169eae643bfb6f method=GET path=/api/v1/events/d7b62dda-b541-4072-a195-3083610df483 status=404 duration_ms=1.99
+h3-events-1  | INFO:     172.23.0.6:42056 - "GET /api/v1/events/d7b62dda-b541-4072-a195-3083610df483 HTTP/1.1" 404 Not Found
+h3-events-1  | request_id=5b7cfaf2a17e42089f288c18a6119ac8 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.71
+h5-gateway-1  | /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+h5-gateway-1  | /docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+h3-events-1   | INFO:     172.23.0.6:42058 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1   | request_id=b770d99956ab4093ad5f4b73d01c534a method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.42
+h3-events-1   | INFO:     172.23.0.6:42068 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 HTTP/1.1" 200 OK
+h3-events-1   | request_id=1f0efb2088a44d3381e2f661ed99a58d method=GET path=/health status=200 duration_ms=1.48
+h3-events-1   | INFO:     127.0.0.1:39682 - "GET /health HTTP/1.1" 200 OK
+h3-events-1   | request_id=295a40cbee1244ca806447b22bda1be4 method=GET path=/health status=200 duration_ms=1.75
+h3-events-1   | INFO:     127.0.0.1:39688 - "GET /health HTTP/1.1" 200 OK
+h3-events-1   | request_id=f951938f2e24401397ccee0d3c1038c3 method=GET path=/health status=200 duration_ms=1.47
+h5-gateway-1  | /docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+h5-gateway-1  | 10-listen-on-ipv6-by-default.sh: info: can not modify /etc/nginx/conf.d/default.conf (read-only file system?)
+h5-gateway-1  | /docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+h5-gateway-1  | /docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+h5-gateway-1  | /docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+h5-gateway-1  | /docker-entrypoint.sh: Configuration complete; ready for start up
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: using the "epoll" event method
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: nginx/1.27.5
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: built by gcc 14.2.0 (Alpine 14.2.0) 
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: OS: Linux 6.8.0-136-generic
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker processes
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 21
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 22
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 23
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 24
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 25
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 26
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 27
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 28
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 29
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 30
+h5-gateway-1  | 2026/12/04 15:57:17 [notice] 1#1: start worker process 31
+h4-ticketing-1  | INFO:     Started server process [1]
+h4-ticketing-1  | INFO:     Waiting for application startup.
+h4-ticketing-1  | INFO:     Application startup complete.
+h4-ticketing-1  | INFO:     Uvicorn running on http://0.0.0.0:8003 (Press CTRL+C to quit)
+h4-ticketing-1  | request_id=97bdb5247fc740e08640b7f013f753ba method=GET path=/health status=200 duration_ms=30.66
+h4-ticketing-1  | INFO:     127.0.0.1:49190 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=27327f079480467385b2484c09cbbd0e method=GET path=/health status=200 duration_ms=1.37
+h4-ticketing-1  | INFO:     127.0.0.1:60124 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=f01ee89418fb4af68711d1ab24748955 method=GET path=/health status=200 duration_ms=1.70
+h4-ticketing-1  | INFO:     127.0.0.1:60138 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=701e813ca0024145b7c9e53a9310a33f method=GET path=/health status=200 duration_ms=1.49
+h4-ticketing-1  | INFO:     127.0.0.1:60152 - "GET /health HTTP/1.1" 200 OK
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 32
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 33
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 34
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 35
+h3-events-1   | INFO:     127.0.0.1:35620 - "GET /health HTTP/1.1" 200 OK
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 36
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 37
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 38
+h4-ticketing-1  | request_id=c7aada98943047689b215086474f4d0f method=GET path=/openapi.json status=200 duration_ms=23.72
+h3-events-1     | request_id=3feef4618e98499eae3cf51471311347 method=GET path=/health status=200 duration_ms=1.63
+h4-ticketing-1  | INFO:     127.0.0.1:60168 - "GET /openapi.json HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=609fb21495a848ebbcc3213b14dfe2c9 method=GET path=/health status=200 duration_ms=1.29
+h4-ticketing-1  | INFO:     127.0.0.1:60450 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=9efec060281f4b518be8519c6615ece4 method=GET path=/health status=200 duration_ms=1.76
+h3-identity-1   | INFO:     Started server process [1]
+h3-identity-1   | INFO:     Waiting for application startup.
+h3-identity-1   | INFO:     Application startup complete.
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 39
+h3-identity-1   | INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+h3-events-1     | INFO:     127.0.0.1:35622 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=fdd448f1a50241a18a7e85e1b4925482 method=GET path=/health status=200 duration_ms=20.55
+h3-identity-1   | INFO:     127.0.0.1:34190 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=20fdfec10f83413b874e45b789f8157e method=GET path=/health status=200 duration_ms=2.05
+h3-identity-1   | INFO:     127.0.0.1:42262 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=39be70723cf94dbcb00c8ae720b79f86 method=GET path=/health status=200 duration_ms=1.72
+h3-identity-1   | INFO:     127.0.0.1:42276 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5073e7d38d8c45628ffd611806bafcec method=GET path=/health status=200 duration_ms=1.25
+h3-identity-1   | INFO:     127.0.0.1:42290 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=44169c94cf144f06ad8fcc3a3059ec62 method=GET path=/openapi.json status=200 duration_ms=23.21
+h3-identity-1   | INFO:     127.0.0.1:42298 - "GET /openapi.json HTTP/1.1" 200 OK
+h3-identity-1   | request_id=70c7c46678fe40078ba0ce6b6f5fef4c method=GET path=/health status=200 duration_ms=1.06
+h3-identity-1   | INFO:     127.0.0.1:55492 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=dd5487fdeb1f4451a9c4dbe19f15a22d method=GET path=/health status=200 duration_ms=1.53
+h3-identity-1   | INFO:     127.0.0.1:55500 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=760811f1788f6ff8cdf106412a6643f7 method=GET path=/api/v1/auth/me status=401 duration_ms=1.25
+h3-identity-1   | INFO:     172.23.0.8:56040 - "GET /api/v1/auth/me HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=ee97d6ceea67db556c6d807635697575 method=GET path=/api/v1/auth/me status=401 duration_ms=13.37
+h4-ticketing-1  | INFO:     127.0.0.1:60456 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=38834f4daaaa703ced593673c46a710a method=GET path=/api/v1/me/tickets status=401 duration_ms=2.41
+h4-ticketing-1  | INFO:     172.23.0.8:34016 - "GET /api/v1/me/tickets HTTP/1.1" 401 Unauthorized
+h4-ticketing-1  | request_id=ea21dd0f39d62091c62d540fee603824 method=POST path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/zones status=201 duration_ms=88.14
+h4-ticketing-1  | INFO:     172.23.0.8:34018 - "POST /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/zones HTTP/1.1" 201 Created
+h4-ticketing-1  | request_id=13f34f174178279180ff115bc32d889c method=POST path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/zones status=404 duration_ms=30.77
+h4-ticketing-1  | INFO:     172.23.0.8:34034 - "POST /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/zones HTTP/1.1" 404 Not Found
+h4-ticketing-1  | request_id=9a951eacdc895a043a21e98e7b939533 method=PUT path=/api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/provision status=200 duration_ms=3.76
+h4-ticketing-1  | INFO:     172.23.0.7:50608 - "PUT /api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/provision HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=9a951eacdc895a043a21e98e7b939533 method=POST path=/api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/commands status=200 duration_ms=54.57
+h4-ticketing-1  | INFO:     172.23.0.7:50618 - "POST /api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/commands HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2cb4950cf5e097bcce99c5a846118e68 method=POST path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/zones status=404 duration_ms=19.03
+h4-ticketing-1  | INFO:     172.23.0.8:34036 - "POST /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/zones HTTP/1.1" 404 Not Found
+h4-ticketing-1  | request_id=bd36aa516246e374be909b9535384158 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory status=200 duration_ms=17.64
+h4-ticketing-1  | INFO:     172.23.0.8:34050 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=69a94be6443b380d8e5fa5c1f0c84bd6 method=POST path=/api/v1/orders status=201 duration_ms=40.30
+h4-ticketing-1  | INFO:     172.23.0.8:34058 - "POST /api/v1/orders HTTP/1.1" 201 Created
+h4-ticketing-1  | request_id=cfbbbc42b4e9c0d619f543a73afb62a6 method=POST path=/api/v1/orders status=200 duration_ms=14.36
+h4-ticketing-1  | INFO:     172.23.0.8:34072 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     172.23.0.8:56050 - "GET /api/v1/auth/me HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=926d171d65c98eac1ce267f95453e80f method=POST path=/api/v1/auth/login status=200 duration_ms=92.90
+h3-identity-1   | INFO:     172.23.0.8:56066 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f3cb4631fbedfb669e32a7df3c616c0b method=POST path=/api/v1/auth/login status=200 duration_ms=86.84
+h3-identity-1   | INFO:     172.23.0.8:56074 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ea08db317647b8f6b8e0c2a117938c1d method=POST path=/api/v1/auth/login status=200 duration_ms=88.53
+h3-identity-1   | INFO:     172.23.0.8:56076 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c935040eb42780be8322b6edd97e4791 method=GET path=/api/v1/auth/me status=200 duration_ms=2.85
+h3-identity-1   | INFO:     172.23.0.8:56082 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=062c3ece53ef8a1089d62cbbf3614190 method=GET path=/api/v1/auth/me status=200 duration_ms=2.30
+h3-identity-1   | INFO:     172.23.0.8:56094 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5044c32bfd436809d835a65b7aa5a5a4 method=PATCH path=/api/v1/admin/users/ec88e6d1-cbbb-4b2e-b448-8cb89f65d40d/role status=403 duration_ms=6.41
+h3-identity-1   | INFO:     172.23.0.8:56104 - "PATCH /api/v1/admin/users/ec88e6d1-cbbb-4b2e-b448-8cb89f65d40d/role HTTP/1.1" 403 Forbidden
+h3-identity-1   | request_id=1e4b034fbef01080721f93de00ea7a8a method=PATCH path=/api/v1/admin/users/ec88e6d1-cbbb-4b2e-b448-8cb89f65d40d/role status=403 duration_ms=4.38
+h3-identity-1   | INFO:     172.23.0.8:56116 - "PATCH /api/v1/admin/users/ec88e6d1-cbbb-4b2e-b448-8cb89f65d40d/role HTTP/1.1" 403 Forbidden
+h3-identity-1   | request_id=34fd43b16b04d6b8678d83841e3b8aae method=PATCH path=/api/v1/admin/users/ec88e6d1-cbbb-4b2e-b448-8cb89f65d40d/role status=200 duration_ms=5.44
+h3-identity-1   | INFO:     172.23.0.8:56128 - "PATCH /api/v1/admin/users/ec88e6d1-cbbb-4b2e-b448-8cb89f65d40d/role HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b54b589b1c45a0fc2509715bad03cc31 method=GET path=/api/v1/auth/me status=200 duration_ms=2.38
+h3-identity-1   | INFO:     172.23.0.8:56138 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4974e7834b2368cecca098d48ca1f3ce method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.59
+h3-identity-1   | INFO:     172.23.0.7:50006 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=39716a3408de981d7a385c43427c6730 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.93
+h4-ticketing-1  | request_id=73a57e69e9bacdd71e87a42cf5fc8bdb method=POST path=/api/v1/orders status=409 duration_ms=14.04
+h4-ticketing-1  | INFO:     172.23.0.8:34078 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=6cc3def83608d6eac26e541be6deade2 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory status=200 duration_ms=11.42
+h4-ticketing-1  | INFO:     172.23.0.8:34092 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=3e07efcf48152b0f2a55c2d204fe91a2 method=GET path=/api/v1/me/tickets status=200 duration_ms=17.36
+h4-ticketing-1  | INFO:     172.23.0.8:34104 - "GET /api/v1/me/tickets HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=1e89dcc26e5514f2b50ff2bf6807ea1b method=GET path=/api/v1/me/tickets status=403 duration_ms=16.13
+h4-ticketing-1  | INFO:     172.23.0.8:34112 - "GET /api/v1/me/tickets HTTP/1.1" 403 Forbidden
+h4-ticketing-1  | request_id=49767f21497218d18815d1141dee3a57 method=GET path=/api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a status=200 duration_ms=3.09
+h4-ticketing-1  | INFO:     172.23.0.7:50628 - "GET /api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=49767f21497218d18815d1141dee3a57 method=POST path=/api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/close-without-sales status=409 duration_ms=6.72
+h4-ticketing-1  | INFO:     172.23.0.7:50632 - "POST /api/v1/internal/sales/gates/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/close-without-sales HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=d4d432e40a35ae8aba49b74e413f0c32 method=GET path=/api/v1/me/tickets status=403 duration_ms=16.23
+h3-events-1     | request_id=1bcb78975cb8427c9af53911a1829424 method=GET path=/health status=200 duration_ms=1.39
+h4-ticketing-1  | INFO:     172.23.0.8:34120 - "GET /api/v1/me/tickets HTTP/1.1" 403 Forbidden
+h3-events-1     | INFO:     127.0.0.1:35624 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c62a08610e8a4e329e8da5c1e9dd680e method=GET path=/health status=200 duration_ms=2.05
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 40
+h3-events-1     | request_id=2d90514d030740afab9787c03e62d315 method=GET path=/health status=200 duration_ms=1.23
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 41
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 42
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 43
+h5-gateway-1    | 2026/12/04 15:57:17 [notice] 1#1: start worker process 44
+h5-gateway-1    | request_id=b69e305e80953a4dc279f0f6d0b34e09 method=GET path=/api/v1/events status=200 request_time=0.020 upstream_time=0.020
+h5-gateway-1    | request_id=3343c27291e4c0360468c1c9a620529b method=POST path=/api/v1/auth/register status=201 request_time=0.090 upstream_time=0.089
+h5-gateway-1    | request_id=e335edb4ab92890a7e9a5efd035bf58a method=GET path=/api/v1/events status=200 request_time=0.006 upstream_time=0.006
+h5-gateway-1    | request_id=4d15a24b1839c0ef8ee6a9f043ad3600 method=GET path=/api/v1/events status=200 request_time=0.005 upstream_time=0.004
+h5-gateway-1    | request_id=49b8be2467d3a7f51721b606b5e02e34 method=GET path=/api/v1/events status=200 request_time=0.005 upstream_time=0.005
+h5-gateway-1    | request_id=80d5d92e3c882d5d12f06396f17ca573 method=POST path=/api/v1/auth/login status=200 request_time=0.088 upstream_time=0.087
+h5-gateway-1    | request_id=638f5a422f87e82cda55fa9c4220c691 method=GET path=/api/v1/auth/me status=200 request_time=0.004 upstream_time=0.004
+h5-gateway-1    | request_id=4100c21971c1a16955168ee4c0057e54 method=PATCH path=/api/v1/admin/users/5b52313b-cff1-48cd-9187-17c28115cc5f/role status=200 request_time=0.009 upstream_time=0.008
+h5-gateway-1    | request_id=1839ad22b0e5ac5a8cb4d385e7ba758e method=POST path=/api/v1/auth/login status=200 request_time=0.087 upstream_time=0.087
+h5-gateway-1    | request_id=f4333912cf768769e39850ec78b75e06 method=GET path=/api/v1/auth/me status=200 request_time=0.004 upstream_time=0.004
+h4-ticketing-1  | INFO:     127.0.0.1:60468 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=331c3565815c499daba34200fca8a5bb method=GET path=/health status=200 duration_ms=1.45
+h4-ticketing-1  | INFO:     127.0.0.1:35276 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=87181ee4f7404d069277aec500d1016e method=GET path=/health status=200 duration_ms=1.84
+h4-ticketing-1  | INFO:     127.0.0.1:35278 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=31d7c0b929d24ca18057132289d61ad6 method=GET path=/health status=200 duration_ms=1.21
+h4-ticketing-1  | INFO:     127.0.0.1:35282 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=4f797425114d45e09f62e62e9cb819ab method=GET path=/health status=200 duration_ms=1.40
+h4-ticketing-1  | INFO:     127.0.0.1:49546 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=44f7cedee4ad4c4282b503e9ff8bd427 method=GET path=/health status=200 duration_ms=1.68
+h4-ticketing-1  | INFO:     127.0.0.1:49560 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=261d883b113a40baaeb747faa6df2ac8 method=GET path=/health status=200 duration_ms=1.26
+h4-ticketing-1  | INFO:     127.0.0.1:49564 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     172.23.0.7:50020 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b8412eaad084c316c3310bcec887d985 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.73
+h3-identity-1   | INFO:     172.23.0.7:50036 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ea21dd0f39d62091c62d540fee603824 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.33
+h3-identity-1   | INFO:     172.23.0.7:50050 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=13f34f174178279180ff115bc32d889c method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.21
+h3-identity-1   | INFO:     172.23.0.7:50064 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=9a951eacdc895a043a21e98e7b939533 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.94
+h3-identity-1   | INFO:     172.23.0.7:50076 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2cb4950cf5e097bcce99c5a846118e68 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.05
+h3-identity-1   | INFO:     172.23.0.7:50080 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=69a94be6443b380d8e5fa5c1f0c84bd6 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.33
+h3-identity-1   | INFO:     172.23.0.5:52606 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=cfbbbc42b4e9c0d619f543a73afb62a6 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.76
+h3-identity-1   | INFO:     172.23.0.5:52614 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=73a57e69e9bacdd71e87a42cf5fc8bdb method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.61
+h3-identity-1   | INFO:     172.23.0.5:52616 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=3e07efcf48152b0f2a55c2d204fe91a2 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.30
+h3-identity-1   | INFO:     172.23.0.5:52630 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e01a60005dca4559b7817dbb2fe4319c method=GET path=/health status=200 duration_ms=1.64
+h3-events-1     | INFO:     127.0.0.1:60440 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=0c54c024ea064728b1d1e3eb5d3738f0 method=GET path=/health status=200 duration_ms=1.53
+h3-identity-1   | request_id=1e89dcc26e5514f2b50ff2bf6807ea1b method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.23
+h4-ticketing-1  | INFO:     127.0.0.1:49566 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     172.23.0.5:52636 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=49767f21497218d18815d1141dee3a57 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.27
+h3-identity-1   | INFO:     172.23.0.7:50088 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e0302687b9676b3731351e6a0b0d88a4 method=POST path=/api/v1/auth/logout status=204 duration_ms=4.79
+h3-identity-1   | INFO:     172.23.0.8:56144 - "POST /api/v1/auth/logout HTTP/1.1" 204 No Content
+h3-identity-1   | request_id=d4d432e40a35ae8aba49b74e413f0c32 method=GET path=/api/v1/internal/auth/introspect status=401 duration_ms=2.89
+h3-identity-1   | INFO:     172.23.0.5:52644 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=7c246b1a48114240908d2e6e08b37981 method=GET path=/health status=200 duration_ms=1.93
+h3-identity-1   | INFO:     127.0.0.1:55502 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b457ad088daa4a1e8320e136873ceade method=GET path=/health status=200 duration_ms=1.71
+h3-identity-1   | INFO:     127.0.0.1:52112 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=7856c03754ee48b7a90e300c34a37d7f method=GET path=/health status=200 duration_ms=1.55
+h3-identity-1   | INFO:     127.0.0.1:52124 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=51407b88b9da484c854c9112e8c111c2 method=GET path=/health status=200 duration_ms=1.74
+h3-identity-1   | INFO:     127.0.0.1:52128 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e39a379f8a7b4a6eaa4f77ccc478cb88 method=GET path=/health status=200 duration_ms=1.59
+h3-identity-1   | INFO:     127.0.0.1:42260 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e68c60224f704331872991cff6216f30 method=GET path=/health status=200 duration_ms=1.24
+h3-events-1     | INFO:     127.0.0.1:60444 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=0e16612766e34c29ae7559acdcca71d2 method=GET path=/health status=200 duration_ms=1.77
+h3-events-1     | INFO:     127.0.0.1:60450 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=6c71acb399cc44269a1a6a80464260bc method=GET path=/health status=200 duration_ms=1.16
+h3-events-1     | INFO:     127.0.0.1:48062 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=8c6bef936f3753db2fe6f596943bcfe5 method=GET path=/api/v1/owner/events status=401 duration_ms=17.28
+h3-events-1     | INFO:     172.23.0.8:46272 - "GET /api/v1/owner/events HTTP/1.1" 401 Unauthorized
+h3-events-1     | request_id=46e8972311607843fe4d0531a0c28b35 method=POST path=/api/v1/events status=401 duration_ms=16.34
+h3-events-1     | INFO:     172.23.0.8:46276 - "POST /api/v1/events HTTP/1.1" 401 Unauthorized
+h4-ticketing-1  | request_id=76f2d3ca0a82442293757df87ef708de method=GET path=/health status=200 duration_ms=1.48
+h4-ticketing-1  | INFO:     127.0.0.1:39124 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=000783422adb41b78b75825562299df9 method=GET path=/health status=200 duration_ms=1.71
+h4-ticketing-1  | INFO:     127.0.0.1:39138 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c166508819b040b081062e13089fc9a8 method=GET path=/health status=200 duration_ms=1.70
+h4-ticketing-1  | INFO:     127.0.0.1:39150 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d07dec0f91de42028f68471d4f7bf4e4 method=GET path=/health status=200 duration_ms=1.40
+h4-ticketing-1  | INFO:     127.0.0.1:39978 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e9792f8e3ed448519904297ef73d1145 method=GET path=/health status=200 duration_ms=1.49
+h4-ticketing-1  | INFO:     127.0.0.1:39984 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:39994 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=ba08c1987e03409cad8004c36789a9a1 method=GET path=/health status=200 duration_ms=1.53
+h3-events-1     | INFO:     127.0.0.1:48064 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=edc2262ce4d74066bd71e0fbbb13b024 method=GET path=/health status=200 duration_ms=1.43
+h3-events-1     | INFO:     127.0.0.1:48066 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=1dd08e2550854e109faa9d49aba94f6c method=GET path=/health status=200 duration_ms=1.53
+h3-events-1     | INFO:     127.0.0.1:33862 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=701455905ea04a339d1c0a3f1a223c2d method=GET path=/health status=200 duration_ms=1.27
+h3-events-1     | INFO:     127.0.0.1:33864 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=de6851ebaa584cbb85199e731fc4e814 method=GET path=/health status=200 duration_ms=1.53
+h3-events-1     | INFO:     127.0.0.1:33868 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=21b4c4809a2d409aa98595a12682d85d method=GET path=/health status=200 duration_ms=1.69
+h3-events-1     | INFO:     127.0.0.1:38100 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=2f6628bfa12a49b9a7378aefef00e8b5 method=GET path=/health status=200 duration_ms=1.89
+h3-events-1     | INFO:     127.0.0.1:38104 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | INFO:     127.0.0.1:38106 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=306f6b8fddb34122977db86176ccd9c5 method=GET path=/health status=200 duration_ms=1.37
+h3-events-1     | request_id=cf3f7fb77cba4165a498027da18a2757 method=GET path=/health status=200 duration_ms=1.22
+h3-events-1     | INFO:     127.0.0.1:38108 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=166b0e2c3ba044a0834d89e83d2c4f5e method=GET path=/health status=200 duration_ms=1.82
+h3-events-1     | INFO:     127.0.0.1:41820 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=6af2b084fac94d3aa85f13a0519da5a9 method=GET path=/health status=200 duration_ms=1.45
+h4-ticketing-1  | request_id=7f9779b579054b27abf69ba566969b33 method=GET path=/health status=200 duration_ms=1.36
+h4-ticketing-1  | INFO:     127.0.0.1:34412 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=6dd3f73951d84e1a8cdb4f4c0eb900a5 method=GET path=/health status=200 duration_ms=1.41
+h3-events-1     | INFO:     127.0.0.1:41836 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=572e02569acb40df91f74775492fa27a method=GET path=/health status=200 duration_ms=1.37
+h3-events-1     | INFO:     127.0.0.1:41838 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=694fb38d757a4ad09f47993269fb8a62 method=GET path=/health status=200 duration_ms=1.40
+h3-events-1     | INFO:     127.0.0.1:43108 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=a824ea2a3f5e489c80d5bccd1bd2c4ef method=GET path=/health status=200 duration_ms=1.81
+h3-events-1     | INFO:     127.0.0.1:43122 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=09ad535fcfdb49139d96772c3f4acc5a method=GET path=/health status=200 duration_ms=1.41
+h4-ticketing-1  | request_id=63370770e2df4cf6af42181bc84f9df4 method=GET path=/health status=200 duration_ms=1.48
+h3-identity-1   | INFO:     127.0.0.1:42268 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:34422 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=fe00619a291d44c8aff3cacc61fe4108 method=GET path=/health status=200 duration_ms=1.33
+h3-events-1     | INFO:     127.0.0.1:43138 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:42280 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=722dc226bc8443abb9153f833ba5f1b2 method=GET path=/health status=200 duration_ms=1.85
+h4-ticketing-1  | request_id=c45f515d3ce148b2870d1e42c0f2739a method=GET path=/health status=200 duration_ms=1.67
+h3-events-1     | INFO:     127.0.0.1:46484 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=f66cfd04ff30474ab5fe17aa6a9d9491 method=GET path=/health status=200 duration_ms=1.61
+h3-events-1     | INFO:     127.0.0.1:46494 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a3becbd8d74a4822bcc4b172e7025731 method=GET path=/health status=200 duration_ms=1.52
+h4-ticketing-1  | INFO:     127.0.0.1:34434 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:42286 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=55056dd72a594cdfab6162c5d3f58ce3 method=GET path=/health status=200 duration_ms=1.69
+h3-events-1     | request_id=a1575b390cb84b8584a93826c833fe12 method=GET path=/health status=200 duration_ms=1.65
+h4-ticketing-1  | INFO:     127.0.0.1:38878 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | INFO:     127.0.0.1:46506 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5339abdadf2148c0aacb1affa9562956 method=GET path=/health status=200 duration_ms=1.45
+h3-events-1     | request_id=1f01ace8e2cd4e8dbf1b54d296bcd012 method=GET path=/health status=200 duration_ms=1.80
+h3-identity-1   | INFO:     127.0.0.1:37572 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=90d4a29530df48c4839d802526263c21 method=GET path=/health status=200 duration_ms=1.69
+h3-identity-1   | INFO:     127.0.0.1:37580 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=62b5e4ee18e64de0924e5ae68beb4ca5 method=GET path=/health status=200 duration_ms=1.58
+h3-identity-1   | INFO:     127.0.0.1:37596 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ea88322877714a71ae6ba19b951ca24b method=GET path=/health status=200 duration_ms=1.48
+h4-ticketing-1  | INFO:     127.0.0.1:38892 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=b550ab0489a442cc8921e33e897c9a94 method=GET path=/health status=200 duration_ms=1.28
+h4-ticketing-1  | INFO:     127.0.0.1:38898 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=66fc97501ed74cc3a6197dfe47b1b843 method=GET path=/health status=200 duration_ms=1.41
+h4-ticketing-1  | INFO:     127.0.0.1:48278 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2569c3a42ee34e85bd993d8ec722d34a method=GET path=/health status=200 duration_ms=1.42
+h4-ticketing-1  | INFO:     127.0.0.1:48280 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | INFO:     127.0.0.1:46866 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a8dba1c235fb470bb12d747373b83893 method=GET path=/health status=200 duration_ms=1.64
+h3-identity-1   | request_id=130a227d53494eb5b05fb78a872d1067 method=GET path=/health status=200 duration_ms=1.40
+h3-identity-1   | INFO:     127.0.0.1:42930 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=37d02cb6533a48daba7c5bff5d11f017 method=GET path=/health status=200 duration_ms=1.38
+h3-identity-1   | INFO:     127.0.0.1:42938 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=adef9188ce5f4a64aec0891306961595 method=GET path=/health status=200 duration_ms=1.53
+h3-events-1     | INFO:     127.0.0.1:46872 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=8d253171164548b1ac5c8f53e31bd161 method=GET path=/health status=200 duration_ms=1.84
+h3-events-1     | INFO:     127.0.0.1:46886 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=d08ba8873fe8420091d704db358af703 method=GET path=/health status=200 duration_ms=1.65
+h3-events-1     | INFO:     127.0.0.1:46902 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=2de6da3f421047da87edfa0b8a9fe71b method=GET path=/health status=200 duration_ms=1.16
+h3-events-1     | INFO:     127.0.0.1:37316 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=02d890cea0794f2c972e2c2a181fa8cd method=GET path=/health status=200 duration_ms=1.64
+h3-events-1     | INFO:     127.0.0.1:37324 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e729e383aa95407aa86df0e4f8cd80c5 method=GET path=/health status=200 duration_ms=1.67
+h3-identity-1   | INFO:     127.0.0.1:42946 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1d8ce870642848fba9fce5cd5acad575 method=GET path=/health status=200 duration_ms=1.36
+h3-identity-1   | INFO:     127.0.0.1:57338 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:48288 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2ef150bf789b412d88cf76d00d9372af method=GET path=/health status=200 duration_ms=1.26
+h4-ticketing-1  | INFO:     127.0.0.1:48294 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=88e4b817376642ab8960f9ab5f98a01f method=GET path=/health status=200 duration_ms=1.55
+h4-ticketing-1  | INFO:     127.0.0.1:49154 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=cca4737bd6f2460ca9282fdacf9dbbe3 method=GET path=/health status=200 duration_ms=1.56
+h4-ticketing-1  | INFO:     127.0.0.1:49166 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=338a38f21bd94537a001e3ebf3e9745e method=GET path=/health status=200 duration_ms=1.37
+h3-events-1     | request_id=67132bd9d991435ebfd0ef5a154ff058 method=GET path=/health status=200 duration_ms=1.40
+h3-events-1     | INFO:     127.0.0.1:37326 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=e42ddb5b51d54788a5223e10ff416cb8 method=GET path=/health status=200 duration_ms=1.69
+h3-events-1     | INFO:     127.0.0.1:48226 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | INFO:     Shutting down
+h3-events-1     | INFO:     Waiting for application shutdown.
+h3-events-1     | INFO:     Application shutdown complete.
+h4-ticketing-1  | INFO:     127.0.0.1:49170 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=9da93dfeff9443ad84780a86eb336680 method=GET path=/health status=200 duration_ms=1.61
+h4-ticketing-1  | INFO:     127.0.0.1:52060 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=09f10d3d61654a059215a5c52b860f49 method=GET path=/health status=200 duration_ms=1.51
+h4-ticketing-1  | INFO:     127.0.0.1:52066 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=65ded79b51194b0faf61dc3cebacbf2c method=GET path=/health status=200 duration_ms=1.43
+h4-ticketing-1  | INFO:     127.0.0.1:52076 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=80f110fb55104b81b05a7013a48e8af0 method=GET path=/health status=200 duration_ms=1.57
+h4-ticketing-1  | INFO:     127.0.0.1:47094 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=fd1bbd6a617b4582b88fe3afff3b513a method=GET path=/health status=200 duration_ms=1.51
+h4-ticketing-1  | INFO:     127.0.0.1:47106 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=b5223ea754584274bdf68b8cdcc26b14 method=GET path=/health status=200 duration_ms=1.87
+h4-ticketing-1  | INFO:     127.0.0.1:47120 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=852b2301dd0c43b1bf0ca527312ff7d8 method=GET path=/health status=200 duration_ms=1.59
+h3-identity-1   | request_id=2198dc614b6d471696541398a4011d55 method=GET path=/health status=200 duration_ms=1.66
+h3-identity-1   | INFO:     127.0.0.1:57354 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=754737e0018a477b9e34dff7e26b5faa method=GET path=/health status=200 duration_ms=1.35
+h3-identity-1   | INFO:     127.0.0.1:57358 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=56689bfa4dd0471e8ddb258e906f8245 method=GET path=/health status=200 duration_ms=1.38
+h3-identity-1   | INFO:     127.0.0.1:41198 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:33120 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=29e388f235e542508a2700d44a93b43e method=GET path=/health status=200 duration_ms=1.80
+h4-ticketing-1  | INFO:     127.0.0.1:33126 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=5c5f0b99744e4bce957d8c0de13ab2b7 method=GET path=/health status=200 duration_ms=1.64
+h4-ticketing-1  | INFO:     127.0.0.1:33138 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=6e785d5eb6304152bd74a8a834d8b720 method=GET path=/health status=200 duration_ms=1.38
+h4-ticketing-1  | INFO:     127.0.0.1:33140 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a3710d8c1a50497b9e57fea8dc1ebd0a method=GET path=/health status=200 duration_ms=1.19
+h3-identity-1   | INFO:     127.0.0.1:41210 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e5ebf99e3de2456d82ffc3bb6cdfbf92 method=GET path=/health status=200 duration_ms=1.87
+h3-events-1     | INFO:     Finished server process [1]
+h3-events-1     | INFO:     Started server process [1]
+h3-events-1     | INFO:     Waiting for application startup.
+h3-events-1     | INFO:     Application startup complete.
+h3-events-1     | INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
+h4-ticketing-1  | INFO:     127.0.0.1:53608 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2610764043d94ffd89e55af102e41238 method=GET path=/health status=200 duration_ms=1.32
+h4-ticketing-1  | INFO:     127.0.0.1:53624 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e919d5bb7ccc40e783981076c1bfc721 method=GET path=/health status=200 duration_ms=1.53
+h4-ticketing-1  | INFO:     127.0.0.1:53626 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=1c1d4fa578674b7aad5debf864dfbdbd method=GET path=/health status=200 duration_ms=1.45
+h4-ticketing-1  | INFO:     127.0.0.1:39898 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=4a37d06e24524b228c98900fc0665224 method=GET path=/health status=200 duration_ms=1.86
+h4-ticketing-1  | INFO:     127.0.0.1:39906 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=64a5015e848e4961906b68eaf5860de6 method=GET path=/health status=200 duration_ms=1.28
+h4-ticketing-1  | INFO:     127.0.0.1:39916 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=63caac9b049645748ea851f804f6e638 method=GET path=/health status=200 duration_ms=1.68
+h4-ticketing-1  | INFO:     127.0.0.1:53200 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=25db6121b7f9495ea5db1616efa87b3e method=GET path=/health status=200 duration_ms=1.60
+h4-ticketing-1  | INFO:     127.0.0.1:53212 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e2d2bbcb47af401ea8b5992841354d6a method=GET path=/health status=200 duration_ms=1.72
+h4-ticketing-1  | INFO:     127.0.0.1:53218 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=040e132de71c4f3fa7f77d70b42bb4ca method=GET path=/health status=200 duration_ms=1.82
+h3-identity-1   | request_id=ff7b462ebad6476dbb8ed25fe341a828 method=GET path=/health status=200 duration_ms=1.61
+h3-identity-1   | INFO:     127.0.0.1:41220 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c7ddf6a4ebda4c7e91cf6dc5072ce5c0 method=GET path=/health status=200 duration_ms=1.62
+h3-identity-1   | INFO:     127.0.0.1:60964 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=544ef24041be438dbab109878cc0147f method=GET path=/health status=200 duration_ms=1.35
+h3-identity-1   | INFO:     127.0.0.1:60970 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=00649ac967c748de8ff510e4370373ae method=GET path=/health status=200 duration_ms=1.16
+h3-identity-1   | INFO:     127.0.0.1:60976 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=6f09d7de510f4919b941cc7d022bb877 method=GET path=/health status=200 duration_ms=1.58
+h3-identity-1   | INFO:     127.0.0.1:60988 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d8715c83aa4f4a049a05fc8d0689a3f3 method=GET path=/health status=200 duration_ms=1.60
+h3-identity-1   | INFO:     127.0.0.1:47586 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:41776 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=7217f5209b1b493da9bdf43e4dd2430c method=GET path=/health status=200 duration_ms=1.20
+h4-ticketing-1  | request_id=7fd6ebb0fa20405a8854e3d1e2e81991 method=GET path=/health status=200 duration_ms=1.49
+h3-identity-1   | INFO:     127.0.0.1:47588 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5f0a09cdaa9f4f0e9d5f23af325c7ef4 method=GET path=/health status=200 duration_ms=1.45
+h3-identity-1   | INFO:     127.0.0.1:47604 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=25ecd803d49f425ca3b60616e40db274 method=GET path=/health status=200 duration_ms=1.12
+h3-identity-1   | INFO:     127.0.0.1:54752 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=da7736f4abdb421bb3da28d63b1170f9 method=GET path=/health status=200 duration_ms=1.36
+h3-identity-1   | INFO:     127.0.0.1:54758 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=6b40f314e047404c8ef54feda945beb1 method=GET path=/health status=200 duration_ms=1.14
+h3-identity-1   | INFO:     127.0.0.1:54772 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=642564956a23454995bc00bd5d56fcef method=GET path=/health status=200 duration_ms=1.74
+h3-events-1     | request_id=4fffa4fcf1f44ac7ae5ec1c4de81f61f method=GET path=/health status=200 duration_ms=24.51
+h3-events-1     | INFO:     127.0.0.1:48238 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=b69e305e80953a4dc279f0f6d0b34e09 method=GET path=/api/v1/events status=200 duration_ms=18.57
+h3-events-1     | INFO:     172.23.0.8:57472 - "GET /api/v1/events?limit=1&offset=0 HTTP/1.1" 200 OK
+h3-events-1     | request_id=91ac20bf03ce46e68069d9f4116581eb method=GET path=/health status=200 duration_ms=1.39
+h3-events-1     | INFO:     127.0.0.1:40826 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=eef8fa47d826464da519276c92ece423 method=GET path=/health status=200 duration_ms=1.68
+h3-events-1     | INFO:     127.0.0.1:40832 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=176e4e529bbc427ab64e881ffdb72578 method=GET path=/health status=200 duration_ms=1.84
+h3-events-1     | INFO:     127.0.0.1:40846 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=1c8dace9d63f4e758c9a330caa41d9a1 method=GET path=/health status=200 duration_ms=1.44
+h3-events-1     | INFO:     127.0.0.1:54428 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=b182ceda4fc6449f838994ac0c6578f7 method=GET path=/health status=200 duration_ms=1.60
+h3-events-1     | INFO:     127.0.0.1:54444 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=1a6d354f0a0b469a9784f5d632722b3f method=GET path=/health status=200 duration_ms=1.31
+h3-events-1     | INFO:     127.0.0.1:54450 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=e335edb4ab92890a7e9a5efd035bf58a method=GET path=/api/v1/events status=200 duration_ms=4.61
+h3-events-1     | INFO:     172.23.0.8:40378 - "GET /api/v1/events?limit=20&offset=0 HTTP/1.1" 200 OK
+h3-events-1     | request_id=4d15a24b1839c0ef8ee6a9f043ad3600 method=GET path=/api/v1/events status=200 duration_ms=3.52
+h4-ticketing-1  | INFO:     127.0.0.1:41788 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | INFO:     172.23.0.8:40392 - "GET /api/v1/events?limit=20&offset=0 HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=efafb5cf2ea842859f1fa9134d190375 method=GET path=/health status=200 duration_ms=1.49
+h4-ticketing-1  | INFO:     127.0.0.1:41798 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=4d31f4b88bc54ebebd097ee6d0c59af8 method=GET path=/health status=200 duration_ms=1.71
+h4-ticketing-1  | INFO:     127.0.0.1:42476 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=927a4d7cfffe438aae33c6c301956e4f method=GET path=/health status=200 duration_ms=1.95
+h4-ticketing-1  | INFO:     127.0.0.1:42490 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=029b36ccd60745f1aea707b43d4966a6 method=GET path=/health status=200 duration_ms=1.37
+h4-ticketing-1  | INFO:     127.0.0.1:42506 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=074f83395de1437faaf7de3148ad6aa9 method=GET path=/health status=200 duration_ms=1.85
+h4-ticketing-1  | INFO:     127.0.0.1:42510 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=794e98d2bfb5482684e5794215a08d38 method=GET path=/health status=200 duration_ms=1.65
+h4-ticketing-1  | INFO:     127.0.0.1:58050 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=706c00f8e38546a1b390ba2589a2fc2a method=GET path=/health status=200 duration_ms=1.59
+h4-ticketing-1  | INFO:     127.0.0.1:58052 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=879c43ffbbc74708be49b197d33ffa34 method=GET path=/health status=200 duration_ms=1.58
+h4-ticketing-1  | INFO:     127.0.0.1:58058 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=991873c7fbe84c97a2d0fcc3f494b7d2 method=GET path=/health status=200 duration_ms=1.92
+h4-ticketing-1  | INFO:     127.0.0.1:50672 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a0cbe471dc0b45b9b3d4c963ac25f724 method=GET path=/health status=200 duration_ms=1.86
+h4-ticketing-1  | INFO:     127.0.0.1:50682 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7ef7a0669bab4e8eb4e80cddb6dc705d method=GET path=/health status=200 duration_ms=1.49
+h4-ticketing-1  | INFO:     127.0.0.1:50688 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=49b8be2467d3a7f51721b606b5e02e34 method=GET path=/api/v1/events status=200 duration_ms=3.90
+h3-events-1     | INFO:     172.23.0.8:40404 - "GET /api/v1/events?limit=20&offset=0 HTTP/1.1" 200 OK
+h3-events-1     | request_id=4745d14c99104aa3842a4abab5e8e63f method=GET path=/health status=200 duration_ms=1.64
+h3-events-1     | INFO:     127.0.0.1:47326 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=3ca84d4a6c9d42218ae7a1b9cd07c458 method=GET path=/health status=200 duration_ms=1.58
+h3-events-1     | INFO:     127.0.0.1:47342 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=e8d5c0b6c82e45ee9c3d713d09690983 method=GET path=/health status=200 duration_ms=1.49
+h3-events-1     | INFO:     127.0.0.1:47356 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=3c3d77d4429f42ef8edb98b8d3c6b103 method=GET path=/health status=200 duration_ms=1.23
+h3-events-1     | INFO:     127.0.0.1:38702 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=ec01061dc0ad42d09eb93e39177b22cd method=GET path=/health status=200 duration_ms=1.74
+h4-ticketing-1  | request_id=dc95ccd16bae4cdfa7829e76f9dc18a6 method=GET path=/health status=200 duration_ms=1.70
+h3-events-1     | INFO:     127.0.0.1:38704 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:36772 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:33038 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=0f3272a0a8e2475894c9fe2eb8ebd9a7 method=GET path=/health status=200 duration_ms=1.42
+h3-identity-1   | INFO:     127.0.0.1:33042 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=350cff5a2cca402cb9823ad1fdf112e6 method=GET path=/health status=200 duration_ms=1.65
+h3-identity-1   | INFO:     127.0.0.1:33050 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=7539c519650e4c5a8111d0828a7da261 method=GET path=/health status=200 duration_ms=1.22
+h3-identity-1   | INFO:     127.0.0.1:39818 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f90ca01065c543b6b801c33bd8f34aa0 method=GET path=/health status=200 duration_ms=1.77
+h3-identity-1   | INFO:     127.0.0.1:39832 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=70f25fabf394402aaf0d032f05df3f08 method=GET path=/health status=200 duration_ms=1.41
+h3-identity-1   | INFO:     127.0.0.1:39844 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c638439caa53407a88e84b5dc6e40434 method=GET path=/health status=200 duration_ms=1.68
+h3-identity-1   | INFO:     127.0.0.1:39848 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=1aaeef4b489698797f28fb23e6f5a21e method=POST path=/api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/zones status=201 duration_ms=40.36
+h3-events-1     | request_id=6347d8f6b2234d9682343f81d4f7ce6f method=GET path=/health status=200 duration_ms=1.45
+h3-events-1     | INFO:     127.0.0.1:38714 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=4ee05764090f4791bb98109225453098 method=GET path=/health status=200 duration_ms=1.32
+h3-events-1     | INFO:     127.0.0.1:38728 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=7e549c84e6be4c48a238595cb9162dd0 method=GET path=/health status=200 duration_ms=1.51
+h3-events-1     | INFO:     127.0.0.1:40248 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=eed31f9850854e6bbb4b451a429bc152 method=GET path=/health status=200 duration_ms=1.63
+h3-events-1     | INFO:     127.0.0.1:40256 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=ec7e292bf9ce4c77b1f7e780b6ceb6b7 method=GET path=/health status=200 duration_ms=1.64
+h3-events-1     | INFO:     127.0.0.1:40262 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=d9c731b0b6ee4316b4aa007426d44bcf method=GET path=/health status=200 duration_ms=1.55
+h3-events-1     | INFO:     127.0.0.1:58130 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     172.23.0.8:54172 - "POST /api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/zones HTTP/1.1" 201 Created
+h3-identity-1   | request_id=829a0f75a8ef402d85763f0563628156 method=GET path=/health status=200 duration_ms=1.60
+h3-identity-1   | INFO:     127.0.0.1:47876 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a6020a688811421f83150a9231f03a42 method=GET path=/health status=200 duration_ms=1.58
+h3-identity-1   | INFO:     127.0.0.1:47878 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f3e26ba063c84647a9dd39aaffafa06a method=GET path=/health status=200 duration_ms=1.77
+h3-identity-1   | INFO:     127.0.0.1:47894 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=6440dd4c74134e47852022fd54f6f51d method=GET path=/health status=200 duration_ms=1.42
+h3-identity-1   | INFO:     127.0.0.1:53118 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5a4e51de3bef4a4db31abde3a785ae99 method=GET path=/health status=200 duration_ms=1.63
+h3-identity-1   | INFO:     127.0.0.1:53126 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f7b41cb3ab7f487b90d358f074cade43 method=GET path=/health status=200 duration_ms=1.70
+h3-identity-1   | INFO:     127.0.0.1:53132 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=516e99b4383dcc8ba54fcb5c54370600 method=PUT path=/api/v1/internal/sales/gates/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/provision status=200 duration_ms=3.97
+h4-ticketing-1  | INFO:     172.23.0.7:47626 - "PUT /api/v1/internal/sales/gates/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/provision HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=516e99b4383dcc8ba54fcb5c54370600 method=POST path=/api/v1/internal/sales/gates/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/commands status=200 duration_ms=6.38
+h4-ticketing-1  | INFO:     172.23.0.7:47636 - "POST /api/v1/internal/sales/gates/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/commands HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a38862580f209f5ecbf1f68d4c464fd4 method=GET path=/api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/inventory status=200 duration_ms=17.77
+h4-ticketing-1  | INFO:     172.23.0.8:54186 - "GET /api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=5c34655e6d3f8b54c9a0f7fbce64f806 method=POST path=/api/v1/orders status=201 duration_ms=45.09
+h4-ticketing-1  | INFO:     172.23.0.8:54198 - "POST /api/v1/orders HTTP/1.1" 201 Created
+h4-ticketing-1  | request_id=346ba42821054853b0d057b0c262969b method=GET path=/api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/inventory status=200 duration_ms=19.09
+h4-ticketing-1  | INFO:     172.23.0.8:54204 - "GET /api/v1/events/ac7bbff7-8820-4ba2-aff0-f0fae8075fec/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=eb160efec2181fe4dcdb5c0840c335e1 method=GET path=/api/v1/me/tickets status=200 duration_ms=26.18
+h4-ticketing-1  | INFO:     172.23.0.8:54214 - "GET /api/v1/me/tickets HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7a81e10f91cc59f7e68fb99fec1a1341 method=GET path=/api/v1/me/tickets status=200 duration_ms=20.87
+h4-ticketing-1  | INFO:     172.23.0.8:54224 - "GET /api/v1/me/tickets HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ba8e4449fc2042fcbfe6ce7591875bd9 method=GET path=/health status=200 duration_ms=1.62
+h4-ticketing-1  | INFO:     127.0.0.1:36786 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2219d7b2095e4adf843fb237b45845d8 method=GET path=/health status=200 duration_ms=1.33
+h4-ticketing-1  | INFO:     127.0.0.1:36800 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=4b4fc581e86f4170904791dd954d8207 method=GET path=/health status=200 duration_ms=1.33
+h4-ticketing-1  | INFO:     127.0.0.1:55948 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7f3b8b5b01bf44cfa6b7c74dcdfd2741 method=GET path=/health status=200 duration_ms=1.94
+h4-ticketing-1  | INFO:     127.0.0.1:55962 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=4279f81c8ed64d93a4c346f0d6c943dc method=GET path=/health status=200 duration_ms=1.44
+h4-ticketing-1  | INFO:     127.0.0.1:55976 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=81b4771670234f1fa7a73acb32e039bc method=GET path=/health status=200 duration_ms=1.95
+h3-identity-1   | INFO:     127.0.0.1:58046 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b68f13b13599483fbd47f212c2c33002 method=GET path=/health status=200 duration_ms=1.76
+h3-identity-1   | INFO:     127.0.0.1:58056 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a0b909d9d3f043f09db7a651f3ff2b3d method=GET path=/health status=200 duration_ms=1.77
+h3-identity-1   | INFO:     127.0.0.1:58070 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1283f7aaa99e44079659186c5b7b355e method=GET path=/health status=200 duration_ms=1.84
+h3-identity-1   | INFO:     127.0.0.1:50534 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=01944d6be45d4971be22e7cf76cbd9b9 method=GET path=/health status=200 duration_ms=1.50
+h3-events-1     | request_id=7511bb863b214b45ac3a2b3d50d698f1 method=GET path=/health status=200 duration_ms=1.67
+h3-events-1     | INFO:     127.0.0.1:58140 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=b67f3c06f994469895d5413e97284a41 method=GET path=/health status=200 duration_ms=1.53
+h3-events-1     | INFO:     127.0.0.1:58154 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=be32845c40134b1a8ff59d2c98fda8a6 method=GET path=/health status=200 duration_ms=1.40
+h3-events-1     | INFO:     127.0.0.1:43630 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=5d158d2b113f46b1ae07b10c5898cf6e method=GET path=/health status=200 duration_ms=1.40
+h3-events-1     | INFO:     127.0.0.1:43642 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=08f801ac3cc9486b9d5f58ef1dbf9843 method=GET path=/health status=200 duration_ms=1.72
+h3-events-1     | INFO:     127.0.0.1:43652 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=6f376aeb0b8646f3bff3baeb4ff4a208 method=GET path=/health status=200 duration_ms=1.28
+h3-events-1     | INFO:     127.0.0.1:49962 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=d0fe280cf7694dce9c4be6bbb2b3a1e0 method=GET path=/health status=200 duration_ms=1.27
+h3-events-1     | INFO:     127.0.0.1:49976 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=a6821726aaa44eb1a412108df4c12c3d method=GET path=/health status=200 duration_ms=1.72
+h3-events-1     | INFO:     127.0.0.1:49980 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:50542 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=3e7b9f9ab3204626986f6283fcaf7af0 method=GET path=/health status=200 duration_ms=1.87
+h3-identity-1   | INFO:     127.0.0.1:50558 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=9ca7aa054346497a90d38bddc31d56f0 method=GET path=/health status=200 duration_ms=1.67
+h3-identity-1   | INFO:     127.0.0.1:53744 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2084f8e21c4f46c9b8661e9f4e319952 method=GET path=/health status=200 duration_ms=2.06
+h3-identity-1   | INFO:     127.0.0.1:53756 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=515a5006d7f04f23bf3ef60657656f76 method=GET path=/health status=200 duration_ms=1.38
+h3-identity-1   | INFO:     127.0.0.1:53766 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f6bc6679f8f54588be97de7070b7c3e0 method=GET path=/health status=200 duration_ms=1.25
+h3-identity-1   | INFO:     127.0.0.1:53782 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c303e130241e497d95e0f4eb77f4d798 method=GET path=/health status=200 duration_ms=1.56
+h3-events-1     | request_id=1c9f1b9e5e4a49bc97bd228d6fdf2f48 method=GET path=/health status=200 duration_ms=1.56
+h3-events-1     | INFO:     127.0.0.1:49990 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=b4ec53bc14e04e00b3560a2ac1c3a3e5 method=GET path=/health status=200 duration_ms=1.49
+h3-events-1     | INFO:     127.0.0.1:42618 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=0c9e0b4457584c988d23d5b327509b57 method=GET path=/health status=200 duration_ms=1.64
+h3-events-1     | INFO:     127.0.0.1:42634 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=8a00dec5ba3f4fd1847c20e437c1dd5e method=GET path=/health status=200 duration_ms=1.21
+h3-events-1     | INFO:     127.0.0.1:42636 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=fb6f8f8dc4be4bb19ce27c9cd47b1f9a method=GET path=/health status=200 duration_ms=1.35
+h3-events-1     | INFO:     127.0.0.1:35804 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=a87ec9ff100a458099ed3b12a5476c91 method=GET path=/health status=200 duration_ms=1.35
+h3-events-1     | INFO:     127.0.0.1:35820 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=2c21fed064c0483ba711f0329d479891 method=GET path=/health status=200 duration_ms=1.28
+h3-events-1     | INFO:     127.0.0.1:35834 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=2fd79f99eb7e414ab3341faccf754249 method=GET path=/health status=200 duration_ms=1.07
+h3-events-1     | INFO:     127.0.0.1:51648 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=1e666e3dafc4473dbe61d4ce86f5e1c1 method=GET path=/health status=200 duration_ms=1.48
+h3-events-1     | INFO:     127.0.0.1:51664 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:40728 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a36e809834184ce9bfaed90bab365b03 method=GET path=/health status=200 duration_ms=1.48
+h3-identity-1   | INFO:     127.0.0.1:40744 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d3bf620be9d24e49b1c60cfb06f995d2 method=GET path=/health status=200 duration_ms=1.44
+h3-identity-1   | INFO:     127.0.0.1:40746 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f8459fd8fd904c5d9f050403bfe42850 method=GET path=/health status=200 duration_ms=1.49
+h3-identity-1   | INFO:     127.0.0.1:37004 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=3a8518dbf264439e9b0faa256affa13e method=GET path=/health status=200 duration_ms=1.49
+h3-identity-1   | INFO:     127.0.0.1:37012 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=cb2d057d336d4d30a64cbc032bbef67d method=GET path=/health status=200 duration_ms=1.15
+h3-identity-1   | INFO:     127.0.0.1:37026 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=0f535cbd994f42ae9ec38fe7dc1acdcd method=GET path=/health status=200 duration_ms=1.38
+h3-identity-1   | INFO:     127.0.0.1:49630 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f3bc721d1d66d548d80f4b41a8b29fd1 method=POST path=/api/v1/auth/login status=200 duration_ms=84.59
+h3-events-1     | request_id=d18a8426bac54bd69c16826c6a79184f method=GET path=/health status=200 duration_ms=1.49
+h3-events-1     | INFO:     127.0.0.1:51674 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=f8b3da7846c3488b89a4e1184770803f method=GET path=/health status=200 duration_ms=1.72
+h3-events-1     | INFO:     127.0.0.1:57854 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=e4650ec9123b43c78070a35e573d0ae5 method=GET path=/health status=200 duration_ms=1.37
+h3-events-1     | INFO:     127.0.0.1:57858 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=89eafa283ab64e9d987d378e7ee9be4d method=GET path=/health status=200 duration_ms=1.38
+h3-events-1     | INFO:     127.0.0.1:57864 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=3134a6a0456b4cfeb308a8550e0e30e1 method=GET path=/health status=200 duration_ms=1.11
+h3-events-1     | INFO:     127.0.0.1:41298 - "GET /health HTTP/1.1" 200 OK
+h3-events-1     | request_id=5f9fe4d75bb0442ea5cc0ff0b93e311c method=GET path=/health status=200 duration_ms=1.56
+h3-events-1     | INFO:     127.0.0.1:41306 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     172.23.0.8:42876 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=6eefa0fee9c201772ace698067604344 method=GET path=/api/v1/auth/me status=200 duration_ms=3.48
+h3-identity-1   | INFO:     172.23.0.8:42878 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=9f62ae869b304fc64d5c2a8383d532a6 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.42
+h3-identity-1   | INFO:     172.23.0.7:39774 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1aaeef4b489698797f28fb23e6f5a21e method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.29
+h3-identity-1   | INFO:     172.23.0.7:39788 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=516e99b4383dcc8ba54fcb5c54370600 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.42
+h3-identity-1   | INFO:     172.23.0.7:39796 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1f949ebdd02db1a44d7b487721d3a87e method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.00
+h4-ticketing-1  | request_id=74638e41db474b5dad8f2a3d4c01e08e method=GET path=/health status=200 duration_ms=1.59
+h4-ticketing-1  | INFO:     127.0.0.1:55878 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e185fe157ef54711acbb9f5dd7c80c3e method=GET path=/health status=200 duration_ms=1.31
+h3-identity-1   | INFO:     172.23.0.7:39806 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=228256e5aa35d853552924f6139af84c method=POST path=/api/v1/auth/logout status=204 duration_ms=4.31
+h4-ticketing-1  | INFO:     127.0.0.1:55894 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     172.23.0.8:42884 - "POST /api/v1/auth/logout HTTP/1.1" 204 No Content
+h3-identity-1   | request_id=ad1881366b5bf3fcbbc7d73919a87610 method=POST path=/api/v1/auth/login status=200 duration_ms=88.05
+h3-identity-1   | INFO:     172.23.0.8:42898 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1536f61272fb4814797a00c8ecf4aeb0 method=GET path=/api/v1/auth/me status=200 duration_ms=3.05
+h3-identity-1   | INFO:     172.23.0.8:42914 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5c34655e6d3f8b54c9a0f7fbce64f806 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.31
+h3-identity-1   | INFO:     172.23.0.5:45442 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=eb160efec2181fe4dcdb5c0840c335e1 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.92
+h3-identity-1   | INFO:     172.23.0.5:45454 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=7a81e10f91cc59f7e68fb99fec1a1341 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.09
+h3-identity-1   | INFO:     172.23.0.5:45470 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=9e0d9f79eebd8b37aa678a1f7b9219bb method=POST path=/api/v1/auth/logout status=204 duration_ms=4.61
+h3-identity-1   | INFO:     172.23.0.8:42924 - "POST /api/v1/auth/logout HTTP/1.1" 204 No Content
+h3-identity-1   | request_id=1a4df28cac5f6de7898d5fa98d9d09b1 method=POST path=/api/v1/auth/login status=200 duration_ms=87.93
+h3-identity-1   | INFO:     172.23.0.8:42934 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8e3a2632ff4fe8b798ee3e2a5466b594 method=GET path=/api/v1/auth/me status=200 duration_ms=3.15
+h3-identity-1   | INFO:     172.23.0.8:42948 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ad96d83bf1a9db6965eeb85c57c5b541 method=POST path=/api/v1/auth/logout status=204 duration_ms=4.17
+h3-identity-1   | INFO:     172.23.0.8:42960 - "POST /api/v1/auth/logout HTTP/1.1" 204 No Content
+h3-identity-1   | request_id=b7692340b0f4439bb8584018270af7cd method=GET path=/health status=200 duration_ms=1.83
+h3-identity-1   | INFO:     127.0.0.1:49642 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c3843d004bb7431f946cd0da80b8bd5b method=GET path=/health status=200 duration_ms=1.71
+h3-identity-1   | INFO:     127.0.0.1:49648 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d65eb9bcbade4800a2c3bf2c1778ea92 method=GET path=/health status=200 duration_ms=1.52
+h3-identity-1   | INFO:     127.0.0.1:51388 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=168fd8b051fa4acabba4e21a39fa43c8 method=GET path=/health status=200 duration_ms=1.48
+h3-identity-1   | INFO:     127.0.0.1:51400 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=8ac6c89e5c56400284a058a79da097bb method=GET path=/health status=200 duration_ms=1.44
+h3-identity-1   | INFO:     127.0.0.1:51406 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=6e262b64efcb49f999a03e2bc175b1ac method=GET path=/health status=200 duration_ms=1.07
+h4-ticketing-1  | INFO:     127.0.0.1:55906 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8a4725a51b864d3c92255e2c9e3578b1 method=GET path=/health status=200 duration_ms=1.62
+h3-identity-1   | INFO:     127.0.0.1:53252 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=144537da5c7a4f78b0a7090a43ff74c6 method=GET path=/health status=200 duration_ms=1.20
+h3-identity-1   | INFO:     127.0.0.1:53258 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8e17a64a4aea4370893c659acf14d543 method=GET path=/health status=200 duration_ms=1.51
+h3-identity-1   | INFO:     127.0.0.1:53262 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     Shutting down
+h3-identity-1   | INFO:     Waiting for application shutdown.
+h3-identity-1   | INFO:     Application shutdown complete.
+h3-identity-1   | INFO:     Finished server process [1]
+h3-identity-1   | INFO:     Started server process [1]
+h3-identity-1   | INFO:     Waiting for application startup.
+h3-identity-1   | INFO:     Application startup complete.
+h3-identity-1   | INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+h3-identity-1   | request_id=f8ebd605ba4d4a54b1d78e983eb9d80f method=GET path=/health status=200 duration_ms=32.71
+h3-identity-1   | INFO:     127.0.0.1:46322 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d6db26e8202c622383c9fb6517225170 method=GET path=/api/v1/auth/me status=401 duration_ms=0.93
+h3-identity-1   | INFO:     172.23.0.8:40818 - "GET /api/v1/auth/me HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=d21c0431c2cd5795dac5f9dc1a1d28c3 method=POST path=/api/v1/auth/login status=200 duration_ms=94.40
+h3-identity-1   | INFO:     172.23.0.8:40834 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     Shutting down
+h4-ticketing-1  | INFO:     Waiting for application shutdown.
+h4-ticketing-1  | INFO:     Application shutdown complete.
+h4-ticketing-1  | INFO:     Finished server process [1]
+h4-ticketing-1  | INFO:     Started server process [1]
+h4-ticketing-1  | INFO:     Waiting for application startup.
+h4-ticketing-1  | INFO:     Application startup complete.
+h4-ticketing-1  | INFO:     Uvicorn running on http://0.0.0.0:8003 (Press CTRL+C to quit)
+h4-ticketing-1  | request_id=fa6347fac7374f7796b379962236faeb method=GET path=/health status=200 duration_ms=29.21
+h4-ticketing-1  | INFO:     127.0.0.1:49422 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=75db6600783530d456ed17b103cb8739 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory status=200 duration_ms=56.35
+h4-ticketing-1  | INFO:     172.23.0.8:48330 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=25e22db995b125a134a74bd030d2ec01 method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory status=200 duration_ms=19.72
+h4-ticketing-1  | INFO:     172.23.0.8:48334 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=93106dbad6e67b273727b0540981094d method=GET path=/api/v1/me/tickets status=200 duration_ms=76.05
+h4-ticketing-1  | INFO:     172.23.0.8:48336 - "GET /api/v1/me/tickets HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=89df93b86f775256dae248e0d2c49c92 method=POST path=/api/v1/orders status=200 duration_ms=19.67
+h4-ticketing-1  | INFO:     172.23.0.8:48338 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ac825590f25f98cd08cfb125a18f9dec method=GET path=/api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory status=200 duration_ms=11.23
+h3-identity-1   | request_id=93106dbad6e67b273727b0540981094d method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=7.96
+h3-identity-1   | INFO:     172.23.0.6:39718 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=89df93b86f775256dae248e0d2c49c92 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.33
+h3-identity-1   | INFO:     172.23.0.6:39732 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f40c89bf20354c3b89731f4d27ee6a4f method=GET path=/health status=200 duration_ms=1.61
+h3-identity-1   | INFO:     127.0.0.1:46332 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=232091fce1184c2fbce4a15c0dc23f78 method=GET path=/health status=200 duration_ms=1.67
+h3-identity-1   | INFO:     127.0.0.1:46338 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=84e6df696e2c44288b9c427452080319 method=GET path=/health status=200 duration_ms=1.80
+h3-identity-1   | INFO:     127.0.0.1:53840 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=bff3ab5824eb4880b0eca9d4c823e635 method=GET path=/health status=200 duration_ms=1.53
+h4-ticketing-1  | INFO:     172.23.0.8:48342 - "GET /api/v1/events/7a196d63-bb86-4fd3-a906-f6c6df85fc7a/inventory HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:53854 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c0a762a0dea54b77ac90e98a474b006a method=GET path=/health status=200 duration_ms=1.65
+h3-identity-1   | request_id=870b31969b344a7eb4dfd12d8e4feb75 method=GET path=/health status=200 duration_ms=1.22
+h3-identity-1   | INFO:     127.0.0.1:53858 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8b6818fb13bf4821851827b1196fa4a4 method=GET path=/health status=200 duration_ms=1.48
+h3-identity-1   | INFO:     127.0.0.1:34070 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=596bfe42e510436aa4afd4de502fc18f method=GET path=/health status=200 duration_ms=1.16
+h3-identity-1   | INFO:     127.0.0.1:34080 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=cbc1d3c07da84cb896eaefd4880ff994 method=GET path=/health status=200 duration_ms=12.84
+h3-identity-1   | INFO:     127.0.0.1:34090 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b3542420eb0806c7cd5d61da5ad419c1 method=POST path=/api/v1/auth/login status=200 duration_ms=86.09
+h3-identity-1   | INFO:     172.23.0.8:45516 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=335c4f83c433a248da7168f3394c0cdf method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=10.44
+h3-identity-1   | INFO:     172.23.0.6:38184 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1147b3a5da0243f8ac0877f040fba81c method=GET path=/health status=200 duration_ms=1.71
+h3-identity-1   | INFO:     127.0.0.1:36242 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4705040ac4d64986b0f14cee09c7b5b3 method=GET path=/health status=200 duration_ms=1.70
+h4-ticketing-1  | INFO:     127.0.0.1:49434 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=914555d2624f4ae5a897847fde1f9d38 method=GET path=/health status=200 duration_ms=1.49
+h3-identity-1   | INFO:     127.0.0.1:36254 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=92f5a2d02120446a9cf1737864808f3e method=GET path=/health status=200 duration_ms=1.61
+h3-identity-1   | INFO:     127.0.0.1:36258 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=11e205bf4c324c89a3128d2fe1f0b44a method=GET path=/health status=200 duration_ms=1.65
+h3-identity-1   | INFO:     127.0.0.1:36272 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=275865ceb34f41779af1168f4ac0f7f3 method=GET path=/health status=200 duration_ms=1.69
+h3-identity-1   | INFO:     127.0.0.1:54724 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c208373c90b04747a37dbe044ab35d55 method=GET path=/health status=200 duration_ms=1.38
+h4-ticketing-1  | INFO:     127.0.0.1:49438 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d3a3c9fcb912466c95541190ccf80af5 method=GET path=/health status=200 duration_ms=1.39
+h4-ticketing-1  | INFO:     127.0.0.1:45138 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=6488ad50a99744d29abba5d86ee9e012 method=GET path=/health status=200 duration_ms=1.63
+h4-ticketing-1  | INFO:     127.0.0.1:45152 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=1a2f200ad38748eeb1fc6acacb4e9b87 method=GET path=/health status=200 duration_ms=1.67
+h4-ticketing-1  | INFO:     127.0.0.1:45156 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e872a24c2bd94557a5ddce1060eee5f6 method=GET path=/health status=200 duration_ms=1.74
+h4-ticketing-1  | INFO:     127.0.0.1:42852 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2edc2fda7338425a8a94fcbd9066eff4 method=GET path=/health status=200 duration_ms=1.58
+h4-ticketing-1  | INFO:     127.0.0.1:42860 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c883326020314abf8c226bcedcb8f66f method=GET path=/health status=200 duration_ms=1.30
+h4-ticketing-1  | INFO:     127.0.0.1:42866 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=335c4f83c433a248da7168f3394c0cdf method=GET path=/api/v1/me/tickets status=200 duration_ms=27.67
+h4-ticketing-1  | INFO:     172.23.0.8:54816 - "GET /api/v1/me/tickets?limit=100 HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ef47d7ef7bc74f60b14a17414c55aeb8 method=GET path=/health status=200 duration_ms=1.32
+h4-ticketing-1  | INFO:     127.0.0.1:42874 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ef2fee37f864436cb7b7c7bcf586ad92 method=GET path=/health status=200 duration_ms=1.40
+h4-ticketing-1  | INFO:     127.0.0.1:50726 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=0d453a553f904deaa27bd136b28caf3c method=GET path=/health status=200 duration_ms=1.88
+h4-ticketing-1  | INFO:     127.0.0.1:50736 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=b2de8ac4d48146f5a62965d67fc3ad7b method=GET path=/health status=200 duration_ms=1.42
+h3-identity-1   | INFO:     127.0.0.1:54726 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b50a33fca34a4a38925596a2b8d46aa9 method=GET path=/health status=200 duration_ms=1.69
+h3-identity-1   | INFO:     127.0.0.1:54730 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:35326 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=751285dcb1ef48acae60caad2ee8644c method=GET path=/health status=200 duration_ms=1.61
+h3-identity-1   | request_id=90372156f9a144a7b64a5db693ed37cc method=GET path=/health status=200 duration_ms=1.45
+h3-identity-1   | INFO:     127.0.0.1:35336 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=59b2f7543faa4ddbaa75428eb192ba90 method=GET path=/health status=200 duration_ms=1.86
+h3-identity-1   | INFO:     127.0.0.1:35346 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=72f42a94a4e540e49d180bea24f71da4 method=GET path=/health status=200 duration_ms=1.42
+h3-identity-1   | INFO:     127.0.0.1:58394 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=cf327bbb34a64486af31ef793cd145fb method=GET path=/health status=200 duration_ms=1.68
+h3-identity-1   | INFO:     127.0.0.1:58410 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=6d5a798656394077b8a3c5bf1bb56b42 method=GET path=/health status=200 duration_ms=1.70
+h3-identity-1   | INFO:     127.0.0.1:58412 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e4ecc7a31b4e443aa6e17e94acf68b9a method=GET path=/health status=200 duration_ms=1.84
+h3-identity-1   | INFO:     127.0.0.1:33954 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=15b12cb06a89418183588eff5e172f03 method=GET path=/health status=200 duration_ms=2.00
+h4-ticketing-1  | INFO:     127.0.0.1:50748 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=5b978a69526b40f3ba0b6a4eba09b0d0 method=GET path=/health status=200 duration_ms=1.49
+h4-ticketing-1  | INFO:     127.0.0.1:37572 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=39833e3906a94ed8af310be492250e56 method=GET path=/health status=200 duration_ms=1.26
+h4-ticketing-1  | INFO:     127.0.0.1:37582 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=91b9a055aac34f1291b00bc5746e14d2 method=GET path=/health status=200 duration_ms=1.59
+h4-ticketing-1  | INFO:     127.0.0.1:37598 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=fffcd85e09e5438a90b2d8d437e2dc42 method=GET path=/health status=200 duration_ms=1.51
+h4-ticketing-1  | INFO:     127.0.0.1:47988 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c43ef4a820144fb0b2303a5aa54f2eef method=GET path=/health status=200 duration_ms=1.65
+h4-ticketing-1  | INFO:     127.0.0.1:47998 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=dacbaba421404b459e881b4daeecf220 method=GET path=/health status=200 duration_ms=1.75
+h3-identity-1   | INFO:     127.0.0.1:33958 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2b4f1477dc7e41afadc90304b90b4f46 method=GET path=/health status=200 duration_ms=1.85
+h3-identity-1   | INFO:     127.0.0.1:33968 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d4e8172445194ae781a78b976b97b3f2 method=GET path=/health status=200 duration_ms=1.76
+h3-identity-1   | INFO:     127.0.0.1:33984 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:48002 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=f299aa88603c48eb8b8c5caa489f9395 method=GET path=/health status=200 duration_ms=1.62
+h4-ticketing-1  | INFO:     127.0.0.1:58180 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7ee5567836f244e68119212664828824 method=GET path=/health status=200 duration_ms=1.55
+h4-ticketing-1  | INFO:     127.0.0.1:58196 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=722383b2baee410784d46d379627da5c method=GET path=/health status=200 duration_ms=1.63
+h4-ticketing-1  | INFO:     127.0.0.1:58202 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c9db46af74e8411fb74067b95d3bd5a8 method=GET path=/health status=200 duration_ms=1.96
+h4-ticketing-1  | INFO:     127.0.0.1:54066 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ddc32ce05094452fa664cad999e548a1 method=GET path=/health status=200 duration_ms=1.61
+h4-ticketing-1  | INFO:     127.0.0.1:54078 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=9d3c3d86f3454a77a34a0d7b2cf34d3c method=GET path=/health status=200 duration_ms=1.53
+h4-ticketing-1  | INFO:     127.0.0.1:54090 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=82d8a561797f4cf5b2dade7544051a90 method=GET path=/health status=200 duration_ms=1.55
+h4-ticketing-1  | INFO:     127.0.0.1:54098 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=cea6a61e54b34b95b3acd8875e40566a method=GET path=/health status=200 duration_ms=1.71
+h4-ticketing-1  | INFO:     127.0.0.1:43190 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=29f5e1dcb05e4febb322bb6635eef2b4 method=GET path=/health status=200 duration_ms=1.81
+h4-ticketing-1  | INFO:     127.0.0.1:43196 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a8f0eec8e3124572b4b9c3c2c584871a method=GET path=/health status=200 duration_ms=1.80
+h4-ticketing-1  | INFO:     127.0.0.1:43198 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ac52f26034264949abeaa5b20939abe3 method=GET path=/health status=200 duration_ms=1.62
+h4-ticketing-1  | INFO:     127.0.0.1:43772 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d052252755c44840a49d640248ec6c87 method=GET path=/health status=200 duration_ms=1.74
+h4-ticketing-1  | INFO:     127.0.0.1:43784 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=6ac3d0121afd4d0ca9d8d80709d6ac4a method=GET path=/health status=200 duration_ms=1.84
+h4-ticketing-1  | INFO:     127.0.0.1:43794 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7c3ca866b4ab46c9aa8dbe2c8d95f67e method=GET path=/health status=200 duration_ms=1.39
+h4-ticketing-1  | INFO:     127.0.0.1:46356 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=f26640bd39e649578ede67c9c73da3d7 method=GET path=/health status=200 duration_ms=1.79
+h4-ticketing-1  | INFO:     127.0.0.1:46370 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=eea31d9dc25c4c8bba7bf6607488084f method=GET path=/health status=200 duration_ms=1.97
+h4-ticketing-1  | INFO:     127.0.0.1:46382 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7cf573ce478845ec81727225b4ab7b7a method=GET path=/health status=200 duration_ms=2.04
+h3-identity-1   | request_id=219d0d633545488694cb01195b0a7d62 method=GET path=/health status=200 duration_ms=1.40
+h3-identity-1   | INFO:     127.0.0.1:39608 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=81c2df631f044331a80adebb4f8ba556 method=GET path=/health status=200 duration_ms=1.32
+h3-identity-1   | INFO:     127.0.0.1:39614 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c2ac0432239e4ef395c5885087197e0e method=GET path=/health status=200 duration_ms=1.80
+h3-identity-1   | INFO:     127.0.0.1:39630 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=580ed232a5e044a0b7e9b5a9f309b30f method=GET path=/health status=200 duration_ms=1.46
+h3-identity-1   | INFO:     127.0.0.1:33080 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a0ef771a079d42af8be85a4ed6a8e035 method=GET path=/health status=200 duration_ms=1.24
+h3-identity-1   | INFO:     127.0.0.1:33092 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2ad3a0007cd34bbe8df9195cabab1529 method=GET path=/health status=200 duration_ms=1.58
+h3-identity-1   | INFO:     127.0.0.1:33098 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=bf88f8ca23974d7399d42e1398c364d0 method=GET path=/health status=200 duration_ms=1.72
+h3-identity-1   | INFO:     127.0.0.1:51832 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=acb59c66567043e581f952aba4e034bf method=GET path=/health status=200 duration_ms=1.83
+h3-identity-1   | INFO:     127.0.0.1:51836 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=06986e575da1404cb8a11d36f3445013 method=GET path=/health status=200 duration_ms=1.61
+h3-identity-1   | INFO:     127.0.0.1:51846 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=86598dd2be1045749638c96fa30f3e07 method=GET path=/health status=200 duration_ms=1.88
+h3-identity-1   | INFO:     127.0.0.1:57010 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=680eedd4dac94983987ef27ed7d34583 method=GET path=/health status=200 duration_ms=1.40
+h3-identity-1   | INFO:     127.0.0.1:57012 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=693f05ddaa4b406d87e5ded4c5a22203 method=GET path=/health status=200 duration_ms=1.75
+h3-identity-1   | INFO:     127.0.0.1:57016 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=86d84dc35e8f4bd3ac4e45bc96b0fc46 method=POST path=/api/v1/auth/login status=200 duration_ms=86.25
+h3-identity-1   | INFO:     172.23.0.8:44514 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f1d737fa7d0b36b55ab09a35e14963b9 method=POST path=/api/v1/auth/login status=200 duration_ms=85.41
+h3-identity-1   | INFO:     172.23.0.8:44522 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a014d176937c3fc5b98eb6baca6fa1cb method=POST path=/api/v1/auth/login status=200 duration_ms=85.87
+h3-identity-1   | INFO:     172.23.0.8:44526 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=bd2051f54307cbb9ae258372ca4be24c method=POST path=/api/v1/auth/register status=422 duration_ms=1.61
+h3-identity-1   | INFO:     172.23.0.8:44530 - "POST /api/v1/auth/register HTTP/1.1" 422 Unprocessable Entity
+h3-identity-1   | request_id=70486e952643bc3a1eace60a10341089 method=POST path=/api/v1/auth/register status=422 duration_ms=1.07
+h3-identity-1   | INFO:     172.23.0.8:44536 - "POST /api/v1/auth/register HTTP/1.1" 422 Unprocessable Entity
+h3-identity-1   | request_id=3d66cb943d4ea79104212a3e768cee64 method=POST path=/api/v1/auth/login status=401 duration_ms=85.54
+h3-identity-1   | INFO:     172.23.0.8:44550 - "POST /api/v1/auth/login HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=6410493866ef4137909e8fd1c50213ce method=GET path=/health status=200 duration_ms=1.51
+h3-identity-1   | INFO:     127.0.0.1:41864 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8c20b33b23b90a426006d67e24f06969 method=POST path=/api/v1/auth/login status=200 duration_ms=88.45
+h3-identity-1   | INFO:     172.23.0.8:58364 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=50da25836109ea0fe0e68eec0d22fef5 method=POST path=/api/v1/auth/login status=200 duration_ms=81.00
+h3-identity-1   | INFO:     172.23.0.8:58380 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=45386ab36be200cef2ac42dc8c83ab5e method=POST path=/api/v1/auth/login status=200 duration_ms=86.43
+h3-identity-1   | INFO:     172.23.0.8:58384 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c351710430461377103ed55d6cafbd89 method=POST path=/api/v1/auth/register status=201 duration_ms=88.99
+h3-identity-1   | INFO:     172.23.0.8:58400 - "POST /api/v1/auth/register HTTP/1.1" 201 Created
+h3-identity-1   | request_id=62853633aa89c5f82d910cbddf8823c2 method=POST path=/api/v1/auth/register status=201 duration_ms=87.60
+h3-identity-1   | INFO:     172.23.0.8:58408 - "POST /api/v1/auth/register HTTP/1.1" 201 Created
+h3-identity-1   | request_id=547c6f02072f93e89f43636b1d3e0e68 method=POST path=/api/v1/auth/login status=200 duration_ms=82.01
+h3-identity-1   | INFO:     172.23.0.8:58410 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=530b8df5941d3823dcc61f444ffbecf0 method=POST path=/api/v1/auth/login status=200 duration_ms=85.05
+h3-identity-1   | INFO:     172.23.0.8:58426 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=756b8fe7e4a85a099d254d8df955c396 method=GET path=/api/v1/auth/me status=200 duration_ms=2.99
+h3-identity-1   | INFO:     172.23.0.8:58442 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2ad46a73d0c8446c679a16f70c0cb4c3 method=PATCH path=/api/v1/admin/users/4b8d6e4a-7eeb-475b-b0af-7ad53dded461/role status=200 duration_ms=9.16
+h3-identity-1   | INFO:     172.23.0.8:58452 - "PATCH /api/v1/admin/users/4b8d6e4a-7eeb-475b-b0af-7ad53dded461/role HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2ea64993d1fd04cb5477c6f6e136ad69 method=GET path=/api/v1/auth/me status=200 duration_ms=2.32
+h3-identity-1   | INFO:     172.23.0.8:58456 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f3de77c746b31e74899dcc642d450bcb method=PATCH path=/api/v1/admin/users/4b8d6e4a-7eeb-475b-b0af-7ad53dded461/role status=403 duration_ms=4.28
+h3-identity-1   | INFO:     172.23.0.8:58462 - "PATCH /api/v1/admin/users/4b8d6e4a-7eeb-475b-b0af-7ad53dded461/role HTTP/1.1" 403 Forbidden
+h3-identity-1   | request_id=4a8fa73ee6f6572871965bcb3a2974e8 method=GET path=/api/v1/auth/me status=200 duration_ms=2.70
+h3-identity-1   | INFO:     172.23.0.8:58472 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=45ab0a35456e0ebdb2e70ea9ae939572 method=PATCH path=/api/v1/admin/users/2c1829e0-af68-4001-b381-940169a606f9/role status=409 duration_ms=3.11
+h3-identity-1   | INFO:     172.23.0.8:58476 - "PATCH /api/v1/admin/users/2c1829e0-af68-4001-b381-940169a606f9/role HTTP/1.1" 409 Conflict
+h3-identity-1   | request_id=16f8f2bde79716fa38df6a855a78ca4e method=GET path=/api/v1/auth/me status=401 duration_ms=0.30
+h3-identity-1   | INFO:     172.23.0.8:58486 - "GET /api/v1/auth/me HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=8568df89332d796e27fa5f683b0be9ea method=PATCH path=/api/v1/admin/users/4b8d6e4a-7eeb-475b-b0af-7ad53dded461/role status=401 duration_ms=0.50
+h3-identity-1   | INFO:     172.23.0.8:58502 - "PATCH /api/v1/admin/users/4b8d6e4a-7eeb-475b-b0af-7ad53dded461/role HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=9fe5c660d808735523a73d185e9b5a5f method=GET path=/api/v1/internal/auth/introspect status=401 duration_ms=2.23
+h3-identity-1   | INFO:     172.23.0.6:53350 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=a5a32e0da3ec571496d8623774d39fa7 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.35
+h3-identity-1   | INFO:     172.23.0.5:45970 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=75cc4443cd5c661d3c922e3e35aca2b3 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.46
+h3-identity-1   | INFO:     172.23.0.5:45982 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=3848b2b27e143bb822746e4be41be6f3 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.90
+h3-identity-1   | INFO:     172.23.0.5:45994 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=43c68cbc843d3de66ca843737f41a1ff method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.48
+h3-identity-1   | INFO:     172.23.0.5:46004 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2837acad2c4843893ff3c098322be7f6 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.59
+h3-identity-1   | INFO:     172.23.0.5:46020 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=528ae12077983aac138f40b684aeac98 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.57
+h3-identity-1   | INFO:     172.23.0.6:53354 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=308cc738779a473225703f5d8e51e57d method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.12
+h3-identity-1   | INFO:     172.23.0.5:46022 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d35bf03bc5df66be85cc7257212bd2f2 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.27
+h3-identity-1   | INFO:     172.23.0.5:46038 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ac679a0f092e575a4677fdc8d6e95b40 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=1.82
+h3-identity-1   | INFO:     172.23.0.5:46046 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=795774f0953b932edc62db1c1b39890f method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=1.62
+h3-identity-1   | INFO:     172.23.0.5:46054 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=15f168eb86ff1d9cb21ef3db28eb947e method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.88
+h3-identity-1   | INFO:     172.23.0.6:53368 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2be54b1f432fd417df8a2d1a5b77182d method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.18
+h3-identity-1   | INFO:     172.23.0.6:53382 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f7554d9ac868216d556e125db317d7eb method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.08
+h3-identity-1   | INFO:     172.23.0.6:53386 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=22bd23511e8c44227b12f94602593ec7 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=9.95
+h3-identity-1   | INFO:     172.23.0.6:53392 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a592ea56fb0e07887297f673dda6f213 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=10.36
+h3-identity-1   | INFO:     172.23.0.6:53394 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1239c7ed264b7af4da5341f5b308475c method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=20.97
+h3-identity-1   | INFO:     172.23.0.6:53420 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=550c154eb5ec1ba05e1839acb35df4a9 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=23.12
+h3-identity-1   | INFO:     172.23.0.6:53398 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c48d4592bb7745bf7d32eaafaca686db method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=23.20
+h3-identity-1   | INFO:     172.23.0.6:53404 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     172.23.0.6:53438 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a7739983e09aa0c9b24c590369e70ab4 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=25.46
+h4-ticketing-1  | INFO:     127.0.0.1:43364 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d94620a43b7e4d7190dbbb1ce43edaa0 method=GET path=/health status=200 duration_ms=1.75
+h4-ticketing-1  | INFO:     127.0.0.1:43376 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=bfbafee92531d19a1a61dc9d599a2346 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=28.93
+h4-ticketing-1  | request_id=5c415af4255f4ab09f82cf70c1c1bc79 method=GET path=/health status=200 duration_ms=1.74
+h4-ticketing-1  | INFO:     127.0.0.1:43386 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     172.23.0.6:53426 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=859a81ffb8bc37ae084953e5db26fd5b method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=25.95
+h3-identity-1   | INFO:     172.23.0.6:53450 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d2013fe2601703c16ac5867baa334d45 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=26.02
+h3-identity-1   | INFO:     172.23.0.6:53474 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2c379af2ee009cfc01cd6566ce8769b4 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=28.47
+h3-identity-1   | INFO:     172.23.0.6:53460 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=cd544ecffb197aa2e90e3157c7ed3325 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.94
+h3-identity-1   | INFO:     172.23.0.6:53482 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=3090102402c839ccfc06affd6b3cf49f method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=15.25
+h3-identity-1   | INFO:     172.23.0.6:53494 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5718bdf548f837d01f0a9162781b99fa method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=19.98
+h3-identity-1   | INFO:     172.23.0.6:53486 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f140fca12c81c68471896dee06e58801 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=26.20
+h3-identity-1   | INFO:     172.23.0.6:53502 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b8932f17defcc3bfee35e6e0e526f005 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=24.56
+h3-identity-1   | INFO:     172.23.0.6:53516 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=5cda4815aabb4a3fae934311e7605b1a method=GET path=/health status=200 duration_ms=1.20
+h4-ticketing-1  | INFO:     127.0.0.1:38314 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=63bad77dd02b4d07aa1480a39afea09a method=GET path=/api/v1/me/tickets status=401 duration_ms=1.30
+h4-ticketing-1  | INFO:     172.23.0.8:39994 - "GET /api/v1/me/tickets HTTP/1.1" 401 Unauthorized
+h4-ticketing-1  | request_id=9fe5c660d808735523a73d185e9b5a5f method=GET path=/api/v1/me/tickets status=403 duration_ms=17.31
+h4-ticketing-1  | INFO:     172.23.0.8:39996 - "GET /api/v1/me/tickets HTTP/1.1" 403 Forbidden
+h4-ticketing-1  | request_id=3848b2b27e143bb822746e4be41be6f3 method=POST path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/zones status=404 duration_ms=32.43
+h4-ticketing-1  | INFO:     172.23.0.8:39998 - "POST /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/zones HTTP/1.1" 404 Not Found
+h4-ticketing-1  | request_id=43c68cbc843d3de66ca843737f41a1ff method=POST path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/zones status=404 duration_ms=36.62
+h4-ticketing-1  | INFO:     172.23.0.8:40000 - "POST /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/zones HTTP/1.1" 404 Not Found
+h4-ticketing-1  | request_id=2837acad2c4843893ff3c098322be7f6 method=POST path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/zones status=201 duration_ms=42.56
+h4-ticketing-1  | INFO:     172.23.0.8:40004 - "POST /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/zones HTTP/1.1" 201 Created
+h4-ticketing-1  | request_id=528ae12077983aac138f40b684aeac98 method=POST path=/api/v1/orders status=403 duration_ms=33.21
+h4-ticketing-1  | INFO:     172.23.0.8:40016 - "POST /api/v1/orders HTTP/1.1" 403 Forbidden
+h4-ticketing-1  | request_id=795774f0953b932edc62db1c1b39890f method=PUT path=/api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/provision status=200 duration_ms=3.63
+h4-ticketing-1  | INFO:     172.23.0.5:37688 - "PUT /api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/provision HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=795774f0953b932edc62db1c1b39890f method=POST path=/api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/commands status=200 duration_ms=10.22
+h4-ticketing-1  | INFO:     172.23.0.5:37692 - "POST /api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/commands HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=15f168eb86ff1d9cb21ef3db28eb947e method=POST path=/api/v1/orders status=403 duration_ms=11.26
+h4-ticketing-1  | INFO:     172.23.0.8:40020 - "POST /api/v1/orders HTTP/1.1" 403 Forbidden
+h4-ticketing-1  | request_id=4475932c32dc6701708ced889d52c53f method=POST path=/api/v1/orders status=422 duration_ms=1.26
+h4-ticketing-1  | INFO:     172.23.0.8:40034 - "POST /api/v1/orders HTTP/1.1" 422 Unprocessable Entity
+h4-ticketing-1  | request_id=8a1a6650076d8b98e34ed708f03fcaf7 method=POST path=/api/v1/orders status=422 duration_ms=1.13
+h4-ticketing-1  | INFO:     172.23.0.8:40036 - "POST /api/v1/orders HTTP/1.1" 422 Unprocessable Entity
+h4-ticketing-1  | request_id=25ee39c94584854e67790c5b8f2c0967 method=POST path=/api/v1/orders status=422 duration_ms=1.11
+h4-ticketing-1  | INFO:     172.23.0.8:40048 - "POST /api/v1/orders HTTP/1.1" 422 Unprocessable Entity
+h4-ticketing-1  | request_id=34a2b249d7b12f68800cea9da9dca638 method=POST path=/api/v1/orders status=422 duration_ms=2.35
+h4-ticketing-1  | INFO:     172.23.0.8:40050 - "POST /api/v1/orders HTTP/1.1" 422 Unprocessable Entity
+h4-ticketing-1  | request_id=2be54b1f432fd417df8a2d1a5b77182d method=POST path=/api/v1/orders status=404 duration_ms=31.61
+h4-ticketing-1  | INFO:     172.23.0.8:40064 - "POST /api/v1/orders HTTP/1.1" 404 Not Found
+h4-ticketing-1  | request_id=f7554d9ac868216d556e125db317d7eb method=POST path=/api/v1/orders status=409 duration_ms=40.36
+h4-ticketing-1  | INFO:     172.23.0.8:40066 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=b9c785ab31d1bccea5c0d5ddf8e666ee method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/inventory status=200 duration_ms=15.17
+h4-ticketing-1  | INFO:     172.23.0.8:40074 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=22bd23511e8c44227b12f94602593ec7 method=POST path=/api/v1/orders status=201 duration_ms=103.41
+h4-ticketing-1  | INFO:     172.23.0.8:40112 - "POST /api/v1/orders HTTP/1.1" 201 Created
+h4-ticketing-1  | request_id=86939ed953334b3088c24bcc17d0efe6 method=GET path=/health status=200 duration_ms=1.92
+h4-ticketing-1  | INFO:     127.0.0.1:38316 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a592ea56fb0e07887297f673dda6f213 method=POST path=/api/v1/orders status=200 duration_ms=111.23
+h4-ticketing-1  | INFO:     172.23.0.8:40088 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a7739983e09aa0c9b24c590369e70ab4 method=POST path=/api/v1/orders status=200 duration_ms=105.30
+h4-ticketing-1  | INFO:     172.23.0.8:40180 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2c379af2ee009cfc01cd6566ce8769b4 method=POST path=/api/v1/orders status=200 duration_ms=115.84
+h4-ticketing-1  | INFO:     172.23.0.8:40156 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=bfbafee92531d19a1a61dc9d599a2346 method=POST path=/api/v1/orders status=200 duration_ms=127.30
+h4-ticketing-1  | INFO:     172.23.0.8:40126 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=1239c7ed264b7af4da5341f5b308475c method=POST path=/api/v1/orders status=200 duration_ms=133.02
+h4-ticketing-1  | INFO:     172.23.0.8:40124 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d2013fe2601703c16ac5867baa334d45 method=POST path=/api/v1/orders status=200 duration_ms=134.76
+h4-ticketing-1  | INFO:     172.23.0.8:40166 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=859a81ffb8bc37ae084953e5db26fd5b method=POST path=/api/v1/orders status=200 duration_ms=145.79
+h4-ticketing-1  | INFO:     172.23.0.8:40140 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c48d4592bb7745bf7d32eaafaca686db method=POST path=/api/v1/orders status=200 duration_ms=165.78
+h4-ticketing-1  | INFO:     172.23.0.8:40100 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=550c154eb5ec1ba05e1839acb35df4a9 method=POST path=/api/v1/orders status=200 duration_ms=176.70
+h4-ticketing-1  | INFO:     172.23.0.8:40120 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=dea19c96ffc615ed08e5831b62dc333c method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/inventory status=200 duration_ms=14.96
+h4-ticketing-1  | INFO:     172.23.0.8:40196 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=cd544ecffb197aa2e90e3157c7ed3325 method=POST path=/api/v1/orders status=201 duration_ms=37.84
+h4-ticketing-1  | INFO:     172.23.0.8:40204 - "POST /api/v1/orders HTTP/1.1" 201 Created
+h4-ticketing-1  | request_id=3090102402c839ccfc06affd6b3cf49f method=POST path=/api/v1/orders status=201 duration_ms=75.17
+h4-ticketing-1  | INFO:     172.23.0.8:40238 - "POST /api/v1/orders HTTP/1.1" 201 Created
+h4-ticketing-1  | request_id=5718bdf548f837d01f0a9162781b99fa method=POST path=/api/v1/orders status=409 duration_ms=79.16
+h4-ticketing-1  | INFO:     172.23.0.8:40282 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=bfb462a682cd36516d932ca5d4b85dbe method=POST path=/api/v1/orders status=409 duration_ms=87.17
+h4-ticketing-1  | INFO:     172.23.0.8:40206 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=b8932f17defcc3bfee35e6e0e526f005 method=POST path=/api/v1/orders status=409 duration_ms=91.67
+h4-ticketing-1  | INFO:     172.23.0.8:40302 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=f140fca12c81c68471896dee06e58801 method=POST path=/api/v1/orders status=409 duration_ms=97.95
+h3-identity-1   | request_id=bfb462a682cd36516d932ca5d4b85dbe method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=26.85
+h3-identity-1   | INFO:     172.23.0.6:53506 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5182c89a49c81204a317f24519226d1d method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=35.34
+h3-identity-1   | INFO:     172.23.0.6:53538 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e1123c64e763bd9e947aa4fbe50ac057 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=33.77
+h3-identity-1   | INFO:     172.23.0.6:53554 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=222578f869a1f372393ac6bc4db44297 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=37.44
+h3-identity-1   | INFO:     172.23.0.6:53548 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=255ba13cfd7c0dac8e6f4a97ecd4d551 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=43.72
+h3-identity-1   | INFO:     172.23.0.6:53526 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5e64ad80bcfdd7c6bd2b9821dce2c103 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=41.70
+h3-identity-1   | INFO:     172.23.0.6:53542 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d39b61e98de40cd0ac2278bc1dc5fc0b method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=39.30
+h4-ticketing-1  | INFO:     172.23.0.8:40252 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=e1123c64e763bd9e947aa4fbe50ac057 method=POST path=/api/v1/orders status=409 duration_ms=101.09
+h4-ticketing-1  | INFO:     172.23.0.8:40278 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=222578f869a1f372393ac6bc4db44297 method=POST path=/api/v1/orders status=409 duration_ms=104.92
+h4-ticketing-1  | INFO:     172.23.0.8:40286 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=255ba13cfd7c0dac8e6f4a97ecd4d551 method=POST path=/api/v1/orders status=409 duration_ms=115.08
+h4-ticketing-1  | INFO:     172.23.0.8:40222 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=5182c89a49c81204a317f24519226d1d method=POST path=/api/v1/orders status=409 duration_ms=119.28
+h4-ticketing-1  | INFO:     172.23.0.8:40236 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=d39b61e98de40cd0ac2278bc1dc5fc0b method=POST path=/api/v1/orders status=409 duration_ms=121.11
+h4-ticketing-1  | INFO:     172.23.0.8:40264 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=5e64ad80bcfdd7c6bd2b9821dce2c103 method=POST path=/api/v1/orders status=409 duration_ms=123.65
+h4-ticketing-1  | INFO:     172.23.0.8:40276 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=29c532f6828bbabeb43649c09d17f339 method=POST path=/api/v1/orders status=409 duration_ms=124.97
+h4-ticketing-1  | INFO:     172.23.0.8:40284 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=caf94ad67628fd638a6c1d12c1af6a10 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/inventory status=200 duration_ms=14.49
+h4-ticketing-1  | INFO:     172.23.0.8:40310 - "GET /api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87/inventory HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=9c74fb83b63915b506d3584a9afb548e method=POST path=/api/v1/orders status=409 duration_ms=31.74
+h4-ticketing-1  | INFO:     172.23.0.8:40322 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=4923a4ae53a1dee0a078c3c45007de1e method=GET path=/api/v1/me/tickets status=200 duration_ms=17.25
+h4-ticketing-1  | INFO:     172.23.0.8:40338 - "GET /api/v1/me/tickets?limit=100 HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=4c1917e1400391dc80859fb95c8107fd method=GET path=/api/v1/me/tickets status=200 duration_ms=28.69
+h4-ticketing-1  | INFO:     172.23.0.8:40350 - "GET /api/v1/me/tickets?limit=100 HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=65c4774f82b34c605f352a6ca96c5024 method=POST path=/api/v1/events/d7b62dda-b541-4072-a195-3083610df483/zones status=201 duration_ms=31.93
+h3-identity-1   | INFO:     172.23.0.6:53552 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=29c532f6828bbabeb43649c09d17f339 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=43.08
+h3-identity-1   | INFO:     172.23.0.6:53544 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=602bbab88c6d42d997a731f66e133ca6 method=GET path=/health status=200 duration_ms=1.41
+h3-identity-1   | INFO:     127.0.0.1:41868 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=9c74fb83b63915b506d3584a9afb548e method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.39
+h3-identity-1   | INFO:     172.23.0.6:53562 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4923a4ae53a1dee0a078c3c45007de1e method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=1.84
+h3-identity-1   | INFO:     172.23.0.6:53572 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4c1917e1400391dc80859fb95c8107fd method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.76
+h3-identity-1   | INFO:     172.23.0.6:53576 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=678f8cf436ca86487a8b3aad40b2d924 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.65
+h3-identity-1   | INFO:     172.23.0.5:46058 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=65c4774f82b34c605f352a6ca96c5024 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.75
+h3-identity-1   | INFO:     172.23.0.5:46064 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e333f0e0300d4aa052b1d7b4c391ae6a method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.92
+h3-identity-1   | INFO:     172.23.0.5:46078 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=49de620f1999d506155886b3c4302a50 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.88
+h3-identity-1   | INFO:     172.23.0.5:46086 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1def86a2568aa934abb923b9435f4a25 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.06
+h3-identity-1   | INFO:     172.23.0.6:53584 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5d99383a7e4587be31165aace11f47cf method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.95
+h3-identity-1   | INFO:     172.23.0.6:53590 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f7fb58dca257a6ff1b419255597edac6 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.17
+h3-identity-1   | INFO:     172.23.0.6:53600 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ef3ba246db64488299947d9560127acc method=GET path=/health status=200 duration_ms=1.89
+h3-identity-1   | INFO:     127.0.0.1:41884 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=250527b4443b4b8a90d559641a6fed10 method=GET path=/health status=200 duration_ms=2.16
+h3-identity-1   | INFO:     127.0.0.1:41890 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1689b92090234ac4b7e4067e022e2906 method=GET path=/health status=200 duration_ms=1.71
+h3-identity-1   | INFO:     127.0.0.1:56028 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=d034edc9c7704c82be1a5e0a98520f1a method=GET path=/health status=200 duration_ms=2.93
+h3-identity-1   | INFO:     127.0.0.1:56044 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=dac17536c09248e59348af0e54e9723b method=GET path=/health status=200 duration_ms=1.41
+h3-identity-1   | INFO:     127.0.0.1:56058 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4c4f4b1f9bcd404386290811868728ef method=GET path=/health status=200 duration_ms=1.50
+h3-identity-1   | INFO:     127.0.0.1:35804 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ba004fc1aa5a41ad8329cb082da02358 method=GET path=/health status=200 duration_ms=1.85
+h3-identity-1   | INFO:     127.0.0.1:35810 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=db0fc384be14404f866eb3ea596535d8 method=GET path=/health status=200 duration_ms=1.73
+h3-identity-1   | INFO:     127.0.0.1:35812 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=bb354d4584774e6182b692e4bcf7e880 method=GET path=/health status=200 duration_ms=1.60
+h3-identity-1   | INFO:     127.0.0.1:39746 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=30567b93062a9c10fa087322b0475def method=GET path=/api/v1/auth/me status=401 duration_ms=3.38
+h3-identity-1   | INFO:     172.23.0.8:47328 - "GET /api/v1/auth/me HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=8c6bef936f3753db2fe6f596943bcfe5 method=GET path=/api/v1/internal/auth/introspect status=401 duration_ms=3.57
+h3-identity-1   | INFO:     172.23.0.5:57726 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 401 Unauthorized
+h4-ticketing-1  | INFO:     172.23.0.8:40366 - "POST /api/v1/events/d7b62dda-b541-4072-a195-3083610df483/zones HTTP/1.1" 201 Created
+h4-ticketing-1  | request_id=e333f0e0300d4aa052b1d7b4c391ae6a method=PUT path=/api/v1/internal/sales/gates/d7b62dda-b541-4072-a195-3083610df483/provision status=200 duration_ms=4.82
+h4-ticketing-1  | INFO:     172.23.0.5:37708 - "PUT /api/v1/internal/sales/gates/d7b62dda-b541-4072-a195-3083610df483/provision HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e333f0e0300d4aa052b1d7b4c391ae6a method=POST path=/api/v1/internal/sales/gates/d7b62dda-b541-4072-a195-3083610df483/commands status=200 duration_ms=7.02
+h4-ticketing-1  | INFO:     172.23.0.5:37722 - "POST /api/v1/internal/sales/gates/d7b62dda-b541-4072-a195-3083610df483/commands HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=49de620f1999d506155886b3c4302a50 method=GET path=/api/v1/internal/sales/gates/d7b62dda-b541-4072-a195-3083610df483 status=200 duration_ms=2.51
+h4-ticketing-1  | INFO:     172.23.0.5:37726 - "GET /api/v1/internal/sales/gates/d7b62dda-b541-4072-a195-3083610df483 HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=49de620f1999d506155886b3c4302a50 method=POST path=/api/v1/internal/sales/gates/d7b62dda-b541-4072-a195-3083610df483/close-without-sales status=200 duration_ms=7.58
+h4-ticketing-1  | INFO:     172.23.0.5:37730 - "POST /api/v1/internal/sales/gates/d7b62dda-b541-4072-a195-3083610df483/close-without-sales HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=1def86a2568aa934abb923b9435f4a25 method=POST path=/api/v1/orders status=403 duration_ms=35.06
+h4-ticketing-1  | INFO:     172.23.0.8:40378 - "POST /api/v1/orders HTTP/1.1" 403 Forbidden
+h4-ticketing-1  | request_id=5d99383a7e4587be31165aace11f47cf method=POST path=/api/v1/orders status=409 duration_ms=30.89
+h4-ticketing-1  | INFO:     172.23.0.8:40386 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=f7fb58dca257a6ff1b419255597edac6 method=POST path=/api/v1/orders status=409 duration_ms=24.77
+h4-ticketing-1  | INFO:     172.23.0.8:40394 - "POST /api/v1/orders HTTP/1.1" 409 Conflict
+h4-ticketing-1  | request_id=306813e8340c48e5a6c42efda468cc71 method=GET path=/health status=200 duration_ms=1.27
+h4-ticketing-1  | INFO:     127.0.0.1:38320 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e82e21a53ff94ea7bda3ea4024cd4882 method=GET path=/health status=200 duration_ms=1.75
+h4-ticketing-1  | INFO:     127.0.0.1:38328 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=becbd457415e483ea52988154afdc032 method=GET path=/health status=200 duration_ms=1.52
+h4-ticketing-1  | INFO:     127.0.0.1:42968 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7f4783738aad4876bc35f88d7ff5b45c method=GET path=/health status=200 duration_ms=2.81
+h4-ticketing-1  | INFO:     127.0.0.1:42974 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=46e8972311607843fe4d0531a0c28b35 method=GET path=/api/v1/internal/auth/introspect status=401 duration_ms=3.36
+h3-identity-1   | INFO:     172.23.0.5:57734 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 401 Unauthorized
+h4-ticketing-1  | request_id=2e6d0c3b3e5c4f28968dae8c2804597d method=GET path=/health status=200 duration_ms=1.67
+h4-ticketing-1  | INFO:     127.0.0.1:42990 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ecca51a5f60047f18ac4405ad3e55d21 method=GET path=/health status=200 duration_ms=1.79
+h4-ticketing-1  | INFO:     127.0.0.1:33364 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c5dc0ef5ad8a457da15b488095e217e3 method=GET path=/health status=200 duration_ms=1.53
+h4-ticketing-1  | INFO:     127.0.0.1:33374 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=f27379ac572848eda12b462de818fc65 method=GET path=/health status=200 duration_ms=1.49
+h4-ticketing-1  | INFO:     127.0.0.1:33390 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=fba29448868c4adf86967729229cfd74 method=GET path=/health status=200 duration_ms=1.51
+h4-ticketing-1  | INFO:     127.0.0.1:35384 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=84402330bc7025ae5711203734e25203 method=GET path=/api/v1/me/tickets status=403 duration_ms=16.48
+h4-ticketing-1  | INFO:     172.23.0.8:56504 - "GET /api/v1/me/tickets HTTP/1.1" 403 Forbidden
+h4-ticketing-1  | request_id=0b4272aa7b271017e0df438bccd71f65 method=POST path=/api/v1/orders status=403 duration_ms=16.41
+h4-ticketing-1  | INFO:     172.23.0.8:56508 - "POST /api/v1/orders HTTP/1.1" 403 Forbidden
+h4-ticketing-1  | request_id=5202ea7dd5da4aeb98aa4d7c91fe45b9 method=GET path=/health status=200 duration_ms=1.60
+h4-ticketing-1  | INFO:     127.0.0.1:35400 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d9b8d69dca054838b1792ebe7e8e2cc0 method=GET path=/health status=200 duration_ms=1.51
+h4-ticketing-1  | INFO:     127.0.0.1:35412 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=165638a2b4af4d7c9f376cb1665a62ea method=GET path=/health status=200 duration_ms=1.45
+h4-ticketing-1  | INFO:     127.0.0.1:52246 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=cbaa1687038647f3ac28eef2b646409b method=GET path=/health status=200 duration_ms=1.56
+h4-ticketing-1  | INFO:     127.0.0.1:52250 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=84402330bc7025ae5711203734e25203 method=GET path=/api/v1/internal/auth/introspect status=401 duration_ms=3.11
+h3-identity-1   | INFO:     172.23.0.6:44638 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=0b4272aa7b271017e0df438bccd71f65 method=GET path=/api/v1/internal/auth/introspect status=401 duration_ms=2.87
+h3-identity-1   | INFO:     172.23.0.6:44640 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 401 Unauthorized
+h3-identity-1   | request_id=70e4a3768338449c9f57a27832cefbf8 method=GET path=/health status=200 duration_ms=1.92
+h3-identity-1   | INFO:     127.0.0.1:39758 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4e4577b1afee4a9f8229eb7709ebf6b7 method=GET path=/health status=200 duration_ms=1.70
+h3-identity-1   | INFO:     127.0.0.1:39760 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=41392312f60a436aafac056d5a0f2cd3 method=GET path=/health status=200 duration_ms=1.72
+h3-identity-1   | INFO:     127.0.0.1:41830 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1909849bfad34d429a7cb4440de927dd method=GET path=/health status=200 duration_ms=1.60
+h3-identity-1   | INFO:     127.0.0.1:41840 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=14a564dde8734bc082ace7a96a779260 method=GET path=/health status=200 duration_ms=1.81
+h4-ticketing-1  | request_id=e327a759cf3548e48a24ad074bae54c4 method=GET path=/health status=200 duration_ms=1.96
+h4-ticketing-1  | INFO:     127.0.0.1:52258 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e922944ff633416eb205b6c4c3b35628 method=GET path=/health status=200 duration_ms=1.87
+h4-ticketing-1  | INFO:     127.0.0.1:40362 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=50cbc13ecfbf43ea921676f0ffd83a46 method=GET path=/health status=200 duration_ms=1.97
+h4-ticketing-1  | INFO:     127.0.0.1:40366 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=215cf0efc73440c6b02f73177aacc660 method=GET path=/health status=200 duration_ms=1.55
+h4-ticketing-1  | INFO:     127.0.0.1:40368 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2d52d90f332a4b409ffe7b09f1da44af method=GET path=/health status=200 duration_ms=1.28
+h4-ticketing-1  | INFO:     127.0.0.1:40384 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e00a9c586fdf461b8d2e81d95e32b4d3 method=GET path=/health status=200 duration_ms=1.56
+h4-ticketing-1  | INFO:     127.0.0.1:40324 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d93bfb8dbed64ca8bf86fdbeaf55e2a8 method=GET path=/health status=200 duration_ms=1.82
+h4-ticketing-1  | INFO:     127.0.0.1:40330 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2eda2a45312940a586583b85ae48b5d8 method=GET path=/health status=200 duration_ms=1.64
+h3-identity-1   | INFO:     127.0.0.1:41848 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e955e61cf3b145289b0b755d1e587d41 method=GET path=/health status=200 duration_ms=1.71
+h3-identity-1   | INFO:     127.0.0.1:50606 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a73153b71f604ad7b6296daee80d755a method=GET path=/health status=200 duration_ms=1.05
+h3-identity-1   | INFO:     127.0.0.1:50618 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=67e062995be847fe9f234b3883ca1750 method=GET path=/health status=200 duration_ms=1.68
+h3-identity-1   | INFO:     127.0.0.1:50632 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=598255cf46ce4ffeb8d412617f270509 method=GET path=/health status=200 duration_ms=1.39
+h3-identity-1   | INFO:     127.0.0.1:50648 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=5ff2b3dd822540f083f7ae259ae8763a method=GET path=/health status=200 duration_ms=1.54
+h3-identity-1   | INFO:     127.0.0.1:49882 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=7d104acf7ab94e9c8fd24fa47cb307d7 method=GET path=/health status=200 duration_ms=1.61
+h3-identity-1   | INFO:     127.0.0.1:49898 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:40334 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d89272397cae4c5eacd2299eddbe19c3 method=GET path=/health status=200 duration_ms=1.60
+h4-ticketing-1  | INFO:     127.0.0.1:42996 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=438435ba7e52472a9c6c614bdeb693e9 method=GET path=/health status=200 duration_ms=1.72
+h4-ticketing-1  | INFO:     127.0.0.1:43006 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=719b9a916197416fa6580d49fedfdf8d method=GET path=/health status=200 duration_ms=1.07
+h4-ticketing-1  | INFO:     127.0.0.1:43012 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=02a291a37356450a8263c683413c87d8 method=GET path=/health status=200 duration_ms=1.75
+h4-ticketing-1  | INFO:     127.0.0.1:43488 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=f791e168c66f4c2ebaff6589dfdcf4e8 method=GET path=/health status=200 duration_ms=1.73
+h4-ticketing-1  | INFO:     127.0.0.1:43490 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=91508aa30de64d44ada38c27e52cef88 method=GET path=/health status=200 duration_ms=2.04
+h4-ticketing-1  | INFO:     127.0.0.1:43496 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=24eeb629cc1a487fa049e60539eee129 method=GET path=/health status=200 duration_ms=1.52
+h3-identity-1   | INFO:     127.0.0.1:49908 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=fbd3b10644fa409ea47383b1444f5c15 method=GET path=/health status=200 duration_ms=1.49
+h3-identity-1   | INFO:     127.0.0.1:39814 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=3759274742d74d29bf2cc3e6b9b92085 method=GET path=/health status=200 duration_ms=1.93
+h3-identity-1   | INFO:     127.0.0.1:39828 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b70e0a0317574ccea9b7120e829336ee method=GET path=/health status=200 duration_ms=1.72
+h3-identity-1   | INFO:     127.0.0.1:39834 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=99b193784ee54787ae57d7ff426b4223 method=GET path=/health status=200 duration_ms=2.04
+h3-identity-1   | INFO:     127.0.0.1:57934 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=087786a3416846bab29db7d77a18252a method=GET path=/health status=200 duration_ms=1.77
+h3-identity-1   | INFO:     127.0.0.1:57948 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=9b121f4cfafd48629204c25fd5a74208 method=GET path=/health status=200 duration_ms=1.75
+h3-identity-1   | INFO:     127.0.0.1:57962 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=9937d3607d914636a3723e6fd06899a5 method=GET path=/health status=200 duration_ms=1.52
+h3-identity-1   | INFO:     127.0.0.1:34144 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c322bd1b7db44805aaad917a2b1e12c8 method=GET path=/health status=200 duration_ms=2.15
+h3-identity-1   | INFO:     127.0.0.1:34146 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=bd9a45b86cc34902a2f493afa2ca904b method=GET path=/health status=200 duration_ms=1.91
+h3-identity-1   | INFO:     127.0.0.1:34154 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=042b87b348484938875d4d5be09a2b81 method=GET path=/health status=200 duration_ms=1.49
+h3-identity-1   | INFO:     127.0.0.1:51000 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f6e147f6ae184b78a5633ff0cee5dafe method=GET path=/health status=200 duration_ms=1.60
+h3-identity-1   | INFO:     127.0.0.1:51004 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=11d5bac212ce43c6a36548db1133a46e method=GET path=/health status=200 duration_ms=1.67
+h4-ticketing-1  | INFO:     127.0.0.1:38474 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=84167c277921487f93b0d2e156c43690 method=GET path=/health status=200 duration_ms=1.69
+h4-ticketing-1  | INFO:     127.0.0.1:38484 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=80760d75f3e847578dc5673171a4e7dc method=GET path=/health status=200 duration_ms=1.77
+h4-ticketing-1  | INFO:     127.0.0.1:38498 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=9ee0381349f2413b83d99cd46f14272d method=GET path=/health status=200 duration_ms=1.71
+h4-ticketing-1  | INFO:     127.0.0.1:38514 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=50c4de154ce9480aab6eb9149b0c0b73 method=GET path=/health status=200 duration_ms=1.31
+h4-ticketing-1  | INFO:     127.0.0.1:36546 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=b50c3d2615234448beafa51d003a4c11 method=GET path=/health status=200 duration_ms=1.59
+h4-ticketing-1  | INFO:     127.0.0.1:36556 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=85154e16edbb472881de1635a708833d method=GET path=/health status=200 duration_ms=1.68
+h4-ticketing-1  | INFO:     127.0.0.1:36558 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=ba5e65adf4604f64938558a919bca5d1 method=GET path=/health status=200 duration_ms=1.78
+h4-ticketing-1  | INFO:     127.0.0.1:43022 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=0e731e586c5d71e205740111608f0a25 method=POST path=/api/v1/orders status=503 duration_ms=63.80
+h4-ticketing-1  | INFO:     172.23.0.8:47646 - "POST /api/v1/orders HTTP/1.1" 503 Service Unavailable
+h4-ticketing-1  | request_id=e209414f64dad0c18f056ce5deb4bb1b method=POST path=/api/v1/orders status=200 duration_ms=35.32
+h4-ticketing-1  | INFO:     172.23.0.8:47654 - "POST /api/v1/orders HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=c640974fcf02e27ff01ac8ff82379025 method=GET path=/api/v1/me/tickets status=200 duration_ms=22.03
+h4-ticketing-1  | INFO:     172.23.0.8:47660 - "GET /api/v1/me/tickets HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=0ea21311fe894c8a923a5859e75f4111 method=GET path=/health status=200 duration_ms=1.85
+h4-ticketing-1  | INFO:     127.0.0.1:43028 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=33c6bcd091774c06ad57fab30fede44e method=GET path=/health status=200 duration_ms=1.71
+h4-ticketing-1  | INFO:     127.0.0.1:43032 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=8b923397ae454d40b6bb5961f16946e6 method=GET path=/health status=200 duration_ms=1.76
+h4-ticketing-1  | INFO:     127.0.0.1:35056 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a342276c299d4ac594af633ce6746e09 method=GET path=/health status=200 duration_ms=1.27
+h4-ticketing-1  | INFO:     127.0.0.1:35066 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e2d411bdb8dd44c68db7b83d2fe39f1d method=GET path=/health status=200 duration_ms=1.70
+h4-ticketing-1  | INFO:     127.0.0.1:35080 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e72373d0367841b8be6194457b9405d7 method=GET path=/health status=200 duration_ms=1.78
+h4-ticketing-1  | INFO:     127.0.0.1:39078 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d61ffcf5e4d146febaa9cc6f4fe7c613 method=GET path=/health status=200 duration_ms=1.65
+h4-ticketing-1  | INFO:     127.0.0.1:39084 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=bab2b8d476014b05b9f2bcc4a9284d19 method=GET path=/health status=200 duration_ms=1.66
+h4-ticketing-1  | INFO:     127.0.0.1:39100 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=dc738cc0805945e9a97416f2169a7b4e method=GET path=/health status=200 duration_ms=1.74
+h4-ticketing-1  | INFO:     127.0.0.1:55228 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e02b068436824cee9b9113bc1c0e5bc3 method=GET path=/health status=200 duration_ms=1.54
+h3-identity-1   | request_id=3b1186de7e9b4ed6923222eae073acee method=GET path=/health status=200 duration_ms=1.61
+h3-identity-1   | INFO:     127.0.0.1:51018 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b76c529b72254463b6efd8f7d60a4212 method=GET path=/health status=200 duration_ms=1.71
+h3-identity-1   | INFO:     127.0.0.1:51032 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=92737900f538438c9e6da6d1d142c6fd method=GET path=/health status=200 duration_ms=1.37
+h3-identity-1   | INFO:     127.0.0.1:55986 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | INFO:     127.0.0.1:55236 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=33ac17e52a95e7af54f8ec14e24be7f6 method=POST path=/api/v1/auth/login status=200 duration_ms=83.12
+h3-identity-1   | INFO:     172.23.0.8:34332 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=0e731e586c5d71e205740111608f0a25 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.87
+h3-identity-1   | INFO:     172.23.0.6:53166 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e209414f64dad0c18f056ce5deb4bb1b method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.05
+h3-identity-1   | INFO:     172.23.0.6:53182 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c640974fcf02e27ff01ac8ff82379025 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.64
+h3-identity-1   | INFO:     172.23.0.6:53190 - "GET /api/v1/internal/auth/introspect HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8c4f3bf811b548298ae6bfe5f74ed01f method=GET path=/health status=200 duration_ms=1.32
+h3-identity-1   | INFO:     127.0.0.1:55994 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=bfdf4d69ebfa4bc3acdc28a5f14d0caf method=GET path=/health status=200 duration_ms=1.35
+h3-identity-1   | INFO:     127.0.0.1:55996 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e7b5be01319e44cfbc10a3228afdcd84 method=GET path=/health status=200 duration_ms=1.31
+h3-identity-1   | INFO:     127.0.0.1:48696 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=32989407b2ab40a5a5f61bd5364578be method=GET path=/health status=200 duration_ms=1.32
+h4-ticketing-1  | request_id=6a6b40feb9b843b184b20ab520c1b734 method=GET path=/health status=200 duration_ms=1.97
+h4-ticketing-1  | INFO:     127.0.0.1:55248 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=414fa4203cae44c7917e890faa73fcf0 method=GET path=/health status=200 duration_ms=1.83
+h4-ticketing-1  | INFO:     127.0.0.1:55262 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a73d22bfcbfc4ca0b5d7c45b677bf7c1 method=GET path=/health status=200 duration_ms=1.57
+h4-ticketing-1  | INFO:     127.0.0.1:39746 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=f916870a3d504b8383831755b377ffb1 method=GET path=/health status=200 duration_ms=1.94
+h4-ticketing-1  | INFO:     127.0.0.1:39750 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7fb3825b04344aecbc4c9f1aa5913aa6 method=GET path=/health status=200 duration_ms=1.92
+h4-ticketing-1  | INFO:     127.0.0.1:39756 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=01703b5da710485f9a9e91580a75859d method=GET path=/health status=200 duration_ms=1.90
+h4-ticketing-1  | INFO:     127.0.0.1:43688 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=1f3e3c81ff124c14a58d98daff056577 method=GET path=/health status=200 duration_ms=2.12
+h4-ticketing-1  | INFO:     127.0.0.1:43702 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=2d0dfd697c244615849df609a2e12b83 method=GET path=/health status=200 duration_ms=2.07
+h4-ticketing-1  | INFO:     127.0.0.1:43706 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=8445e84730db4a79b451cc2bea25e406 method=GET path=/health status=200 duration_ms=1.55
+h4-ticketing-1  | INFO:     127.0.0.1:39020 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=800c92734c5b4012bbedc16fd2273493 method=GET path=/health status=200 duration_ms=1.25
+h4-ticketing-1  | INFO:     127.0.0.1:39036 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=008f955ec7f64960ab378ac1137f3617 method=GET path=/health status=200 duration_ms=1.63
+h4-ticketing-1  | INFO:     127.0.0.1:39040 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=771d56da495c4e2e9195bf9cc56d64a8 method=GET path=/health status=200 duration_ms=1.53
+h4-ticketing-1  | INFO:     127.0.0.1:60130 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=153b3c10775b4190a6f211509860e267 method=GET path=/health status=200 duration_ms=1.96
+h4-ticketing-1  | INFO:     127.0.0.1:60146 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=20afe67486574a56a4bd78b508ef5e47 method=GET path=/health status=200 duration_ms=1.36
+h4-ticketing-1  | INFO:     127.0.0.1:60150 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=fa603c65179044918f4e81459b64df28 method=GET path=/health status=200 duration_ms=1.74
+h4-ticketing-1  | INFO:     127.0.0.1:59866 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7d6e4c699b1645f8bf5fb6858c9e69d7 method=GET path=/health status=200 duration_ms=1.64
+h4-ticketing-1  | INFO:     127.0.0.1:59872 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=bc41cee183d34b93aa374183335c72a5 method=GET path=/health status=200 duration_ms=1.47
+h4-ticketing-1  | INFO:     127.0.0.1:59880 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=1209744a16f54612bb196116c21aa181 method=GET path=/health status=200 duration_ms=1.72
+h4-ticketing-1  | INFO:     127.0.0.1:59882 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=e7d4ef1abd2a44cea4bb6d12b57a2652 method=GET path=/health status=200 duration_ms=1.42
+h4-ticketing-1  | INFO:     127.0.0.1:51184 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=36301ded4f6c42309d46e0d8381a92a6 method=GET path=/health status=200 duration_ms=1.74
+h4-ticketing-1  | INFO:     127.0.0.1:51192 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=f821e46ba36347148a07776af7bfe067 method=GET path=/health status=200 duration_ms=1.99
+h4-ticketing-1  | INFO:     127.0.0.1:51194 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=4964f719036842ff9b49980322188535 method=GET path=/health status=200 duration_ms=1.73
+h4-ticketing-1  | INFO:     127.0.0.1:54582 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d830e9c2b83f4956ae5c168883c5728d method=GET path=/health status=200 duration_ms=1.60
+h4-ticketing-1  | INFO:     127.0.0.1:54594 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:48712 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4977a2e6af3f4c7daefc8653f4b302a0 method=GET path=/health status=200 duration_ms=1.63
+h3-identity-1   | INFO:     127.0.0.1:48718 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=249e71f6e5734d82991a236933fb037e method=GET path=/health status=200 duration_ms=1.81
+h3-identity-1   | INFO:     127.0.0.1:33626 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=89269956473d470cafd81e84c64cf175 method=GET path=/health status=200 duration_ms=1.64
+h3-identity-1   | INFO:     127.0.0.1:33634 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=3343c27291e4c0360468c1c9a620529b method=POST path=/api/v1/auth/register status=201 duration_ms=88.56
+h3-identity-1   | INFO:     172.23.0.8:36318 - "POST /api/v1/auth/register HTTP/1.1" 201 Created
+h3-identity-1   | request_id=bd9f476ee6dd4b1281288530325a29dd method=GET path=/health status=200 duration_ms=1.25
+h3-identity-1   | INFO:     127.0.0.1:33644 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=80d5d92e3c882d5d12f06396f17ca573 method=POST path=/api/v1/auth/login status=200 duration_ms=86.41
+h3-identity-1   | INFO:     172.23.0.8:36324 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=638f5a422f87e82cda55fa9c4220c691 method=GET path=/api/v1/auth/me status=200 duration_ms=2.93
+h3-identity-1   | INFO:     172.23.0.8:36338 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4100c21971c1a16955168ee4c0057e54 method=PATCH path=/api/v1/admin/users/5b52313b-cff1-48cd-9187-17c28115cc5f/role status=200 duration_ms=6.68
+h3-identity-1   | INFO:     172.23.0.8:36354 - "PATCH /api/v1/admin/users/5b52313b-cff1-48cd-9187-17c28115cc5f/role HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1839ad22b0e5ac5a8cb4d385e7ba758e method=POST path=/api/v1/auth/login status=200 duration_ms=86.07
+h3-identity-1   | INFO:     172.23.0.8:36360 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f4333912cf768769e39850ec78b75e06 method=GET path=/api/v1/auth/me status=200 duration_ms=3.02
+h3-identity-1   | INFO:     172.23.0.8:36372 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b1bfe00f8b5449198fdd16b86449f83a method=GET path=/health status=200 duration_ms=2.02
+h3-identity-1   | INFO:     127.0.0.1:41980 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=61b02e7cf1544f8db3b705e273e3cede method=GET path=/health status=200 duration_ms=1.79
+h3-identity-1   | INFO:     127.0.0.1:41984 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8b0e4443436c42e282a6fef2d4f176be method=GET path=/health status=200 duration_ms=1.59
+h3-identity-1   | INFO:     127.0.0.1:41996 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=0e7e7bf86dfd41fcaf34464c39b04eed method=GET path=/health status=200 duration_ms=2.08
+h4-ticketing-1  | INFO:     127.0.0.1:54596 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=afe35911d677464f9e3e3218d9f17f62 method=GET path=/health status=200 duration_ms=1.55
+h3-identity-1   | INFO:     127.0.0.1:35418 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2f64af6ae879434e8a2dea1f30f35a12 method=GET path=/health status=200 duration_ms=1.84
+h3-identity-1   | INFO:     127.0.0.1:35420 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=9e4ef3ec87fd4ed8afa1c453b176e614 method=GET path=/health status=200 duration_ms=1.56
+h3-identity-1   | INFO:     127.0.0.1:35428 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=b0cce1659f2c4ab8aebc162bb2559b43 method=GET path=/health status=200 duration_ms=1.35
+h3-identity-1   | INFO:     127.0.0.1:35438 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=010ef6b7603f460d9c231c3dc50f997a method=GET path=/health status=200 duration_ms=1.57
+h3-identity-1   | INFO:     127.0.0.1:54114 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=911de48a5a1e4e5882790bad30a95511 method=GET path=/health status=200 duration_ms=1.89
+h3-identity-1   | INFO:     127.0.0.1:54128 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ed4036e62d584ee39767a3aae886f3a1 method=GET path=/health status=200 duration_ms=1.41
+h4-ticketing-1  | request_id=d68f0d8432fc43c1a01f7553dc7495b0 method=GET path=/health status=200 duration_ms=1.98
+h4-ticketing-1  | INFO:     127.0.0.1:38554 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7070952a59fe41bc9bfa654b00340b7e method=GET path=/health status=200 duration_ms=1.89
+h4-ticketing-1  | INFO:     127.0.0.1:38556 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=cd7d7971692d4de0a1f87e6792edff1d method=GET path=/health status=200 duration_ms=1.71
+h4-ticketing-1  | INFO:     127.0.0.1:38570 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7ee2a3caffe944d1ae0e981cc01e1715 method=GET path=/health status=200 duration_ms=1.95
+h4-ticketing-1  | INFO:     127.0.0.1:37838 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=d70c2aa940094a7a8b81f8539016e470 method=GET path=/health status=200 duration_ms=1.73
+h4-ticketing-1  | INFO:     127.0.0.1:37846 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=a3c1e8b8934040f1a030f4b2e9c2ac6e method=GET path=/health status=200 duration_ms=1.82
+h4-ticketing-1  | INFO:     127.0.0.1:37848 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=188a934311fa47da88a27481018c6ee0 method=GET path=/health status=200 duration_ms=2.11
+h4-ticketing-1  | INFO:     127.0.0.1:46800 - "GET /health HTTP/1.1" 200 OK
+h4-ticketing-1  | request_id=7e6e959cdbef4308bf6ec6a4b0941940 method=GET path=/health status=200 duration_ms=1.87
+h4-ticketing-1  | INFO:     127.0.0.1:46812 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | INFO:     127.0.0.1:54140 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c6c3c8d83caf4224aa745ca08a33c53c method=GET path=/health status=200 duration_ms=1.43
+h3-identity-1   | INFO:     127.0.0.1:41914 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8d119a11a2c84260b710f8264774bfbd method=GET path=/health status=200 duration_ms=1.33
+h3-identity-1   | INFO:     127.0.0.1:41916 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e7eaf19a87f5460a98e6700da8a2f590 method=GET path=/health status=200 duration_ms=1.73
+h3-identity-1   | INFO:     127.0.0.1:41922 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=8fc08c324e2d4a6ea89a6a2e73a71004 method=GET path=/health status=200 duration_ms=1.31
+h3-identity-1   | INFO:     127.0.0.1:51334 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2668c5c0fcab4d2992e796cc1c35e2ec method=GET path=/health status=200 duration_ms=1.70
+h3-identity-1   | INFO:     127.0.0.1:51348 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f8e8f76996bb46f1943fb9619a2bf64a method=GET path=/health status=200 duration_ms=1.72
+h3-identity-1   | INFO:     127.0.0.1:51358 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=c38befc8de0e4895bca6b8595b50b43a method=GET path=/health status=200 duration_ms=1.35
+h3-identity-1   | INFO:     127.0.0.1:36214 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=1e651de2120249e385bb8b6c2245d4c1 method=GET path=/health status=200 duration_ms=1.53
+h3-identity-1   | INFO:     127.0.0.1:36224 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=110895bb0720445b8b28bb5a65a55f92 method=GET path=/health status=200 duration_ms=1.74
+h3-identity-1   | INFO:     127.0.0.1:36230 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=f37c77478f6545f19b190e0ac43d1696 method=GET path=/health status=200 duration_ms=1.52
+h3-identity-1   | INFO:     127.0.0.1:36238 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=4a05d83d253e465283199f45485104ca method=GET path=/health status=200 duration_ms=1.42
+h3-identity-1   | INFO:     127.0.0.1:34426 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ec31db9462b54114a7d602490587817d method=GET path=/health status=200 duration_ms=1.73
+h3-identity-1   | INFO:     127.0.0.1:34440 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2b6ee82ff11640bb8599ccd55c834c96 method=GET path=/health status=200 duration_ms=1.66
+h3-identity-1   | INFO:     127.0.0.1:34444 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=623b361a72aa4731a703225893b00820 method=GET path=/health status=200 duration_ms=1.85
+h3-identity-1   | INFO:     127.0.0.1:54142 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=94bd5ffa7ae1426aae307bdfec7cf3b8 method=GET path=/health status=200 duration_ms=1.77
+h3-identity-1   | INFO:     127.0.0.1:54156 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e548f50ef29f4c5cbb49d6ceb1d545d3 method=GET path=/health status=200 duration_ms=1.58
+h3-identity-1   | INFO:     127.0.0.1:54168 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=3ec6c6dc6f13474280d65dbdd032a71e method=GET path=/health status=200 duration_ms=1.10
+h3-identity-1   | INFO:     127.0.0.1:34132 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=28a4a439a5de483b9b466fc4bfc2bfe2 method=GET path=/health status=200 duration_ms=1.60
+h3-identity-1   | INFO:     127.0.0.1:34140 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=2289614c045a4ff097c7e097b68ea0dd method=GET path=/health status=200 duration_ms=1.66
+h3-identity-1   | INFO:     127.0.0.1:34144 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=87f9bb0fe51e43a6b63bf7ab839f3e38 method=GET path=/health status=200 duration_ms=1.79
+h3-identity-1   | INFO:     127.0.0.1:38934 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=e48210d59c7f4374807a37d3b261cd03 method=GET path=/health status=200 duration_ms=1.30
+h3-identity-1   | INFO:     127.0.0.1:38936 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=a5517e076b1248bb860241e0dd546c08 method=GET path=/health status=200 duration_ms=1.56
+h3-identity-1   | INFO:     127.0.0.1:38942 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=ce164caeb90e4627b01f0bd6c9f67507 method=GET path=/health status=200 duration_ms=1.45
+h3-identity-1   | INFO:     127.0.0.1:46734 - "GET /health HTTP/1.1" 200 OK
+h3-identity-1   | request_id=68e586e0716b42dca080b0fdc6c06b97 method=GET path=/health status=200 duration_ms=1.56
+h3-identity-1   | INFO:     127.0.0.1:46748 - "GET /health HTTP/1.1" 200 OK

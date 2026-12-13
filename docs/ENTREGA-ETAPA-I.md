@@ -55,7 +55,7 @@ La evidencia corresponde a pruebas manuales realizadas por el equipo en su máqu
 - Mensajes de validación de fechas más claros antes del POST.
 - Mostrar inventario configurado en la vista de organizador y confirmar la publicación de un evento sin zonas.
 - Mejorar presentación, navegación y estados de stock agotado de la UI.
-- Completar archivado OpenSpec de changes aprobados con la herramienta CLI y revisar la anomalía histórica de `project-bootstrap` en validación global.
+- Completar archivado OpenSpec de changes aprobados con la herramienta CLI y revisar la anomalía histórica de `project-bootstrap` en validación global. **Hecho el 2026-12-04** ([PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)): 22 changes archivados; `project-bootstrap` resuelto con `skip_specs`.
 - Registrar las capturas originales de UAT en un soporte compartido del equipo si la cátedra exige anexos.
 
 **Alcance aprobado para la primera entrega:** backend/API, mockups, frontend funcional de prueba, roles, eventos, zonas y compra simulada segura. Etapas II y III permanecen excluidas.

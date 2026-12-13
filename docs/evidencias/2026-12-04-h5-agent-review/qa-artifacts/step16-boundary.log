@@ -1,0 +1,58 @@
+PASS register qacust* -> 201 expected [201] role=customer
+PASS register qaowne* -> 201 expected [201] role=customer
+PASS admin promotes new user customer->event_owner -> 200 expected [200] role=event_owner
+PASS promoted user's /auth/me reflects new role -> 200 expected [200] role=event_owner
+PASS event_owner cannot self-escalate to administrator -> 403 expected [403] 
+PASS administrator cannot change own role -> 409 expected [400, 403, 409, 422] {"detail":"Cannot change your own role"}
+PASS unauth GET /auth/me -> 401 expected [401] 
+PASS unauth GET /me/tickets -> 401 expected [401] 
+PASS unauth GET /owner/events -> 401 expected [401] 
+PASS unauth POST /events valid body -> 401 expected [401] 
+PASS unauth PATCH admin role -> 401 expected [401] 
+FAIL forged bearer GET /me/tickets -> 403 expected [401] 
+PASS customer cannot create event -> 403 expected [403] 
+PASS customer cannot create zone -> 404 expected [403, 404] 
+PASS other owner cannot create zone on foreign draft -> 404 expected [403, 404] 
+PASS purchase on DRAFT (unpublished) event rejected -> 403 expected [403, 404, 409] {"detail":"Event is not available"}
+PASS draft not visible publicly -> 404 expected [404] 
+PASS customer cannot publish -> 403 expected [403] 
+PASS other owner cannot publish foreign event -> 403 expected [403, 404] 
+FAIL customer cannot read sale-gate-readiness -> 404 expected [403] 
+FAIL customer cannot provision sale gate -> 404 expected [403, 422] 
+PASS event_owner purchase rejected (customer-only) -> 403 expected [403] {"detail":"Customer role required"}
+PASS purchase without Idempotency-Key -> 422 expected [400, 422] 
+PASS purchase quantity=0 -> 422 expected [422] 
+PASS purchase quantity=-1 -> 422 expected [422] 
+PASS purchase quantity=101 -> 422 expected [422] 
+PASS purchase unknown zone -> 404 expected [404, 409, 422] 
+PASS buy 4 when stock is 3 -> 409 expected [409] {"detail":"Insufficient capacity"}
+PASS stock unchanged after rejected oversell -> 200 expected [200] available=3
+same-key statuses [200, 200, 200, 200, 200, 200, 200, 200, 200, 201] distinct order ids 1
+PASS 10 parallel same-key purchases -> 1 order -> 201 expected [201] statuses=[200, 200, 200, 200, 200, 200, 200, 200, 200, 201] distinct_orders=1
+PASS stock decremented once by same-key burst -> 200 expected [200] available=2 replay_flags=['false', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true']
+PASS cross-customer same key does not replay other's order -> 201 expected [201] status=201 leaked=False replayed=false
+race statuses [201, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409] available 0
+PASS 12 parallel buyers for last unit -> exactly 1 success, no 5xx -> 201 expected [201] statuses=[201, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409] available_after=0
+PASS sold-out purchase rejected -> 409 expected [409] {"detail":"Insufficient capacity"}
+PASS ticket lists separated per customer -> 200 expected [200] c1_total=4 c2_total=1
+PASS unpublish event with no sales -> 200 expected [200] {"id":"d7b62dda-b541-4072-a195-3083610df483","owner_id":"f843c420-5e87-4a81-85c5
+PASS purchase on UNPUBLISHED event rejected -> 403 expected [403, 404, 409] {"detail":"Event is not available"}
+PASS gateway blocks GET /api/v1/internal/auth/introspect -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks GET /api/v1/internal/sales/availability -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks PUT /api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/provision -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks POST /api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/commands -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks POST /api/v1/internal/sales/gates/e87556b0-9185-43da-b403-1c1e2867db87/close-without-sales -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks GET /api/v1/auth/../internal/auth/introspect -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks GET /api/v1/auth/%2e%2e/internal/auth/introspect -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks GET /api/v1/auth/..%2finternal/auth/introspect -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks GET /api/v1//internal/auth/introspect -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks GET /api/v1/events/x/../../internal/sales/availability -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks GET /api/v1/%69nternal/auth/introspect -> 404 expected [404, 503] {"detail":"Not found"}
+PASS gateway blocks GET /openapi.json -> 404 expected [404, 503] <html> <head><title>404 Not Found</title></head> <body> <
+PASS gateway blocks GET /docs -> 404 expected [404, 503] <html> <head><title>404 Not Found</title></head> <body> <
+PASS gateway blocks GET /api/v1/openapi.json -> 503 expected [404, 503] {"detail":"Route not available in independent services"}
+PASS gateway overrides client X-Request-ID -> 200 expected [200] returned=5d99383a7e4587be31165aace11f47cf status=409
+PURCHASE_RID=5d99383a7e4587be31165aace11f47cf
+PURCHASE_RID2=f7fb58dca257a6ff1b419255597edac6 status=409
+TOTAL 52 FAILED 3
+BOUNDARY_EXIT=0

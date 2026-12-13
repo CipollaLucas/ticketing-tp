@@ -1,0 +1,5 @@
+GET /api/v1/auth/me forged-bearer -> 401 {"detail":"Invalid or expired credentials"}
+GET /api/v1/owner/events forged-bearer -> 401 {"detail":"Invalid or expired credentials"}
+POST /api/v1/events forged-bearer -> 401 {"detail":"Invalid or expired credentials"}
+GET /api/v1/me/tickets forged-bearer -> 403 {"detail":"Invalid or revoked Identity session"}
+POST /api/v1/orders forged-bearer -> 403 {"detail":"Invalid or revoked Identity session"}

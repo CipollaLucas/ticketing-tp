@@ -1,5 +1,47 @@
 schema: spec-driven
+
 context: |
-  Trabajo final de Tópicos II 2026. Plataforma de ticketing con tres roles y etapas incrementales.
-  Stack: FastAPI, React, PostgreSQL y Docker.
-  Equipo: 3 personas. Requiere CI y documentación trazable.
+  Academic final project for Tópicos de Ingeniería de Software II (2026): a ticketing
+  platform with three roles (customer, event_owner, administrator), delivered in
+  incremental stages (Stage I core; Stage II recommendations and cache; Stage III
+  scalability). Team of three people. CI and traceable documentation are required.
+  Tech stack:
+  - Backend: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, PostgreSQL 16.
+  - Frontend: React 19, Vite, TypeScript, Vitest.
+  - Quality: pytest, Ruff, mypy, ESLint; GitHub Actions CI.
+  - Docker Compose for everything that can be containerized, databases included.
+  Architecture:
+  - Legacy modular monolith (backend/, with a hexagonal ticketing core) is the default
+    local runtime.
+  - H5 microservices: Identity, Events and Ticketing (services/), each with its own
+    PostgreSQL database, behind an NGINX gateway (gateway/). They run in disposable UAT
+    environments; production cutover is NO-GO.
+  - Architecture decisions are recorded in docs/ADR-*.md.
+  Git workflow (see AGENTS.md):
+  - One branch per change, prefixed with its Conventional Commit type
+    (feat/, fix/, chore/, docs/, test/, refactor/).
+  - No direct commits, pushes or merges to main; changes land through a reviewed
+    pull request with green CI.
+  - Never invent test status; record actual results.
+  Language:
+  - The team writes in Spanish. From 2026-12-04, OpenSpec artifacts (proposal, specs,
+    design, tasks), code, code comments and commit messages are written in English.
+    Artifacts created before that date keep their original language.
+
+rules:
+  proposal:
+    - Include rollback plan
+  specs:
+    - Use Given/When/Then format for scenarios
+  design:
+    - Include sequence diagrams for complex flows
+
+operations:
+  archive:
+    guidance:
+      - Archive on the change's own branch, never on main, as the final commit of the pull request that completes the change, after review approval and green CI.
+      - Before archiving, check each task with a link to its evidence, or move it to a "## Descoped / deferred" section as a plain bullet with reason and link; never check undone work.
+      - Start every new-capability delta with a "## Purpose" so the archived main spec does not keep the TBD placeholder.
+      - Run `openspec validate --all --strict` and `openspec validate --archived` before committing the archive.
+      - Push with `git push -u origin <branch>` and open the pull request with `gh pr create --base main`; if the branch already has an open pull request, do not create another one.
+      - Squash-merge so main receives a single commit with the work, the synced specs and the archive.

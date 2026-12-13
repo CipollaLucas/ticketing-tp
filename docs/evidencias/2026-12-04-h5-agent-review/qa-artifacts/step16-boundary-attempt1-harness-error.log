@@ -1,0 +1,13 @@
+FAIL register qacust* -> 422 expected [201] {"detail":[{"loc":["body","display_name"],"msg":"Field required","type":"missing
+FAIL register qaowne* -> 422 expected [201] {"detail":[{"loc":["body","display_name"],"msg":"Field required","type":"missing
+Traceback (most recent call last):
+  File "/tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-tools/boundary.py", line 182, in <module>
+    main()
+  File "/tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-tools/boundary.py", line 47, in main
+    customer2, owner2 = login(u2), login(u3)
+                        ^^^^^^^^^
+  File "/tmp/claude-1000/s/932520922685/scratchpad/h5-review/qa-tools/boundary.py", line 36, in login
+    assert s == 200, (u, s, t)
+           ^^^^^^^^
+AssertionError: ('qacustb63fed8e', 401, '{"detail":"Invalid username or password"}')
+BOUNDARY_EXIT=1

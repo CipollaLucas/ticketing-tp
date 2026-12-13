@@ -1,0 +1,17 @@
+PASS: H5 preview routing declaration and fail-closed defaults
+contract_rc=0
+PASS: POST /api/v1/auth/register owned by h3-identity
+PASS: POST /api/v1/auth/login owned by h3-identity
+PASS: GET /api/v1/auth/me owned by h3-identity
+PASS: POST /api/v1/auth/logout owned by h3-identity
+PASS: PATCH /api/v1/admin/users/{user_id}/role owned by h3-identity
+PASS: GET /api/v1/owner/events owned by h3-events
+PASS: POST /api/v1/events owned by h3-events
+PASS: POST /api/v1/events/{event_id}/zones owned by h4-ticketing
+PASS: POST /api/v1/events/{event_id}/publish owned by h3-events
+PASS: GET /api/v1/events/{event_id}/inventory owned by h4-ticketing
+PASS: POST /api/v1/orders owned by h4-ticketing
+PASS: GET /api/v1/me/tickets owned by h4-ticketing
+PASS: 12 React operations match independently owned OpenAPI methods
+LIMIT: this is method/path ownership, not full response/error-schema parity
+openapi_rc=0

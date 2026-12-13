@@ -1,0 +1,27 @@
+## stop h3-events (own project only)
+ Container h5-qa-review-h3-events-1  Stopping
+ Container h5-qa-review-h3-events-1  Stopped
+NEW purchase with Events down -> 503 {"detail":"Events unavailable"}
+REPLAY confirmed order with Events down -> 200 replayed=true same_order=True
+GET /me/tickets with Events down -> 200
+GET /events (Events route) with Events down -> 504 <html>
+<head><title>504 Gateway Time-out</title></head>
+<b
+RESULT PASS
+PF_EXIT=0
+## start h3-events and recreate gateway
+ Container h5-qa-review-h3-events-db-1  Running
+ Container h5-qa-review-h3-events-1  Created
+ Container h5-qa-review-h3-events-db-1  Waiting
+ Container h5-qa-review-h3-events-db-1  Healthy
+ Container h5-qa-review-h3-events-1  Starting
+ Container h5-qa-review-h3-events-1  Started
+ Container h5-qa-review-h3-events-db-1  Waiting
+ Container h5-qa-review-h3-events-1  Waiting
+ Container h5-qa-review-h3-events-db-1  Healthy
+ Container h5-qa-review-h3-events-1  Healthy
+ Container h5-qa-review-h5-gateway-1  Recreate
+ Container h5-qa-review-h5-gateway-1  Recreated
+ Container h5-qa-review-h5-gateway-1  Starting
+ Container h5-qa-review-h5-gateway-1  Started
+events after recovery: 200

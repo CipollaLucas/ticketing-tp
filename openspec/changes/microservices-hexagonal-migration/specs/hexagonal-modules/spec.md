@@ -1,5 +1,9 @@
 # Hexagonal boundaries and independent services
 
+## Purpose
+
+Guides the migration from the modular monolith to independently deployable hexagonal services while keeping ticket purchases atomic, cross-service state safe and failures isolated.
+
 ## ADDED Requirements
 
 ### Requirement: Pure domain rules

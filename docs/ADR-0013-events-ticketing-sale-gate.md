@@ -2,6 +2,8 @@
 
 **Estado: propuesto, no implementado.** Fecha: 24/11/2026. Complementa ADR-0005 y define el contrato de coordinación requerido por H3/H4.
 
+**Status update (2026-12-04, stage-i-openspec-closure):** implemented in H3/H4 ([#56](https://github.com/CipollaLucas/ticketing-tp/pull/56) to [#81](https://github.com/CipollaLucas/ticketing-tp/pull/81): gate, atomic purchase, private commands, publish/unpublish coordination) and exercised by the H5 UAT. The project owner accepted the bounded architecture on 2026-11-25 ([H5 decision record](H5-TECHNICAL-ACCEPTANCE-DECISION.md)); team acceptance of this ADR was not recorded.
+
 ## Problema real
 
 Actualmente Legacy conserva `Event`, `Zone`, `Order` y `Ticket` en una sola base. En la separación, Events ya opera sobre `events_db` e Identity sobre `identity_db`, mientras compras e inventario continúan en Legacy. No podemos reemplazar el control de venta por dos consultas HTTP separadas: una compra puede confirmarse entre el chequeo de ventas y la despublicación.

@@ -1,0 +1,20 @@
+### purchase rid 5d99383a7e4587be31165aace11f47cf
+== h5-gateway
+request_id=5d99383a7e4587be31165aace11f47cf method=POST path=/api/v1/orders status=409 request_time=0.032 upstream_time=0.032
+== h3-identity
+request_id=5d99383a7e4587be31165aace11f47cf method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.95
+== h3-events
+== h4-ticketing
+request_id=5d99383a7e4587be31165aace11f47cf method=POST path=/api/v1/orders status=409 duration_ms=30.89
+### purchase rid f7fb58dca257a6ff1b419255597edac6
+== h5-gateway
+request_id=f7fb58dca257a6ff1b419255597edac6 method=POST path=/api/v1/orders status=409 request_time=0.026 upstream_time=0.026
+== h3-identity
+request_id=f7fb58dca257a6ff1b419255597edac6 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.17
+== h3-events
+== h4-ticketing
+request_id=f7fb58dca257a6ff1b419255597edac6 method=POST path=/api/v1/orders status=409 duration_ms=24.77
+2026-12-04T15:55:20.880946360Z request_id=cfce8e34f11040a487567eda5486e6ac method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.31
+2026-12-04T15:55:20.913618076Z request_id=4502e224d6524b718bcc8926606db76a method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.96
+2026-12-04T15:55:21.265102147Z request_id=5b7cfaf2a17e42089f288c18a6119ac8 method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=1.71
+2026-12-04T15:55:21.292104823Z request_id=b770d99956ab4093ad5f4b73d01c534a method=GET path=/api/v1/events/e87556b0-9185-43da-b403-1c1e2867db87 status=200 duration_ms=2.42
