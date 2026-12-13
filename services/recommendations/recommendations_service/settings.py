@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     # a cold GPU model takes about 26 s to answer, so it is far longer than the per-request one.
     # Zero or less turns the warm-up off; it never applies to a user request.
     embedding_warmup_timeout_seconds: float = 60.0
+    # Timeout of each embedding request sent by `python -m recommendations_service.reindex`. The
+    # per-request 3 s limit is too short for a batch of up to 64 documents on a loaded CPU, so
+    # every batch would time out and nothing would be stored. It applies to the reindex command
+    # only; a user request keeps `embedding_timeout_seconds`.
+    embedding_reindex_timeout_seconds: float = 60.0
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

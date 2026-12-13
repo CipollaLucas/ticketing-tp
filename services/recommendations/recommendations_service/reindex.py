@@ -9,6 +9,9 @@ Output is one summary line on stdout: events seen, already stored, embedded and 
 else is printed: no event text, no preference text, no token, no vector, and for a store error
 only the exception type (its message could quote a connection string).
 
+Each embedding request uses `embedding_reindex_timeout_seconds` (60 s by default), not the 3 s
+per-request timeout: on a loaded CPU a batch takes longer than that and every batch would fail.
+
 Exit status: 0 done; 1 the provider is disabled, misconfigured or failed (a partial run keeps
 what it stored); 2 the catalog is unavailable; 3 the embedding store is unavailable.
 """
@@ -36,6 +39,15 @@ EXIT_OK = 0
 EXIT_PROVIDER = 1
 EXIT_CATALOG = 2
 EXIT_STORE = 3
+
+
+def reindex_port(settings: Settings) -> EmbeddingPort:
+    """The configured provider with the reindex timeout instead of the per-request one."""
+    return build_embedding_port(
+        settings.model_copy(
+            update={"embedding_timeout_seconds": settings.embedding_reindex_timeout_seconds}
+        )
+    )
 
 
 def _summary(seen: int, report: SyncReport) -> str:
@@ -89,7 +101,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"reindex: invalid settings: {type(error).__name__}", file=sys.stderr)
         return EXIT_PROVIDER
     try:
-        embeddings = build_embedding_port(settings)
+        embeddings = reindex_port(settings)
     except ValueError as error:
         print(f"reindex: {error}", file=sys.stderr)
         return EXIT_PROVIDER

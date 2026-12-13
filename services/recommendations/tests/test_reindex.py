@@ -15,8 +15,10 @@ from fakes import FakeCatalog, FakeEmbedding, FakeEmbeddingStore, make_event
 from sqlalchemy.exc import OperationalError
 
 from recommendations_service import reindex
-from recommendations_service.adapters.embedding import DisabledEmbedding
+from recommendations_service.adapters.embedding import DisabledEmbedding, OpenAICompatibleEmbedding
 from recommendations_service.application.embedding_sync import document_keys
+from recommendations_service.domain.embedding import EmbeddingResult
+from recommendations_service.settings import Settings
 
 MODEL = "embeddinggemma:300m"
 SERVICE_DIR = Path(__file__).resolve().parents[1]
@@ -185,3 +187,67 @@ def test_python_dash_m_with_the_provider_disabled_exits_non_zero():
     )
     assert done.returncode != 0
     assert "disabled" in done.stderr
+
+
+def test_reindex_uses_its_own_long_timeout_and_the_request_one_is_unchanged():
+    settings = Settings(embedding_provider="openai-compatible")
+    port = reindex.reindex_port(settings)
+    assert isinstance(port, OpenAICompatibleEmbedding)
+    assert port._timeout == 60.0  # a loaded CPU needs far longer than the 3 s per-request limit
+    assert settings.embedding_reindex_timeout_seconds == 60.0
+    assert settings.embedding_timeout_seconds == 3.0  # the per-request timeout is not touched
+
+
+def test_the_reindex_timeout_is_configurable(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "openai-compatible")
+    monkeypatch.setenv("EMBEDDING_REINDEX_TIMEOUT_SECONDS", "120")
+    port = reindex.reindex_port(Settings())
+    assert isinstance(port, OpenAICompatibleEmbedding)
+    assert port._timeout == 120.0
+
+
+def test_main_gives_the_provider_the_reindex_timeout_not_the_request_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    seen: list[float] = []
+
+    def fake_port(settings: Settings) -> FakeEmbedding:
+        seen.append(settings.embedding_timeout_seconds)
+        return FakeEmbedding()
+
+    class Engine:
+        def dispose(self) -> None:
+            pass
+
+    monkeypatch.setenv("EMBEDDING_REINDEX_TIMEOUT_SECONDS", "45")
+    monkeypatch.setattr(reindex, "build_engine", lambda settings: Engine())
+    monkeypatch.setattr(reindex, "build_catalog", lambda settings: catalog_of(1))
+    monkeypatch.setattr(reindex, "build_embedding_port", fake_port)
+    monkeypatch.setattr(reindex, "PgEmbeddingStore", lambda engine: FakeEmbeddingStore())
+
+    assert reindex.main([]) == 0
+    assert seen == [45.0]
+    assert "embedded: 1" in capsys.readouterr().out
+
+
+def test_a_slow_provider_that_the_request_timeout_would_cut_completes_under_the_reindex_one():
+    """A provider that answers in 10 s: the 3 s per-request timeout fails every batch, the
+    reindex timeout lets the run finish (QA F-QA-04). The fake provider enforces its timeout."""
+    answer_takes = 10.0
+
+    class SlowProvider(FakeEmbedding):
+        def __init__(self, timeout: float) -> None:
+            super().__init__()
+            self.timeout = timeout
+
+        def embed(self, texts, kind):
+            if self.timeout < answer_takes:
+                return EmbeddingResult.unavailable("timeout")
+            return super().embed(texts, kind)
+
+    cut = run(catalog_of(3), SlowProvider(3.0), FakeEmbeddingStore())
+    assert cut[0] != 0 and "failed: 3" in cut[1]
+    store = FakeEmbeddingStore()
+    done = run(catalog_of(3), SlowProvider(Settings().embedding_reindex_timeout_seconds), store)
+    assert done[0] == 0 and "embedded: 3" in done[1]
+    assert len(store.rows) == 3
