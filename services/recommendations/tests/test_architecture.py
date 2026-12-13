@@ -24,7 +24,16 @@ FORBIDDEN_LIBRARIES = (
     "urllib.request",
     "http.client",
 )
-OUTER_LAYERS = ("adapters", "application", "http", "http_audit", "settings", "main", "reindex")
+OUTER_LAYERS = (
+    "adapters",
+    "application",
+    "http",
+    "http_audit",
+    "settings",
+    "main",
+    "reindex",
+    "chat_warmup",
+)
 
 
 def _matches(name: str, prefixes: tuple[str, ...]) -> bool:
@@ -83,6 +92,7 @@ def test_detector_flags_frameworks_orms_http_and_outer_layers():
         "import http.client",
         "from recommendations_service.adapters import pg_store",
         "from recommendations_service.settings import settings",
+        "from recommendations_service.chat_warmup import run",
         "from recommendations_service import adapters",
         "from ..adapters import pg_store",
         "from .. import settings",
