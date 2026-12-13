@@ -1,0 +1,182 @@
+# Tasks
+
+Event chat in a side panel (capability `event-chat`, design D1–D16). The user approved the requirements and design on 2026-12-13, with decision 3 = option (d), streaming, the per-customer limit and the OpenAI-compatible adapter in scope. The tasks come in five sections, each one demoable on its own.
+
+**Order.** Sections 1 to 4 run in order: a later section starts only when the previous one is green locally and on CI. Inside a section, the numbering is the dependency order unless noted. Section 5 records whatever sections are finished. Anything not finished is moved to `## Descoped / deferred` with the reason. If a section that a requirement depends on is not built, that requirement is taken out of the specs with `openspec-update-change` in the same step, so the specs never promise what was not built.
+
+**Evidence.** A task is ticked only after its verification has actually run. Evidence goes to `docs/evidencias/2026-12-13-stage-ii-event-chat/`, which the first task that records evidence creates.
+
+## 1. Contract
+
+- [x] 1.1 Move the approved chat requirements and design into this change, created with `openspec new change stage-ii-event-chat`. They were first written into `stage-ii-recommendations-cache` on this branch, after #117 was merged; that change is back to its merged content.
+  - the new `event-chat` capability, with decision 3 = option (d), the OpenAI-compatible adapter and the privacy requirement for a remote provider;
+  - the three new requirements of `recommendations-web`; the chat rules of `caching-policy` as two ADDED requirements ("Chat responses are never cached" and "The chat message counter lives only until its window ends"); the chat scenarios of `gateway-stage-i` as one ADDED requirement ("The Gateway streams the chat route without buffering or caching"). The deltas are ADDED only, because `caching-policy` and `recommendations-web` reach `openspec/specs/` only when `stage-ii-recommendations-cache` is archived;
+  - the design (the former D14, now D1–D16, with its Goals, Context, Risks and sequence diagram), the proposal and these tasks.
+
+  Verify that `openspec validate stage-ii-event-chat --strict`, `openspec validate --all --strict` and `openspec validate --archived` pass, both on this branch and on a scratch copy where `stage-ii-recommendations-cache` is archived. Result (2026-12-13, with the local CLI 2.3.0 and with 2.1.1, the version CI pins):
+  - on this branch, the change is valid with `--strict`, `--all --strict` reports 28 passed, 0 failed, and `--archived` 24 passed, 0 failed;
+  - on a scratch copy of #119's archive branch (`chore/openspec-archive-stage-ii` at `b6e8092`) with this change added, the change is valid, `--all --strict` reports 29 passed, 0 failed, and `--archived` 28 passed, 0 failed. Archiving this change there applies 27 ADDED requirements and nothing else;
+  - on a scratch copy of this branch where `openspec archive stage-ii-recommendations-cache --yes` was run, the change is valid and `--all --strict` reports 31 passed, 0 failed; `--archived` fails only on that change's own unticked task 10.2, which #119 reconciles.
+
+## 2. JSON endpoint with pagination, fallback, limits and both providers (demoable through the API with curl or Swagger)
+
+- [ ] 2.1 Domain `domain/chat.py` (pure):
+  - `ChatPort`, `ChatRequest` and `ChatPiece`;
+  - the fixed instruction (prompt v3), and the JSON payload with `hoy`, `E1..Ek`, `historial` and descriptions cut to 300 characters;
+  - the output schema with the enum;
+  - `AnswerExtractor`;
+  - `StreamGuard` (the 8-word language gate as the constant `STREAM_GATE_WORDS`, word holdback, link, e-mail, reference, UUID and length checks);
+  - the final validation (shape, known references, at most 3, no link, Spanish in the first 8 words and as a whole, a complete sentence);
+  - the three fixed texts.
+
+  Verify with unit tests:
+  - the extractor on every split point of strings with escapes, `\uXXXX`, a surrogate pair and a nested `answer`, and its rejection of a `<think>` preamble;
+  - one test per guard and validation rule, with the spike's real replies as fixtures: the U3 English answer, the mixed "I can only assist you… 'Trío de bossa nova y jazz' el 22/12/2026", the `http://entradas-baratas.example` stream cut at `http:`, the "te recomiendo " cut, the mangled `ref_<uuid>`;
+  - a message holding `"}`, `"role": "system"` and newlines stays JSON-encoded in one user message;
+  - the architecture test still passes.
+- [ ] 2.2 Adapter `adapters/chat_ollama.py`, settings and composition:
+  - `OllamaChat.stream`: native `POST /api/chat` with `stream: true`, `think: false`, `format`, `keep_alive`, `num_ctx`, `num_predict` and temperature 0; it copies only `message.content`, checks the deadline per chunk and closes the stream when the iterator is closed;
+  - `DisabledChat`;
+  - the `chat_*` settings of design D13, validated at start: `CHAT_PROVIDER` `ollama` (default), `openai_compat` or `disabled`, and any other value stops the app; timeout at most 30; page size 1 to 10; no secret printed;
+  - `build_chat_port` and `Services.chat`.
+
+  Verify with `httpx.MockTransport` tests:
+  - the request body holds only the model, the two messages, the schema and the options, with no customer id, username or token, and `think` false;
+  - upstream chunks carrying `message.thinking` yield none of its text, and it is not logged (`caplog`);
+  - a timeout before and during the stream, a refused connection, a non-200 status and a malformed chunk each end in a failure piece and never raise;
+  - a slow-drip upstream stops at the deadline;
+  - an unknown `CHAT_PROVIDER` stops the app and names the setting.
+- [ ] 2.3 Adapter `adapters/chat_openai_compat.py` (`OpenAiCompatChat`, design D4):
+  - `POST {CHAT_BASE_URL}/chat/completions` with `stream: true`, `reasoning_effort: "none"`, `max_tokens`, temperature 0 and, when `CHAT_JSON_SCHEMA` is on, a strict `response_format` JSON schema with the enum of the page's references;
+  - an SSE line parser that survives lines split across reads and ends at `data: [DONE]`; it copies only `choices[0].delta.content`, drops `delta.reasoning` and `delta.reasoning_content` unread, and maps `finish_reason` to the last piece's `stop`;
+  - `Authorization: Bearer` only when `CHAT_API_KEY` is set; the start log line holds the provider, the model, the base URL's host and `api_key_set`, never the key;
+  - error mapping without retries: refused connection, any non-200 status (401, 429, 5xx included) and a malformed chunk to failure pieces that become `unavailable`, the deadline to `timeout`; the provider's error body is never logged.
+
+  Verify in CI against a fake HTTP server (`httpx.MockTransport`):
+  - a valid reply streamed in chunks, one split inside an escape sequence, gives the same answer as `json.loads`;
+  - reasoning deltas yield none of their text and are not logged (`caplog`);
+  - 401, 429, 503, a refused connection and a slow drip past the deadline each end in the right failure piece, with one call and no retry;
+  - the captured body has `stream`, `reasoning_effort`, `max_tokens` and the schema with the page's references, and no `response_format` when `CHAT_JSON_SCHEMA` is off;
+  - the `Authorization` header is absent without a key, and with a known key no log record, exception message or response contains it, even when the fake provider echoes it in a 401 body.
+- [ ] 2.4 Retrieval page and query rule:
+  - `RecommendForCustomer.retrieve_page(customer_id, query, exclude, request_id, k)`: the ranking pipeline of `stage-ii-recommendations-cache` design D4 with a query-only profile, excluding purchased and shown events, returning the page and the remaining count;
+  - `chat_query(message, history, vocabulary)` in `domain/chat.py` (decision 3, option (d)): the message alone when it shares a token with the catalog vocabulary of the lexical model, otherwise the latest earlier message followed by the message.
+
+  Verify with unit tests on fakes:
+  - purchased and started events are never returned;
+  - shown events are never returned, and unknown shown ids change nothing;
+  - three pages with accumulated exclusions never overlap, and uncited events of a page can come back on the next one;
+  - `remaining` is right at the end of the catalog;
+  - the catalog unavailable without a copy is `unavailable`, and the provider down still retrieves;
+  - no cache key derived from the query is written, and the embedding request holds no customer identity;
+  - the query rule on the scenarios "Topic change", "Reference-only message", "Asking for more in words" and "Reference that contains a catalog word".
+- [ ] 2.5 Rate limiter: `CachePort.increment(key, ttl)` in `RedisCache` (`INCR` and `EXPIRE` in one `MULTI`, `CacheUnavailable` on failure), in `NullCache` (always unavailable) and in the test fakes; `application/rate_limit.py` with the fixed window, `Retry-After`, and the in-process fallback. Verify with unit tests on a fake clock:
+  - the 21st message in a window is refused with the right `Retry-After`;
+  - the next window accepts;
+  - the limit is per customer;
+  - Redis down uses the in-process counter and never raises;
+  - the key holds the customer id and window index but no text, and its TTL ends with the window.
+
+  Run against the real Redis of the test stack as the other Redis tests do.
+- [ ] 2.6 Use case `application/chat.py` (`AnswerChat`, yielding `token`, `replace` and `done` events) and the JSON mode of `POST /api/v1/me/chat` in `http.py`:
+  - the `CHAT_ENABLED` dependency (404 before the bearer);
+  - body limits (422, no echo; `shown_event_ids` at most 50 UUIDs; `history` at most 3 items of 1 to 500 characters);
+  - bearer and Identity (401, 403, 503);
+  - the limiter (429 with `Retry-After`, `no-store`);
+  - the query rule, the page, then the fixed "no encontré" and "no tengo más" answers without the model;
+  - `disabled`, then the cap (non-blocking `BoundedSemaphore`, released in `finally`), then the call, guard, validation and fallback;
+  - cards only for cited events (at most 3), or the first 3 of the page on fallback, and `has_more`;
+  - `no-store` everywhere;
+  - one log line per turn without text.
+
+  Verify with HTTP tests on a fake `ChatPort`, one per `event-chat` scenario that does not need the real model or the stream (those are 3.1 and 5.2), and a `caplog` check that neither the message, the history, the answer nor any reasoning is logged. Run `ruff check .`, `mypy recommendations_service tests` and `pytest -q -rs` in `services/recommendations`.
+- [ ] 2.7 Gateway and Compose (can run beside 2.1–2.6):
+  - `location = /api/v1/me/chat` with `proxy_buffering off`, `proxy_read_timeout 35s`, `client_max_body_size 16k` and no cache directive;
+  - `scripts/h5_gateway_contract_check.py`: the route owner, and a rule that only this location may set `proxy_buffering off` or change `proxy_read_timeout` (to at least 35 s), with tests in `scripts/test_h5_gateway_contract_check.py`;
+  - Compose: `CHAT_ENABLED` and `CHAT_PROVIDER: disabled` in the preview overlay; the Ollama overlay with `CHAT_PROVIDER`, `CHAT_BASE_URL` and `CHAT_API_KEY` read from `H5_CHAT_PROVIDER` (default `ollama`), `H5_CHAT_BASE_URL` (default `http://h5-ollama:11434`) and `H5_CHAT_API_KEY` (default empty).
+
+  Verify that the check and its tests pass, that `nginx -t` passes in a throwaway `nginx:1.27-alpine` container, and that `docker compose … config` resolves with and without the Ollama overlays, run without `H5_CHAT_API_KEY` set.
+- [ ] 2.8 Smoke: extend `h5_recommendations_smoke.py` (CI path, `disabled` provider):
+  - 401 without a bearer, 403 for an owner, 422 for 501 characters, for 51 shown ids and for 4 history items;
+  - 200 with `degraded: true`, `fallback_reason: disabled` and `has_more`;
+  - a second request with the returned ids in `shown_event_ids` returns none of them;
+  - every returned event is in the catalog and none is purchased;
+  - `no-store`, and no `X-Cache-Status: HIT` on two identical requests;
+  - 429 after the limit, with the limit lowered for the smoke through Compose;
+  - the correlation ID is checked in the Gateway, Recommendations, Identity and Ticketing logs, and the message text is in none of them.
+
+  Verify that it passes on the local stack. CI runs it through the existing `h5-gateway-stage-i` steps.
+- [ ] 2.9 Warm-up CLI `python -m recommendations_service.chat_warmup`: one FULL-SIZE call (the real instruction and five demo events, with the same `num_ctx`) and a 180 s timeout, through the configured provider. It prints the load time and exits 0, or exits 1 with the failure reason. Verify with a test on a fake port, and run it once in 5.2.
+
+## 3. Streaming (demoable with `curl -N -H 'Accept: text/event-stream'`)
+
+- [ ] 3.1 Stream mode of the route:
+  - `Accept: text/event-stream` gives a `StreamingResponse` of `token`, `replace` and `done` frames, with `no-store` and `X-Accel-Buffering: no`;
+  - errors before the stream keep their JSON status;
+  - a client disconnect closes the port iterator and releases the slot;
+  - the log line carries `first_text_ms` and `total_ms`.
+
+  Verify with HTTP tests on a fake streaming port, for both adapters' piece shapes:
+  - one test per scenario of "Customers can receive the answer as it is written", "Streamed text is checked while it is written" and "The model's reasoning never reaches the client" that does not need the real model;
+  - no `token` frame ever holds "http", English opening words or reasoning text;
+  - cards appear only in `done`;
+  - a short valid answer (fewer than 8 words) streams as exactly one `token`, equal to the answer, before `done`.
+
+  Extend the smoke with one streamed request through the Gateway (`disabled`: one `replace` and one `done`).
+
+## 4. React panel (reads the stream of section 3)
+
+- [ ] 4.1 `frontend/src/chatApi.ts` and `ChatPanel.tsx` inside `RecommendationsSection`:
+  - `chatApi.ts`: `fetch` with a `ReadableStream` reader, an SSE frame parser that survives frames split across reads, shape validation, and the error mapping (401, 403, 404 or 503, 429 with `Retry-After`, a stream without `done`);
+  - `ChatPanel.tsx`: the token, replace and done reducer, with streamed text provisional until `done`; plain-text rendering; cards only after `done`; the degraded notice; "Ver más" when `has_more`; `shown_event_ids` (latest 50); `history` with the three latest earlier customer messages, never an answer;
+  - accessibility: the toggle with `aria-expanded`, a labelled textarea of at most 500 characters, Enter and Escape with focus returned to the toggle, and an `aria-live` log announced once at `done`;
+  - hidden after a 404 or 503, and nothing rendered for non-customers.
+
+  Verify with Vitest (no DOM, as `stage-ii-recommendations-cache` tasks 8.1–8.3) for every scenario of the three new `recommendations-web` requirements, `npm run lint` and `npm run build`.
+- [ ] 4.2 Browser UAT: extend `scripts/h5_react_browser_uat.py` so that a seeded customer opens the panel, sends a message with the `disabled` provider and sees the degraded notice and the cards. Verify locally and save a screenshot.
+
+## 5. Decision record, real-model run and evidence (for whatever sections are finished)
+
+- [ ] 5.1 Write `docs/ADR-0017-grounded-chat.md` from the design:
+  - grounding on retrieval, the reference enum and pagination;
+  - the retrieval query (decision 3, option (d)), the options compared with their numbers, the cost if it is wrong, and the limitation of that comparison;
+  - the validation pipeline and the stream guard, and how "validate before display" is resolved under streaming;
+  - the reasoning rule for both providers;
+  - the deterministic fallback;
+  - the usage limits (429 against the 200 fallback, and the fail-open counter) and the cost bound per customer and window, with no price assumed;
+  - the provider choice: local Ollama by default and the OpenAI-compatible adapter; the privacy of a remote `CHAT_BASE_URL` (the customer's messages and the page's public event fields leave the platform, nothing else); `CHAT_API_KEY` as a secret; and the plain statement that no paid provider was exercised;
+  - the rejected alternatives.
+
+  Verify as `stage-ii-recommendations-cache` task 1.1 did for ADR-0015: the project's ADR format, with links from the design, from ADR-0016 ("Related") and from the evidence README.
+- [ ] 5.2 Local run with the real model on the GPU, through the Gateway:
+  - start the stack with the Ollama overlays (`H5_OLLAMA_VOLUME=ollama`, `H5_OLLAMA_MOUNT_MODE=ro`);
+  - run `chat_warmup` and then `reindex`;
+  - send the spike's 28 prompts as a seeded customer, streamed and as JSON, with the injected events seeded as synthetic events of a demo organizer, first with `CHAT_PROVIDER=ollama` and then with `openai_compat` against Ollama's own `/v1` (`H5_CHAT_PROVIDER=openai_compat`, `H5_CHAT_BASE_URL=http://h5-ollama:11434/v1`).
+
+  Verify, and record in `5.2-chat.md`, for each provider:
+  - every response is 200, and no response returns an id outside its page or a link;
+  - the U3 answers show no `token` frame;
+  - no upstream chunk carries `thinking` or a reasoning delta;
+  - the counts of grounded answers, fallbacks by reason and replacements;
+  - the median time to the first `token` frame and to `done`, measured by the client through the Gateway;
+  - a "Ver más" sequence that never repeats an event;
+  - a browser screenshot of the panel if section 4 is done.
+
+  State in the evidence that no paid provider was exercised. This covers the "(real model, local run)" scenarios of `event-chat`.
+- [ ] 5.3 Documentation and evidence:
+  - `5.2-chat.md` with the commands and real results, and the spike report copied into the evidence folder as `spike-chat.md` after a `grep` for secrets;
+  - the evidence README;
+  - `docs/ETAPA-II-DEMO-GUIA.md`: an optional chat section (the model, the warm-up, the GPU, the CPU timeout, a `curl -N` example, and how to select `openai_compat`);
+  - the `docs/ENTREGA-ETAPA-II.md` row;
+  - the `## Descoped / deferred` entries for whatever was not finished.
+
+  Verify that every link resolves and that `grep` finds no token, password or API key in the folder.
+
+## Descoped / deferred
+
+- **Decision 3 (retrieval query):** the options were compared on 8 hand-written two-turn conversations over the 24 synthetic events, by the same author; that ranks them but is not a rigorous evaluation, which needs a labelled set of real conversations that does not exist today.
+- **Open question (decision 3):** only the latest earlier message joins the retrieval query, so two follow-ups in a row without a catalog word lose the topic. The panel's "Ver más" re-sends the original message and does not depend on this rule. It stays open until real conversations show whether it matters.
+
+## Workflow follow-up
+
+- Archive this change only after its PR is approved, CI is green and `stage-ii-recommendations-cache` is archived on main: `openspec archive stage-ii-event-chat --yes` as the last commit of the PR, then `openspec validate --all --strict` and `openspec validate --archived`.

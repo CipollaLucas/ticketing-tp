@@ -54,7 +54,7 @@ When Events cannot be reached or answers with a 5xx status, the Gateway SHALL an
 - **THEN** the Gateway answers 200 with the stored catalog and `X-Cache-Status: STALE`.
 
 ### Requirement: Personal and transactional responses are never shared
-Recommendations, preferences, chat answers, orders, tickets, inventory, purchases and authentication responses SHALL NOT be stored by the Gateway. Recommendation responses SHALL carry `Cache-Control: private, no-cache`, an `ETag` and `Vary: Authorization`. Inventory, purchase, ticket, preference, chat and authentication responses SHALL carry `Cache-Control: no-store`.
+Recommendations, preferences, orders, tickets, inventory, purchases and authentication responses SHALL NOT be stored by the Gateway. Recommendation responses SHALL carry `Cache-Control: private, no-cache`, an `ETag` and `Vary: Authorization`. Inventory, purchase, ticket, preference and authentication responses SHALL carry `Cache-Control: no-store`.
 
 #### Scenario: Recommendations are private
 - **WHEN** a customer reads their recommendations
@@ -68,10 +68,6 @@ Recommendations, preferences, chat answers, orders, tickets, inventory, purchase
 #### Scenario: Inventory stays uncached
 - **WHEN** a client reads a published event's inventory
 - **THEN** the response carries `Cache-Control: no-store`.
-
-#### Scenario: Chat answers are never stored
-- **WHEN** a customer sends the same chat message twice through the Gateway
-- **THEN** both responses carry `Cache-Control: no-store`, neither carries `X-Cache-Status: HIT`, and Recommendations handles both.
 
 ### Requirement: Purchases and authorization never use cached data
 Purchase admission, stock checks and Identity introspection SHALL read their source of truth on every request. Cached event data SHALL NOT be used to accept a purchase or to authorize a request.
@@ -89,7 +85,7 @@ Purchase admission, stock checks and Identity introspection SHALL read their sou
 - **THEN** Recommendations answers 401, with no cached authorization involved.
 
 ### Requirement: Recommendations keep a distributed cache with a TTL per type of data
-Recommendations SHALL keep its inputs and results in a shared distributed cache with these maximum ages: Events catalog copy 60 s, popularity figures 5 min, details of purchased events 10 min, preference embeddings 24 h keyed by their content, each customer's computed list 2 min, and each customer's chat message counter until its window ends.
+Recommendations SHALL keep its inputs and results in a shared distributed cache with these maximum ages: Events catalog copy 60 s, popularity figures 5 min, details of purchased events 10 min, preference embeddings 24 h keyed by their content, and each customer's computed list 2 min.
 
 #### Scenario: Catalog copy expires
 - **GIVEN** Recommendations stored a copy of the Events catalog
@@ -100,11 +96,6 @@ Recommendations SHALL keep its inputs and results in a shared distributed cache 
 - **GIVEN** two customers whose preference texts are identical
 - **WHEN** both request recommendations within 24 hours
 - **THEN** the embedding provider is asked to embed that text once.
-
-#### Scenario: Chat message counter expires with its window
-- **GIVEN** a customer who sent a chat message in the current window
-- **WHEN** the counter is inspected in the distributed cache
-- **THEN** it expires no later than the end of that window, and its key names the customer and the window but no message text.
 
 ### Requirement: Each customer's cached list follows their data
 Recommendations SHALL cache only complete (not degraded) lists. It SHALL delete a customer's cached list when they save preferences, and SHALL ignore it when their purchases, the catalog copy or the popularity figures change. Each recommendation response SHALL report `X-Recommendations-Cache: HIT`, `MISS` or `BYPASS`.
