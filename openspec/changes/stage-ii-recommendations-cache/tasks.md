@@ -65,7 +65,7 @@
   - `GET` and `PUT /api/v1/me/preferences`: at most 500 characters, 422 leaving the stored text unchanged, `no-store`.
 
   Verify with HTTP tests covering every scenario of the `event-recommendations` and `customer-preferences` specs that does not need the full stack, including a `caplog` check that the preference text is never logged.
-- [ ] 5.5 Add the `python -m recommendations_service.reindex` warm-up, which embeds the whole catalog. Verify with a test that uses a fake provider and checks that a second run embeds nothing.
+- [x] 5.5 Add the `python -m recommendations_service.reindex` warm-up, which embeds the whole catalog. Verify with a test that uses a fake provider and checks that a second run embeds nothing. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/5.5-reindex.md).
 
 ## 6. Caching layers (required)
 
