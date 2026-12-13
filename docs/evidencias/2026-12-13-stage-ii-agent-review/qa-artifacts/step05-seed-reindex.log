@@ -1,0 +1,11 @@
+seed exit=0
+purchase placed: demo-futbol x3 futbol-clasico-barrio
+purchase placed: demo-futbol x1 futbol-copa-juvenil
+purchase placed: demo-futbol x1 futbol-femenino-semifinal
+seed done: users created 7, existing 0; organizers promoted 3; events created 24, existing 0, completed 0; purchases placed 10, already recorded 0
+45
+seed done: users created 0, existing 7; organizers promoted 0; events created 0, existing 24, completed 0; purchases placed 0, already recorded 10
+reindex: the embedding provider is disabled; nothing to embed
+
+reindex exit=1
+[exit=0]

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "BR-11",
+  "scenario": "500 accented characters: counter 500 / 500, save confirmed, carousel reloaded, text read back identical after a page reload",
+  "ok": true,
+  "observed": "counter='500 / 500' recs_reloads_after_save=1"
+ },
+ {
+  "id": "BR-11b",
+  "scenario": "501 characters: counter flags the maximum and saving is disabled",
+  "ok": true,
+  "observed": "disabled=True counter='501 / 500 · Máximo 500 caracteres'"
+ },
+ {
+  "id": "BR-11c",
+  "scenario": "Astral characters counted as code points (300 emoji -> 300 / 500, saving enabled)",
+  "ok": true,
+  "observed": "300 / 500"
+ },
+ {
+  "id": "BR-12",
+  "scenario": "REAL server 422 (NUL character): error shown, typed text kept, no success claimed",
+  "ok": true,
+  "observed": "error='No se guardaron tus preferencias: Preferences contain a character that cannot be stored' text_kept=True success_shown=0"
+ },
+ {
+  "id": "BR-13",
+  "scenario": "SYNTHETIC 422 on save: shows the error, keeps the text, does not claim success",
+  "ok": true,
+  "observed": "error='No se guardaron tus preferencias: Preferences must be at most 500 characters'"
+ },
+ {
+  "id": "BR-14",
+  "scenario": "HTML-looking preference text is saved and shown as text; nothing executes",
+  "ok": true,
+  "observed": "no_execution=True"
+ },
+ {
+  "id": "BR-17",
+  "scenario": "Spec example: 'stand-up comedy and theatre' saved -> confirmation and the carousel reloads",
+  "ok": true,
+  "observed": "recs_requests_after_save=1"
+ },
+ {
+  "id": "BR-JS",
+  "scenario": "No uncaught JavaScript errors during the exploratory session",
+  "ok": true,
+  "observed": "[]"
+ }
+]

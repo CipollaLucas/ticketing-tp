@@ -1,0 +1,15 @@
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+chdir: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+INFO after reload url= http://127.0.0.1:5183/#catalog buttons= ['ticketing./ tp', 'Explorar', 'Operar ticketera', 'Explorar eventos ↗', '01 / 2027H5 React Browser 20261213161311↗', 'Ver evento ↗', '02 / 2027H5 React Browser 20261213161714↗', 'Ver evento ↗', '03 / 2027QA nuevo publicado 1797177917↗', 'Ver evento ↗', '04 / 2027Fútbol: el clásico del barrio↗', 'Ver evento ↗']
+INFO session after a page reload: lost, logged in again
+PASS [BR-11] 500 accented characters: counter 500 / 500, save confirmed, carousel reloaded, text read back identical after a page reload :: observed=counter='500 / 500' recs_reloads_after_save=1
+PASS [BR-11b] 501 characters: counter flags the maximum and saving is disabled :: observed=disabled=True counter='501 / 500 · Máximo 500 caracteres'
+PASS [BR-11c] Astral characters counted as code points (300 emoji -> 300 / 500, saving enabled) :: observed=300 / 500
+PASS [BR-12] REAL server 422 (NUL character): error shown, typed text kept, no success claimed :: observed=error='No se guardaron tus preferencias: Preferences contain a character that cannot be stored' text_kept=True success_shown=0
+PASS [BR-13] SYNTHETIC 422 on save: shows the error, keeps the text, does not claim success :: observed=error='No se guardaron tus preferencias: Preferences must be at most 500 characters'
+PASS [BR-14] HTML-looking preference text is saved and shown as text; nothing executes :: observed=no_execution=True
+PASS [BR-17] Spec example: 'stand-up comedy and theatre' saved -> confirmation and the carousel reloads :: observed=recs_requests_after_save=1
+PASS [BR-JS] No uncaught JavaScript errors during the exploratory session :: observed=[]
+SUMMARY: 8/8 PASS, 0 FAIL
+[exit=0]

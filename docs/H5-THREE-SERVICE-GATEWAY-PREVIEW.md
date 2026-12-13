@@ -9,6 +9,7 @@ Use a unique disposable Compose project, and only these three overlays (do **not
 ```powershell
 $env:H3_INTERNAL_TOKEN = "<random 32+ character secret>"
 $env:H4_SALES_TOKEN = "<different random 32+ character secret>"
+$env:H5_SIGNALS_TOKEN = "<another random 32+ character secret>"   # Stage II: Ticketing signals for Recommendations
 $env:H3_TEST_PASSWORD = "<random disposable test password>"
 $files = @("-f", "docker-compose.h3-contract.yml", "-f", "docker-compose.h4-live.yml", "-f", "docker-compose.h5-gateway-preview.yml")
 docker compose -p h5-gateway-uat @files config
@@ -36,8 +37,14 @@ Do not use `down -v` against any non-disposable project. Only this dedicated tes
 | /api/v1/events/{id}/publish or /unpublish | Events | proxied, flagged off outside UAT |
 | /api/v1/events/{id}/orders | Ticketing | proxied, flagged off outside UAT |
 | /api/v1/events/{id}/inventory | Ticketing | read-only, verifies published event in Events |
+| /api/v1/orders and /api/v1/events/{id}/zones | Ticketing | proxied (the legacy purchase path; zone creation is flagged off outside UAT) |
+| /api/v1/me/tickets | Ticketing | proxied |
+| /api/v1/me/recommendations (GET) | Recommendations | proxied, never cached; the customer's `Authorization` is forwarded. Customer role required |
+| /api/v1/me/preferences (GET/PUT) | Recommendations | proxied, never cached; the customer's `Authorization` is forwarded. Customer role required |
 | /api/v1/internal/* | none | 404, never public |
-| Other /api/* (inventory, my tickets not yet extracted) | none | 503, no Legacy fallback |
+| Other /api/* (inventory writes not yet extracted) | none | 503, no Legacy fallback |
+
+Notes on the Stage II routes (`gateway/three-service-preview.conf`): the two `/api/v1/me/` Recommendations locations are exact matches (`location =`) to `h5-recommendations:8004`, so `/api/v1/me/recommendations/x` is not proxied (it falls to the 503 rule). The Gateway has no `/api/v1/recommendations/...` route: the Recommendations service answers only the two `/api/v1/me/` paths above, plus `/health` and `/ready` on its own port 8004, which are not published through the Gateway (the Gateway's `/health` is a static answer of its own). The Gateway waits at most 5 s for an upstream (`proxy_read_timeout 5s`); the Recommendations service keeps its own request deadline at 4 s (`REQUEST_DEADLINE_SECONDS`) so that a slow dependency makes the answer degraded instead of a 504.
 
 ## Known blockers for final H5
 

@@ -1,0 +1,4 @@
+services:
+  h4-ticketing:
+    environment:
+      RECOMMENDATION_SIGNALS_ENABLED: "false"

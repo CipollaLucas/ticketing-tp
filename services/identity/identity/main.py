@@ -45,6 +45,16 @@ async def audit(request: Request, call_next):
         )
 
 
+@app.middleware("http")
+async def no_store(request: Request, call_next):
+    # Authentication and identity responses (tokens, profiles, roles, and their 401/403/409/422
+    # errors) are personal: no browser or shared cache may store them (caching-policy spec, ADR-0015).
+    response = await call_next(request)
+    if request.url.path.startswith("/api/v1/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(_request: Request, exc: RequestValidationError):
     # Never echo password inputs in a validation error.

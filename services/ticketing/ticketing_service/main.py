@@ -11,6 +11,7 @@ from ticketing_service.inventory_http import router as inventory_router
 from ticketing_service.persistence import engine
 from ticketing_service.provision_http import router as provision_router
 from ticketing_service.purchase_http import router as purchase_router
+from ticketing_service.recommendation_signals_http import router as recommendation_signals_router
 from ticketing_service.sale_http import router as sale_router
 from ticketing_service.settings import settings
 from ticketing_service.zone_configuration_http import router as zones_router
@@ -23,6 +24,7 @@ app.include_router(purchase_router)
 app.include_router(inventory_router)
 app.include_router(zones_router)
 app.include_router(customer_tickets_router)
+app.include_router(recommendation_signals_router)
 
 
 @app.get("/health")

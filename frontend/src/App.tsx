@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { fetchEvent, fetchEvents, formatEventDate, type PublicEvent } from './eventApi';
 import CoreWorkspace from './CoreWorkspace';
+import { SESSION_EXPIRED_MESSAGE, type Session } from './coreApi';
+import RecommendationsSection from './RecommendationsSection';
 import './App.css';
 
 type Page = 'catalog' | 'detail' | 'access' | 'checkout' | 'tickets' | 'owner' | 'admin' | 'workspace';
@@ -36,6 +38,7 @@ export default function App() {
   const [quantity, setQuantity] = useState(1);
   const [zone, setZone] = useState<'general' | 'numbered'>('general');
   const [notice, setNotice] = useState('');
+  const [session, setSession] = useState<Session | null>(null);
   const isDemo = sourceMode === 'demo';
   const catalogViewState = isDemo ? catalogState : liveState;
   const cards = isDemo
@@ -115,6 +118,11 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
+  function sessionExpired() {
+    setSession(null);
+    setNotice(SESSION_EXPIRED_MESSAGE);
+  }
+
   function demoAction(action = 'Esta acción') {
     setNotice(`${action} es una demostración: no se enviaron datos ni se modificó el sistema.`);
   }
@@ -152,7 +160,7 @@ export default function App() {
       {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Cerrar aviso">×</button></div>}
 
       <main id="page-content" tabIndex={-1}>
-        {page === 'workspace' && <CoreWorkspace />}
+        {page === 'workspace' && <CoreWorkspace session={session} onSessionChange={setSession} />}
         {page === 'catalog' && <>
           <section className="hero">
             <div className="hero-copy"><p className="eyebrow">LA AGENDA QUE NOS REÚNE <span className="eyebrow-line" /></p>
@@ -162,6 +170,7 @@ export default function App() {
             </div>
             <div className="hero-art" aria-hidden="true"><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" /><span className="hero-art-small">HACÉ LUGAR<br />A LO NUEVO</span><strong>EN<br />VIVO<span>✳</span></strong><span className="hero-art-bottom">2027 / EXPERIENCIAS</span></div>
           </section>
+          {!isDemo && session && <RecommendationsSection token={session.token} role={session.identity.role} onOpenEvent={chooseEvent} onSessionExpired={sessionExpired} />}
           <section className="events-section">
             <div className="section-head"><div><p className="eyebrow">01 / DESCUBRIR</p><h2 id="events-heading">Planes para vos<span className="title-dot">.</span></h2></div>
               {isDemo && <label className="state-select">Estado de muestra <select value={catalogState} onChange={event => setCatalogState(event.target.value as CatalogState)}>

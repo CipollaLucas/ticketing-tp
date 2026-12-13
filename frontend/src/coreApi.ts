@@ -1,6 +1,7 @@
 /** Stage I API client. Tokens only live in React memory, never in storage. */
 export type Role = 'customer' | 'event_owner' | 'administrator';
 export type Identity = { id: string; username: string; display_name: string; role: Role };
+export type Session = { token: string; identity: Identity };
 export type EventItem = { id: string; name: string; description: string; venue: string; start_at: string; end_at: string; status: 'draft' | 'published' };
 export type Zone = { id: string; name: string; mode: 'general' | 'numbered'; price_minor: number; currency: string; capacity: number | null; available: number; seats: { id: string; label: string; available: boolean }[] };
 export type Inventory = { event_id: string; zones: Zone[] };
@@ -12,11 +13,13 @@ export type PurchaseBody = { event_id: string; items: { zone_id: string; quantit
 const configuredBase = import.meta.env.VITE_API_BASE_URL?.trim() ?? '';
 const apiBase = configuredBase.replace(/\/$/, '');
 
+export const SESSION_EXPIRED_MESSAGE = 'Sesión inválida o vencida. Volvé a iniciar sesión.';
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-async function api<T>(path: string, options: { method?: string; token?: string; body?: unknown; key?: string } = {}): Promise<{ data: T; replayed: boolean }> {
+export async function api<T>(path: string, options: { method?: string; token?: string; body?: unknown; key?: string; signal?: AbortSignal } = {}): Promise<{ data: T; replayed: boolean }> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
@@ -26,8 +29,10 @@ async function api<T>(path: string, options: { method?: string; token?: string; 
     response = await fetch(`${apiBase}/api/v1${path}`, {
       method: options.method ?? 'GET', headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
     });
-  } catch {
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
     throw new ApiError(0, 'No se pudo conectar con el servidor. Podés reintentar la operación.');
   }
   if (!response.ok) {
@@ -40,7 +45,7 @@ async function api<T>(path: string, options: { method?: string; token?: string; 
       }
     } catch { /* Error HTTP sin JSON */ }
     const messages: Record<number, string> = {
-      401: 'Sesión inválida o vencida. Volvé a iniciar sesión.',
+      401: SESSION_EXPIRED_MESSAGE,
       403: 'Tu usuario no tiene permisos para esta acción.',
       404: 'El recurso solicitado no existe.',
       409: 'Conflicto: la disponibilidad o el estado cambió. Verificá los datos.',

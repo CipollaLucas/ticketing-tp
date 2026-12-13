@@ -1,0 +1,10 @@
+POST /auth/register 201 cache-control= None
+POST /auth/login 200 cache-control= no-store
+POST /auth/login (bad pw) 401 cache-control= None
+GET /auth/me 200 cache-control= None vary= None keys= ['display_name', 'id', 'role', 'username']
+GET /auth/me (no token) 401 cache-control= None
+PATCH /admin/users/{id}/role 200 cache-control= None
+GET /owner/events 200 cache-control= no-store
+POST /auth/logout 204 cache-control= None
+GET /auth/me (revoked) 401 cache-control= None
+[exit=0]

@@ -1,0 +1,190 @@
+
+######## guide section 6
+registro de cliente nuevo: HTTP 201
+sesión ok
+sesión ok
+sesión ok
+sesión ok
+sesión ok
+
+######## guide section 7.1
+== demo-jazz
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "c68b72f7361a6f012ad3e97f7b8093c6"
+x-recommendations-cache: MISS
+strategy=hybrid degraded=True semantic=disabled
+  - Guitarras y jazz manouche ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Fútbol: el clásico del barrio ['popular']
+  - Blues y jazz en el club ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Teatro: El último tren, un drama ['popular']
+  - Festival de jazz latino ['same_organizer', 'similar_to_purchase']
+== demo-escena
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "31b4332e6331c5ea3f14d9d87c44b934"
+x-recommendations-cache: MISS
+strategy=hybrid degraded=True semantic=disabled
+  - Fútbol: el clásico del barrio ['similar_to_purchase', 'popular']
+  - Festival de humor y stand-up ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Teatro experimental: Espejos ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Noche de jazz con cuarteto ['similar_to_purchase', 'popular']
+  - Teatro clásico: La casa del lago ['same_venue', 'same_organizer', 'similar_to_purchase']
+== demo-futbol
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "d74eff5f6c08fa1b62990d2597e95437"
+x-recommendations-cache: MISS
+strategy=hybrid degraded=True semantic=disabled
+  - Fútbol: amistoso internacional ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Teatro: El último tren, un drama ['similar_to_purchase', 'popular']
+  - Noche de jazz con cuarteto ['popular']
+  - Fútbol del ascenso: fecha de local ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Teatro musical: Voces de barrio ['similar_to_purchase', 'popular']
+== demo-recien-llegado
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "c6387ff15bb78285640eebc4b193792a"
+x-recommendations-cache: MISS
+strategy=popularity degraded=True semantic=disabled
+  - Fútbol: el clásico del barrio ['popular']
+  - Noche de jazz con cuarteto ['popular']
+  - Teatro: El último tren, un drama ['popular']
+  - Trío de bossa nova y jazz ['popular']
+  - Noche de stand-up: risas sin filtro ['popular']
+
+######## guide section 7.2
+compra: HTTP 201
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "aa464c4e15128dffaa412da41b439f0a"
+x-recommendations-cache: MISS
+strategy=hybrid degraded=True semantic=disabled
+  - Copa juvenil de fútbol ['same_venue', 'same_organizer', 'similar_to_purchase', 'popular']
+  - Teatro: El último tren, un drama ['similar_to_purchase', 'popular']
+  - Noche de jazz con cuarteto ['popular']
+  - Fútbol femenino: semifinal del torneo ['same_organizer', 'similar_to_purchase', 'popular']
+  - Fútbol: amistoso internacional ['same_venue', 'same_organizer', 'similar_to_purchase']
+el evento comprado sigue entre los recomendados (0 = no): 0
+
+######## guide section 7.3
+HTTP/1.1 200 OK
+cache-control: no-store
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "5da9ef2f427d439ca0bdeaf9e51a42e5"
+x-recommendations-cache: MISS
+strategy=hybrid degraded=True semantic=disabled
+  - Copa juvenil de fútbol ['same_venue', 'same_organizer', 'similar_to_purchase', 'popular']
+  - Noche de jazz con cuarteto ['matches_preferences', 'popular']
+  - Teatro: El último tren, un drama ['similar_to_purchase', 'popular']
+  - Fútbol femenino: semifinal del torneo ['same_organizer', 'similar_to_purchase', 'popular']
+  - Fútbol: amistoso internacional ['same_venue', 'same_organizer', 'similar_to_purchase']
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "5da9ef2f427d439ca0bdeaf9e51a42e5"
+x-recommendations-cache: MISS
+strategy=hybrid degraded=True semantic=disabled
+  - Copa juvenil de fútbol ['same_venue', 'same_organizer', 'similar_to_purchase', 'popular']
+  - Noche de jazz con cuarteto ['matches_preferences', 'popular']
+  - Teatro: El último tren, un drama ['similar_to_purchase', 'popular']
+  - Fútbol femenino: semifinal del torneo ['same_organizer', 'similar_to_purchase', 'popular']
+  - Fútbol: amistoso internacional ['same_venue', 'same_organizer', 'similar_to_purchase']
+
+######## guide section 7.4
+HTTP/1.1 304 Not Modified
+cache-control: private, no-cache
+vary: Authorization
+etag: "5da9ef2f427d439ca0bdeaf9e51a42e5"
+x-recommendations-cache: MISS
+
+######## guide section 8.1
+HTTP/1.1 200 OK
+cache-control: public, max-age=10, s-maxage=30
+etag: "ea7122dcc353d407a4db71238a556c12"
+X-Cache-Status: MISS
+HTTP/1.1 200 OK
+cache-control: public, max-age=15, s-maxage=30
+etag: "051bf0fa17abaee9b0eb7cf1a291bd38"
+X-Cache-Status: MISS
+HTTP/1.1 304 Not Modified
+etag: "051bf0fa17abaee9b0eb7cf1a291bd38"
+
+######## guide section 8.2
+X-Cache-Status: MISS
+X-Cache-Status: HIT
+X-Cache-Status: BYPASS
+
+######## guide section 8.3
+ Container h5-gateway-uat-h3-events-1  Stopping
+ Container h5-gateway-uat-h3-events-1  Stopped
+HTTP/1.1 200 OK
+X-Cache-Status: STALE
+ Container h5-gateway-uat-h3-events-db-1  Running
+ Container h5-gateway-uat-h3-events-1  Created
+ Container h5-gateway-uat-h3-events-db-1  Waiting
+ Container h5-gateway-uat-h3-events-db-1  Healthy
+ Container h5-gateway-uat-h3-events-1  Starting
+ Container h5-gateway-uat-h3-events-1  Started
+ Container h5-gateway-uat-h3-events-db-1  Waiting
+ Container h5-gateway-uat-h3-events-1  Waiting
+ Container h5-gateway-uat-h3-events-db-1  Healthy
+ Container h5-gateway-uat-h3-events-1  Healthy
+HTTP/1.1 200 OK
+X-Cache-Status: REVALIDATED
+
+######## guide section 8.4
+ Container h5-gateway-uat-h5-redis-1  Stopping
+ Container h5-gateway-uat-h5-redis-1  Stopped
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "82ce79cc92b046e84583ce394546e087"
+x-recommendations-cache: BYPASS
+strategy=hybrid degraded=True semantic=disabled
+  - Guitarras y jazz manouche ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Fútbol: el clásico del barrio ['popular']
+  - Blues y jazz en el club ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Festival de jazz latino ['same_organizer', 'similar_to_purchase']
+  - Teatro: El último tren, un drama ['popular']
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "82ce79cc92b046e84583ce394546e087"
+x-recommendations-cache: BYPASS
+strategy=hybrid degraded=True semantic=disabled
+  - Guitarras y jazz manouche ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Fútbol: el clásico del barrio ['popular']
+  - Blues y jazz en el club ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Festival de jazz latino ['same_organizer', 'similar_to_purchase']
+  - Teatro: El último tren, un drama ['popular']
+ Container h5-gateway-uat-h5-redis-1  Created
+ Container h5-gateway-uat-h5-redis-1  Starting
+ Container h5-gateway-uat-h5-redis-1  Started
+ Container h5-gateway-uat-h5-redis-1  Waiting
+ Container h5-gateway-uat-h5-redis-1  Healthy
+HTTP/1.1 200 OK
+cache-control: private, no-cache
+vary: Authorization
+etag: "82ce79cc92b046e84583ce394546e087"
+x-recommendations-cache: MISS
+strategy=hybrid degraded=True semantic=disabled
+  - Guitarras y jazz manouche ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Fútbol: el clásico del barrio ['popular']
+  - Blues y jazz en el club ['same_venue', 'same_organizer', 'similar_to_purchase']
+  - Festival de jazz latino ['same_organizer', 'similar_to_purchase']
+  - Teatro: El último tren, un drama ['popular']
+
+######## guide section 8.5
+sin credencial       internal/recommendation-signals/popularity -> 404
+con token inventado  internal/recommendation-signals/popularity -> 404
+sin credencial       internal/recommendation-signals/customers/00000000-0000-0000-0000-000000000001/purchases -> 404
+con token inventado  internal/recommendation-signals/customers/00000000-0000-0000-0000-000000000001/purchases -> 404
+[exit=0]

@@ -1,0 +1,28 @@
+/dev/sda5       822G  761G   20G  98% /home
+#79 CACHED
+
+#80 [h5-gateway-smoke] exporting to image
+#80 exporting layers done
+#80 writing image sha256:b262ad0bb72df812465f9232e756ae7bd0d8a8ce0d33460d60114d9f078e638f done
+#80 naming to docker.io/library/h5-gateway-uat-h5-gateway-smoke done
+#80 DONE 0.0s
+
+#81 [h5-recommendations-smoke] exporting to image
+#81 exporting layers done
+#81 writing image sha256:1ce9a7ec82c3977ed8ac0cd2346d573f9445659ed30f279291dcb0e1b153a7c8 done
+#81 naming to docker.io/library/h5-gateway-uat-h5-recommendations-smoke done
+#81 DONE 0.0s
+
+#82 [h5-gateway-smoke] resolving provenance for metadata file
+#82 DONE 0.0s
+
+#83 [h5-recommendations-smoke] resolving provenance for metadata file
+#83 DONE 0.0s
+ h3-events  Built
+ h3-identity  Built
+ h4-ticketing  Built
+ h5-gateway-smoke  Built
+ h5-recommendations  Built
+ h5-recommendations-smoke  Built
+/dev/sda5       822G  762G   19G  98% /home
+[exit=0]

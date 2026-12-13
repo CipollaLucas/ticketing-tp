@@ -1,0 +1,85 @@
+{
+ "version": 2,
+ "status": "complete",
+ "decision": "warn",
+ "approved": false,
+ "summary": "Stage II (recommendations + three-layer cache) at 4182dd3 is technically sound. No defect found in the ranking (weighted RRF with competition ranks, magnitude-based MMR, 9-decimal rounding, start-then-id ties), the list-cache correctness (fingerprint, started-item check, degraded-never-cached, DEL on preference save, BYPASS on Redis failure), ETag/304/Vary handling in Events and Recommendations, the Ticketing signal routes (flag 404 first, 32+ char secret, compare_digest, no-store, no ticket/seat/order ids), Identity fail-closed, log hygiene for preference text, SQL/pgvector usage or domain purity. Local gates reproduce CI exactly (Recommendations 697, Ticketing 164, Events 191 passed, 0 skipped; ruff, mypy, alembic, Vitest 67, tsc, eslint clean) and 43 of 45 mutation spot checks are killed (one survivor is not required by the design). CI run 49130394805 on the head is green, 13/13 jobs. Three low findings: (1) Gateway cache HITs and 304s return the X-Request-ID of the request that filled the cache, not the Gateway's own ID; (2) the unconditional 'SHALL NOT recommend an event the customer holds tickets for' is met only for the newest 50 purchased events (documented in design D4, ADR-0016 and ENTREGA, not in the spec, and the response still reports history ok); (3) the embedding model id in the list fingerprint is untested (mutant survives). Team-facing decision: ACCEPT WITH CONDITIONS.",
+ "findings": [
+  {
+   "id": "S2-GW-CACHE-HIT-STALE-REQUEST-ID",
+   "category": "observability",
+   "severity": "low",
+   "state": "open",
+   "location": "gateway/three-service-preview.conf:21,63-84 (cached locations have no proxy_hide_header/add_header for X-Request-ID); services/events/events_service/http_audit.py:26 sets the response header that NGINX stores",
+   "trigger": "Two anonymous GET /api/v1/events (or /api/v1/events/{id}) through the Gateway within 30 s; the second is X-Cache-Status: HIT (also a 304 from a fresh entry).",
+   "impact": "Expected: the response carries the correlation ID the Gateway generated and logged for this request (proxy_set_header X-Request-ID $request_id). Observed: every HIT returns the X-Request-ID of the earlier request that filled the cache, which may belong to another client; the Gateway log records a different request_id for the HIT. A client or operator who correlates by the response header finds the wrong request. Introduced by this change (no shared cache existed before). The recommendation request used by verify_h5_correlation.py is not cached, so the correlation check does not see it.",
+   "evidence": [
+    "docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/gateway_probe.sh with the reviewed config (nginx:1.27-alpine) and stub upstreams that echo X-Request-ID: MISS X-Request-ID=f86d743f..., HIT X-Request-ID=f86d743f..., HIT X-Request-ID=f86d743f...; Gateway log request_id=f86d743f..., 96480d60..., b13ff08d... (docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/gateway-probe.log, probes 1 and 3).",
+    "Candidate fix (proxy_hide_header X-Request-ID; add_header X-Request-ID $request_id always; in both cached locations): MISS/HIT/HIT each return their own logged request_id, and scripts/h5_gateway_contract_check.py check() still passes (docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/gateway-probe.log, probe 2)."
+   ],
+   "origins": [
+    "gateway/three-service-preview.conf",
+    "services/events/events_service/http_audit.py"
+   ],
+   "resolution": ""
+  },
+  {
+   "id": "S2-REC-OWNED-EVENT-BEYOND-50-PURCHASES",
+   "category": "spec-conformance",
+   "severity": "low",
+   "state": "open",
+   "location": "services/recommendations/recommendations_service/application/recommend.py:91,336-339; services/recommendations/recommendations_service/domain/ranking.py:64-72; openspec/changes/stage-ii-recommendations-cache/specs/event-recommendations/spec.md:38-39",
+   "trigger": "A customer holds valid tickets for 51 or more distinct events, and the event of their oldest purchase is still upcoming and in the catalog copy.",
+   "impact": "Expected (spec, unconditional): 'the system SHALL NOT recommend an event for which the customer holds tickets'. Observed: only the newest PURCHASES_LIMIT=50 purchased events are fetched from Ticketing (newest first, LIMIT) and excluded, so the oldest owned event is recommended, while the response reports history 'ok' and degraded false. The limit is documented in design D4, ADR-0016:20 and ENTREGA-ETAPA-II.md:160, but not in the spec delta nor in tasks.md 'Descoped / deferred'; archiving the change would record an unmet SHALL in openspec/specs.",
+   "evidence": [
+    "docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/repro_purchase_limit.py (repository fakes plus a Ticketing fake that honours limit newest-first like purchase_signals_persistence.py:25-35): limit asked of Ticketing 50; recommended events the customer already holds tickets for: ['Concierto 1']; history signal ok -> VIOLATION (docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/repro_purchase_limit.log).",
+    "Code reading: recommend.py:338 passes PURCHASES_LIMIT to customer_purchases; ranking.eligible_candidates excludes only those ids."
+   ],
+   "origins": [
+    "services/recommendations/recommendations_service/application/recommend.py",
+    "openspec/changes/stage-ii-recommendations-cache/specs/event-recommendations/spec.md"
+   ],
+   "resolution": ""
+  },
+  {
+   "id": "S2-REC-FINGERPRINT-MODEL-UNTESTED",
+   "category": "test-adequacy",
+   "severity": "low",
+   "state": "open",
+   "location": "services/recommendations/recommendations_service/application/recommend.py:260-279 (self._model in the fingerprint); services/recommendations/tests/test_recommend_use_case.py:623-760 (list-cache tests)",
+   "trigger": "Remove self._model from the list fingerprint (design D9 lists 'the embedding model id' as a fingerprint input) and run the Recommendations suite with PostgreSQL and Redis.",
+   "impact": "Expected: at least one test fails. Observed: 697 passed. The code is correct today, but a regression would merge green: after EMBEDDING_MODEL changes, a complete list computed with the previous model (and labelled semantic ok) would be served as a HIT for up to 120 s. Every other fingerprint input (purchases, preferences updated_at, catalog sha, popularity sha, limit) is killed by a test.",
+   "evidence": [
+    "Mutant R03-fp-no-model: SURVIVED, 697 passed (docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/mutation-results.txt).",
+    "Mutants R04-R07 (purchases, preferences, catalog, popularity removed from the fingerprint): all KILLED by named tests."
+   ],
+   "origins": [
+    "services/recommendations/recommendations_service/application/recommend.py",
+    "openspec/changes/stage-ii-recommendations-cache/design.md"
+   ],
+   "resolution": ""
+  }
+ ],
+ "limitations": [
+  "Did not bring up the H5 Compose stack (port 8091 and the full-stack smoke, fault script, correlation and Chromium UAT belong to the QA reviewer). For those I relied on CI run 49130394805 (pull_request on head 4182dd3, 13/13 jobs success) and its job logs.",
+  "Did not run any embedding model or the Ollama overlay. Dense-signal behaviour was reviewed by reading and through the unit tests with fixed vectors and the real pgvector store; the real-Ollama claims (tasks 2.1, 7.2, 7.4) were not re-verified.",
+  "Gateway probes used nginx stub upstreams, not the real services: they show NGINX routing and caching decisions only. STALE serving while Events is down was not re-run locally (CI fault script PASS lines were read).",
+  "No load or latency test. The request timeout budget (Identity 2 s + Ticketing 2 s + Events pages 2 s each + embedding 3 s per batch of 64 against the Gateway's proxy_read_timeout 5 s) was reviewed by reading only; with two dependencies hanging at once, or a slow provider on a cold vector store, a request can exceed 5 s and the Gateway would answer 504 instead of a degraded 200. Not reported as a defect: the spec scenarios cover one failure at a time and the design accepts first-request latency (reindex warm-up).",
+  "During the review the local branch advanced past the reviewed commit: first as uncommitted changes (ci.yml, recommendations Dockerfile, untracked evaluate.py and tests/test_evaluate.py; git diff sha256 89ae4085... at 16:09Z), then as local commits b6ca0ad (feat(recommendations): offline hit-rate@5 evaluation, 10.1) and 4a35dea (docs(evidence)), 8 files, +1320/-11, not pushed (origin head still 4182dd3). None of that was reviewed; a changed head invalidates this verification for the files it touches (ci.yml, Dockerfile, evaluate.py).",
+  "Did not review the Legacy backend, the #110/#115 content beyond what Stage II depends on, the demo dataset contents, or the frontend beyond recommendationsApi.ts and recommendationsController.ts (Vitest, tsc and eslint were run)."
+ ],
+ "reviewed_revision": "4182dd3c9ca1e373adca81cf579d5ea0978b70a6 (feat/stage-ii-recommendations-cache, PR #117), git tree 860d407f529f0562e85a2e4f9a4a794cc1201542; git-archive snapshot matched 760/760 tracked blob hashes before and after the runs. Not reviewed: working-tree changes seen at 2026-12-13T16:09Z (git diff sha256 89ae408568dd4abfec9e66e69f82c1ca9c4dcdb733b564bfd78d0140af67466f on ci.yml and the recommendations Dockerfile; untracked evaluate.py sha256 9a65a2c0..., tests/test_evaluate.py sha256 e34a1c0a...), later committed locally as b6ca0ad and 4a35dea (unpushed; origin head remained 4182dd3).",
+ "evidence": [
+  "gh pr view 117 -> OPEN, base main, head 4182dd3c9ca1e373adca81cf579d5ea0978b70a6, MERGEABLE, 13 checks SUCCESS",
+  "gh run list --commit 4182dd3 -> run 49130394805 (pull_request) success; job logs: recommendations '697 passed', ticketing '164 passed', events '191 passed', openspec 'Totals: 26 passed' incl. change/stage-ii-recommendations-cache, h5-gateway-stage-i 'all 48 Stage II recommendation and cache checks' and 'all 26 Stage II fault-injection checks'",
+  "Recommendations (Python 3.12 venv, pgvector/pgvector:pg16 + redis:7-alpine disposable containers): ruff exit 0; mypy recommendations_service tests demo h5_recommendations_smoke.py 'Success: no issues found in 61 source files'; pytest -q -rs '697 passed', 0 skipped; alembic upgrade head exit 0, current 0001_recommendations (head)",
+  "Ticketing: ruff clean; mypy 'no issues in 23 source files'; pytest '164 passed' (signals tests 36 passed, PostgreSQL ones included)",
+  "Events: ruff clean; mypy 'no issues in 20 source files'; pytest '191 passed' (test_public_cache.py 33 passed)",
+  "scripts unit tests: test_h5_gateway_contract_check 25 OK, test_verify_h5_correlation 17 OK, test_verify_stage_ii_faults 39 OK, test_verify_h5_frontend_openapi 12 OK, test_h5_browser_uat_helpers 11 OK; h5_gateway_contract_check.py PASS",
+  "frontend (scratch copy, npm install --no-package-lock): vitest '67 passed (9 files)', tsc -b exit 0, eslint exit 0",
+  "Mutation spot checks (docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/mutation-results.txt): Recommendations 30 of 32 KILLED (survivors: R03 fingerprint without the model id; A03 application-layer sqlalchemy import, not required by design D1, which asks domain purity only); Ticketing 8/8 and Events 5/5 KILLED",
+  "Gateway probe (docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/gateway_probe.sh, gateway-probe.log): anonymous catalog MISS->HIT, Authorization BYPASS, /api/v1/me/* never X-Cache-Status HIT, 9 internal-route variants -> Gateway 404/503 with 0 upstream hits; stale X-Request-ID on HIT reproduced 2x",
+  "redis-py 7.4.1 with the adapter's settings: no client-level retry; refused 2 ms, blackholed 201 ms, unresolvable ~50 ms per call (no retry amplification of the 200 ms budget)",
+  "docs/evidencias/2026-12-13-stage-ii-agent-review/critic-artifacts/repro_purchase_limit.py -> VIOLATION (owned event 'Concierto 1' recommended with history ok)"
+ ]
+}

@@ -1,0 +1,60 @@
+containers: redis=h5-gateway-uat-h5-redis-1 events=h5-gateway-uat-h3-events-1
+
+== 3. Provider disabled (EMBEDDING_PROVIDER=disabled, no Ollama) ==
+PASS: the Recommendations container runs with EMBEDDING_PROVIDER=disabled
+  [provider disabled] GET /api/v1/me/recommendations -> 200 X-Cache-Status=<absent> X-Recommendations-Cache=MISS Cache-Control=private, no-cache ETag="78b571edbd9ad42440a65b41792eb9fe" Vary=Authorization body={"degraded": true, "items": 10, "signals": {"history": "ok", "lexical": "ok", "popularity": "ok", "preferences": "ok", "semantic": "disabled"}}
+PASS: recommendations answer 200 with the provider disabled
+PASS: the response is degraded
+PASS: signals.semantic is reported as disabled
+PASS: the list is still served (items present)
+PASS: a degraded list is never cached: X-Recommendations-Cache is MISS
+
+== Prime the Gateway public catalog copy ==
+  [prime] GET /api/v1/events?limit=46 -> 200 X-Cache-Status=MISS X-Recommendations-Cache=<absent> Cache-Control=public, max-age=10, s-maxage=30 ETag="d12b71123a3f09495712c1129d62ac6d" Vary=<absent>
+PASS: the anonymous catalog is stored by the Gateway (MISS or HIT)
+PASS: the catalog carries the shared-cache lifetime (s-maxage=30)
+
+== 1. Redis stopped: recommendations bypass the cache ==
+  docker stop h5-gateway-uat-h5-redis-1
+  [redis down #1] GET /api/v1/me/recommendations -> 200 X-Cache-Status=<absent> X-Recommendations-Cache=BYPASS Cache-Control=private, no-cache ETag="940032940f4c5bd767f6e4fa04eb14b6" Vary=Authorization body={"degraded": true, "items": 10, "signals": {"history": "ok", "lexical": "ok", "popularity": "ok", "preferences": "ok", "semantic": "disabled"}}
+PASS: redis down #1: still 200
+PASS: redis down #1: X-Recommendations-Cache is BYPASS
+PASS: redis down #1: items are served
+  [redis down #2] GET /api/v1/me/recommendations -> 200 X-Cache-Status=<absent> X-Recommendations-Cache=BYPASS Cache-Control=private, no-cache ETag="940032940f4c5bd767f6e4fa04eb14b6" Vary=Authorization body={"degraded": true, "items": 10, "signals": {"history": "ok", "lexical": "ok", "popularity": "ok", "preferences": "ok", "semantic": "disabled"}}
+PASS: redis down #2: still 200
+PASS: redis down #2: X-Recommendations-Cache is BYPASS
+PASS: redis down #2: items are served
+  docker start h5-gateway-uat-h5-redis-1
+  h5-gateway-uat-h5-redis-1 is healthy
+  [redis back] GET /api/v1/me/recommendations -> 200 X-Cache-Status=<absent> X-Recommendations-Cache=MISS Cache-Control=private, no-cache ETag="940032940f4c5bd767f6e4fa04eb14b6" Vary=Authorization body={"degraded": true, "items": 10, "signals": {"history": "ok", "lexical": "ok", "popularity": "ok", "preferences": "ok", "semantic": "disabled"}}
+PASS: after the restart the cache is used again (MISS or HIT, not BYPASS)
+
+== 2. Events stopped: Gateway STALE, catalog copy or 503 ==
+  waiting 28.3 s so the stored catalog is past s-maxage=30 (expired, still held)
+  [warm the catalog copy] GET /api/v1/me/recommendations -> 200 X-Cache-Status=<absent> X-Recommendations-Cache=MISS Cache-Control=private, no-cache ETag="940032940f4c5bd767f6e4fa04eb14b6" Vary=Authorization body={"degraded": true, "items": 10, "signals": {"history": "ok", "lexical": "ok", "popularity": "ok", "preferences": "ok", "semantic": "disabled"}}
+PASS: recommendations answer 200 before Events stops
+  docker stop h5-gateway-uat-h3-events-1
+  [events down] GET /api/v1/events?limit=46 -> 200 X-Cache-Status=STALE X-Recommendations-Cache=<absent> Cache-Control=public, max-age=10, s-maxage=30 ETag="d12b71123a3f09495712c1129d62ac6d" Vary=<absent>
+PASS: Events down: the public catalog is served 200 with X-Cache-Status STALE
+  state A (with copy): EXISTS rec:v1:catalog = 1, TTL = 29 s
+PASS: state A: the Redis catalog copy exists
+  [events down, with copy] GET /api/v1/me/recommendations -> 200 X-Cache-Status=<absent> X-Recommendations-Cache=MISS Cache-Control=private, no-cache ETag="940032940f4c5bd767f6e4fa04eb14b6" Vary=Authorization body={"degraded": true, "items": 10, "signals": {"history": "ok", "lexical": "ok", "popularity": "ok", "preferences": "ok", "semantic": "disabled"}}
+PASS: state A: recommendations are still served (200) from the catalog copy
+PASS: state A: the list is not empty
+  state A: degraded=True unavailable signals=['semantic']
+  state B (no copy): DEL rec:v1:catalog -> 1, EXISTS = 0
+PASS: state B: the Redis catalog copy was removed
+  [events down, no copy] GET /api/v1/me/recommendations -> 503 X-Cache-Status=<absent> X-Recommendations-Cache=<absent> Cache-Control=no-store ETag=<absent> Vary=<absent>
+PASS: state B: no copy and no Events: 503, no invented events
+PASS: state B: the 503 is not stored (no-store)
+  docker start h5-gateway-uat-h3-events-1
+  h5-gateway-uat-h3-events-1 is healthy
+  [events back] GET /api/v1/me/recommendations -> 200 X-Cache-Status=<absent> X-Recommendations-Cache=MISS Cache-Control=private, no-cache ETag="940032940f4c5bd767f6e4fa04eb14b6" Vary=Authorization body={"degraded": true, "items": 10, "signals": {"history": "ok", "lexical": "ok", "popularity": "ok", "preferences": "ok", "semantic": "disabled"}}
+PASS: after the restart recommendations answer 200 again
+  [events back] GET /api/v1/events?limit=46 -> 200 X-Cache-Status=REVALIDATED X-Recommendations-Cache=<absent> Cache-Control=public, max-age=10, s-maxage=30 ETag="d12b71123a3f09495712c1129d62ac6d" Vary=<absent>
+PASS: after the restart the Gateway no longer answers STALE
+
+== Restoring whatever was stopped ==
+PASS: everything stopped was restarted and is healthy
+
+PASS: all 26 Stage II fault-injection checks

@@ -1,0 +1,30 @@
+ Container h5-gateway-uat-h3-identity-db-1  Waiting
+ Container h5-gateway-uat-h5-redis-1  Healthy
+ Container h5-gateway-uat-h5-recommendations-db-1  Healthy
+ Container h5-gateway-uat-h4-ticketing-db-1  Healthy
+ Container h5-gateway-uat-h3-identity-db-1  Healthy
+ Container h5-gateway-uat-h3-events-db-1  Healthy
+PASS: two disposable H3 Identity test accounts seeded
+PASS: H5-only disposable administrator created
+ Container h5-gateway-uat-h3-events-db-1  Healthy
+ Container h5-gateway-uat-h5-recommendations-db-1  Healthy
+ Container h5-gateway-uat-h4-ticketing-1  Healthy
+ Container h5-gateway-uat-h5-gateway-1  Healthy
+ Container h5-gateway-uat-h5-recommendations-1  Healthy
+ Container h5-gateway-uat-h4-ticketing-db-1  Healthy
+ Container h5-gateway-uat-h3-identity-db-1  Healthy
+ Container h5-gateway-uat-h5-redis-1  Healthy
+{"status":"ok","mode":"three-service-preview"}
+SERVICE                 STATUS
+h3-events               Up 8 seconds (healthy)
+h3-events-db            Up 17 seconds (healthy)
+h3-identity             Up 8 seconds (healthy)
+h3-identity-db          Up 17 seconds (healthy)
+h4-ticketing            Up 8 seconds (healthy)
+h4-ticketing-db         Up 17 seconds (healthy)
+h5-gateway              Up Less than a second
+h5-recommendations      Up 4 seconds (healthy)
+h5-recommendations-db   Up 17 seconds (healthy)
+h5-redis                Up 17 seconds (healthy)
+0001_recommendations (head)
+[exit=0]

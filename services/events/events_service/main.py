@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
@@ -13,6 +13,12 @@ from sqlalchemy.orm import Session
 from events_service.application import public_catalog, public_event_detail
 from events_service.commands import router as protected_router
 from events_service.http_audit import install_http_audit
+from events_service.http_cache import (
+    CATALOG_CACHE_CONTROL,
+    DETAIL_CACHE_CONTROL,
+    NO_STORE,
+    cacheable_json,
+)
 from events_service.persistence import SqlAlchemyEventReader, engine
 
 app = FastAPI(title="Ticketing Events Service (Preview)", version="0.1.0")
@@ -58,24 +64,27 @@ def health():
 
 @app.get("/api/v1/events", response_model=CatalogResponse)
 def catalog(
+    request: Request,
     db: Annotated[Session, Depends(session_scope)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> CatalogResponse:
+) -> Response:
     rows, count = public_catalog(SqlAlchemyEventReader(db), datetime.now(UTC), limit, offset)
-    return CatalogResponse(
+    body = CatalogResponse(
         items=[EventResponse.model_validate(row) for row in rows],
         total=count, limit=limit, offset=offset,
     )
+    return cacheable_json(request, body, CATALOG_CACHE_CONTROL)
 
 
 @app.get("/api/v1/events/{event_id}", response_model=EventResponse)
 def public_event(
     event_id: UUID,
+    request: Request,
     db: Annotated[Session, Depends(session_scope)],
-) -> EventResponse:
+) -> Response:
     """Legacy public detail contract: published even after start, draft => 404."""
     record = public_event_detail(SqlAlchemyEventReader(db), event_id)
     if record is None:
-        raise HTTPException(404, "Event not found")
-    return EventResponse.model_validate(record)
+        raise HTTPException(404, "Event not found", headers=NO_STORE)
+    return cacheable_json(request, EventResponse.model_validate(record), DETAIL_CACHE_CONTROL)

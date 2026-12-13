@@ -1,0 +1,22 @@
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+chdir: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+PASS: demo-jazz sees a carousel of 10 cards, each with name, venue, date and a reason
+PASS: mount effects: 2 GET /api/v1/me/recommendations sent (1 aborted by the StrictMode remount, 1 answered) and 2 GET /api/v1/me/preferences; both counts stay constant over 6 s idle
+PASS: keyboard: arrows move one card, Home/End jump, no wrap, Tab leaves and Shift+Tab returns
+PASS: focus ring solid 3px + offset 3px is not clipped by the scrolling list (overflow auto/auto); px cut per side: {'left': 0.0, 'top': 0.0, 'right': 0.0, 'bottom': 0.0}
+PASS: Enter opens the focused event's detail once (1 GET of its id; heading 'Fútbol: el clásico del barrio')
+INFO: ETag revalidation not observable on a remount under the dev server's StrictMode (2 request(s), 0 with If-None-Match); status 200
+PASS: Space opens the focused event's detail once
+PASS: Vary: Authorization: demo-escena got a different list (first card 'Fútbol: el clásico del barrio' vs 'Guitarras y jazz manouche'); its request sent If-None-Match: False
+PASS: ETag revalidation: the reload after saving the same text sent If-None-Match equal to the ETag (MISS on the server side), the page got status 200 with the same 10 cards
+PASS: preferences: 501 characters disable saving; saving sends one PUT with the text, shows 'Preferencias guardadas.', reloads the carousel once (before the save: 2 GET) and a card now says 'Coincide con tus preferencias'
+PASS: h3owner: no carousel, no preferences panel, 0 requests to /api/v1/me/recommendations or /api/v1/me/preferences (8 /api/v1 requests in all); back in the workspace it lands on 'Crear borrador'
+PASS: h5admin: no carousel, no preferences panel, 0 requests to /api/v1/me/recommendations or /api/v1/me/preferences (8 /api/v1 requests in all); back in the workspace it lands on 'Asignación de rol'
+PASS: session expired on the carousel load: the banner shows the expired-session message
+PASS: session expired on saving preferences: the banner shows it and the section disappears
+PASS: Chromium React UI owner, customer and administrator via isolated H5 Gateway
+PASS: draft, zone, publication, simulated purchase and ticket listing without Legacy
+PASS: administrator changed a role in the UI and Identity reports the new role
+PASS: Stage II recommendations carousel and preferences panel in real Chromium, see PASS lines above
+[exit=0]

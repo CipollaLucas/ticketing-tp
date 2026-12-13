@@ -1,0 +1,2 @@
+PASS [BR-M1] Model on: non-degraded list, no degraded notice, cards in API order :: degraded=False semantic=ok notice=0 cards=10 js_errors=0
+[exit=0]

@@ -1,0 +1,18 @@
+
+ RUN  v3.2.7 /tmp/claude-1000/s/257222097916/scratchpad/qa-7f3/snap/frontend
+
+ ✓ src/eventApi.test.ts (6 tests) 25ms
+ ✓ src/coreApi.test.ts (7 tests) 29ms
+ ✓ src/recommendationsApi.test.ts (13 tests) 13ms
+ ✓ src/recommendationsController.test.ts (13 tests) 12ms
+ ✓ src/CoreWorkspace.test.tsx (3 tests) 19ms
+ ✓ src/RecommendationsSection.test.tsx (2 tests) 18ms
+ ✓ src/App.test.ts (2 tests) 15ms
+ ✓ src/RecommendationsCarousel.test.tsx (12 tests) 55ms
+ ✓ src/PreferencesPanel.test.tsx (9 tests) 74ms
+
+ Test Files  9 passed (9)
+      Tests  67 passed (67)
+   Start at  13:15:04
+   Duration  576ms (transform 568ms, setup 0ms, collect 1.54s, tests 259ms, environment 2ms, prepare 1.09s)
+

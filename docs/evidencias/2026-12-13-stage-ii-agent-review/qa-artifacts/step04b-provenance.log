@@ -1,0 +1,19 @@
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+chdir: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+/tmp/claude-1000/s/257222097916/scratchpad/qa-7f3/snap
+build exit=0
+53
+h3-identity sha256:b6a9f0284ec36c071a5c554f133cb0a194207af8f0d5b8b8e182ed2b4ff56dc4
+h3-events sha256:0ec46a6f291173d6bc675989af48a7e9797be85583df624d9bb1d2634c7bd58d
+h4-ticketing sha256:5a07794aa075bc17ffa852d366ec79893c981a9aa98c02cae5c55a09b81eca21
+h5-recommendations sha256:1b73a4220be250d7343f9024bdd3b806f5ebaab39e39017c8249c67644124638
+h5-recommendations-smoke sha256:1ce9a7ec82c3977ed8ac0cd2346d573f9445659ed30f279291dcb0e1b153a7c8
+h5-gateway-smoke sha256:b262ad0bb72df812465f9232e756ae7bd0d8a8ce0d33460d60114d9f078e638f
+running h3-identity sha256:b6a9f0284ec36c071a5c554f133cb0a194207af8f0d5b8b8e182ed2b4ff56dc4
+running h3-events sha256:0ec46a6f291173d6bc675989af48a7e9797be85583df624d9bb1d2634c7bd58d
+running h4-ticketing sha256:5a07794aa075bc17ffa852d366ec79893c981a9aa98c02cae5c55a09b81eca21
+running h5-recommendations sha256:1b73a4220be250d7343f9024bdd3b806f5ebaab39e39017c8249c67644124638
+gateway conf in container: 2815d0c03d0d0de2
+gateway conf in snapshot:  2815d0c03d0d0de2
+[exit=0]

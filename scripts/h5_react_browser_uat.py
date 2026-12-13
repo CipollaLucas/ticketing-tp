@@ -1,16 +1,33 @@
-"""Real Chromium H5 Stage I browser UAT, never pointed at Legacy.
+"""Real Chromium H5 browser UAT (Stage I workspace, Stage II recommendations), never pointed at Legacy.
 
 Only executable against loopback Vite with H5 isolated Gateway proxy.
-Run after the disposable H5 HTTP smoke has passed.
+Run after the disposable H5 HTTP smoke has passed. Stage II needs the synthetic demo dataset to be
+seeded first (`python -m demo.seed`, see docs/ETAPA-II-DEMO-GUIA.md) and DEMO_SEED_PASSWORD in the
+environment: the demo customers are read-only here; anything that writes uses a disposable customer.
 """
 import os
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-BASE = "http://127.0.0.1:5173"
+from h5_browser_uat_helpers import (
+    PREFERENCES_PATH,
+    RECOMMENDATIONS_PATH,
+    RequestLog,
+    loopback_base,
+    outline_clipped,
+    sent_conditional,
+)
+
+try:
+    BASE = loopback_base(os.environ.get("H5_UAT_BASE", "http://127.0.0.1:5173"))
+except ValueError as error:
+    raise SystemExit(f"REFUSED: the browser UAT only drives a loopback Vite server ({error})") from None
 EVIDENCE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "h5-browser"
+SESSION_EXPIRED = "Sesión inválida o vencida. Volvé a iniciar sesión."
+EVENT_DETAIL_PATH = re.compile(r"^/api/v1/events/[0-9a-f-]{36}$")
 
 
 def login(page, username: str, password: str) -> None:
@@ -25,12 +42,379 @@ def sign_out(page) -> None:
     expect(page.get_by_label("Usuario", exact=True)).to_be_visible(timeout=15000)
 
 
+def open_catalog(page) -> None:
+    page.get_by_role("navigation", name="Navegación principal").get_by_role(
+        "button", name="Explorar", exact=True
+    ).click()
+    expect(page.get_by_role("heading", name="Planes para vos")).to_be_visible(timeout=15000)
+
+
+def open_workspace(page) -> None:
+    page.get_by_role("navigation", name="Navegación principal").get_by_role(
+        "button", name="Operar ticketera", exact=True
+    ).click()
+
+
+def login_for_token(page, username: str, password: str) -> str:
+    """Log in through the real form and keep the access token the browser received (never printed)."""
+    page.get_by_label("Usuario", exact=True).fill(username)
+    page.get_by_label("Contraseña", exact=True).fill(password)
+    with page.expect_response(
+        lambda r: r.url.endswith("/api/v1/auth/login") and r.request.method == "POST"
+    ) as response:
+        page.get_by_role("button", name="Iniciar sesión").click()
+    expect(page.get_by_role("button", name="Cerrar sesión")).to_be_visible(timeout=15000)
+    return response.value.json()["access_token"]
+
+
+def observed_page(context, log: RequestLog, failures: list):
+    """A page that records every /api/v1 request it sends and every JavaScript error."""
+    page = context.new_page()
+    page.on("pageerror", lambda error: failures.append(str(error)))
+    page.on("request", lambda request: log.record(request.method, request.url, request.headers))
+    return page
+
+
+def conditional_header(request) -> str:
+    """The If-None-Match value the browser really put on the wire ("" if none)."""
+    try:
+        return request.all_headers().get("if-none-match", "")
+    except Exception:  # noqa: BLE001 - a request torn down by an abort has no raw headers
+        return ""
+
+
+def active_card(page) -> int:
+    return page.evaluate(
+        "() => [...document.querySelectorAll('.reco-card')].indexOf(document.activeElement)"
+    )
+
+
+def card_titles(page) -> list:
+    return page.locator(".reco-card strong").all_text_contents()
+
+
+def seeded_customer(browser, demo_password: str, failures: list) -> None:
+    """A seeded customer sees the carousel, drives it by keyboard and revalidates its ETag."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    log = RequestLog()
+    page = observed_page(context, log, failures)
+    aborted: list = []
+    page.on("requestfailed", lambda r: aborted.append(r.url) if RECOMMENDATIONS_PATH in r.url else None)
+    answered: list = []
+    page.on("response", lambda r: answered.append(r) if RECOMMENDATIONS_PATH in r.url else None)
+    recs_requests: list = []
+    page.on("request", lambda r: recs_requests.append(r) if r.url.split("?")[0].endswith(RECOMMENDATIONS_PATH) else None)
+    page.goto(BASE + "/#workspace", wait_until="domcontentloaded")
+    login(page, "demo-jazz", demo_password)
+    assert log.count(RECOMMENDATIONS_PATH) == 0, "no recommendations request before the catalog opens"
+
+    open_catalog(page)
+    cards = page.locator(".reco-card")
+    expect(page.get_by_role("heading", name="Recomendado para vos")).to_be_visible(timeout=15000)
+    expect(cards.first).to_be_visible(timeout=15000)
+    count = cards.count()
+    assert count >= 3, f"expected a carousel of cards, found {count}"
+    # Every card shows name, venue, date and a reason.
+    parts = cards.evaluate_all(
+        """els => els.map(e => ({
+          name: e.querySelector('strong')?.textContent.trim() ?? '',
+          venue: e.querySelector('span')?.textContent.trim() ?? '',
+          date: e.querySelector('time')?.textContent.trim() ?? '',
+          iso: e.querySelector('time')?.getAttribute('datetime') ?? '',
+          reason: e.querySelector('em')?.textContent.trim() ?? '' }))"""
+    )
+    for card in parts:
+        assert all(card.values()), f"a card lacks name, venue, date or reason: {card}"
+        assert re.search(r"Mismo|Parecido|Popular|Empieza|Coincide", card["reason"]), card["reason"]
+    first_list = card_titles(page)
+    print(f"PASS: demo-jazz sees a carousel of {count} cards, each with name, venue, date and a reason")
+
+    # Mount effects fire once: no refetch loop, whatever the idle time.
+    page.wait_for_timeout(3000)
+    recs, prefs = log.count(RECOMMENDATIONS_PATH, "GET"), log.count(PREFERENCES_PATH, "GET")
+    superseded = len(aborted)
+    assert recs - superseded == 1, f"recommendations requests {recs}, aborted {superseded}"
+    assert prefs <= 2, f"preferences requests {prefs}"
+    page.wait_for_timeout(3000)
+    assert log.count(RECOMMENDATIONS_PATH, "GET") == recs, "recommendations refetched while idle"
+    assert log.count(PREFERENCES_PATH, "GET") == prefs, "preferences refetched while idle"
+    print(
+        f"PASS: mount effects: {recs} GET {RECOMMENDATIONS_PATH} sent ({superseded} aborted by the "
+        f"StrictMode remount, {recs - superseded} answered) and {prefs} GET {PREFERENCES_PATH}; "
+        "both counts stay constant over 6 s idle"
+    )
+
+    # Keyboard: arrows, Home/End, no wrap, roving tabindex.
+    cards.first.focus()
+    assert active_card(page) == 0
+    page.keyboard.press("ArrowRight")
+    assert active_card(page) == 1, "ArrowRight moves to the next card"
+    page.keyboard.press("ArrowDown")
+    assert active_card(page) == 2, "ArrowDown moves to the next card"
+    page.keyboard.press("ArrowLeft")
+    assert active_card(page) == 1, "ArrowLeft moves to the previous card"
+    page.keyboard.press("End")
+    assert active_card(page) == count - 1, "End jumps to the last card"
+    page.keyboard.press("ArrowRight")
+    assert active_card(page) == count - 1, "no wrap past the last card"
+    page.keyboard.press("Home")
+    assert active_card(page) == 0, "Home jumps to the first card"
+    page.keyboard.press("ArrowLeft")
+    assert active_card(page) == 0, "no wrap before the first card"
+    page.keyboard.press("ArrowRight")
+    assert active_card(page) == 1
+    tabindexes = cards.evaluate_all("els => els.map(e => e.tabIndex)")
+    assert tabindexes == [0 if i == 1 else -1 for i in range(count)], tabindexes
+    page.keyboard.press("Tab")
+    assert active_card(page) == -1, "Tab leaves the carousel in one step"
+    page.keyboard.press("Shift+Tab")
+    assert active_card(page) == 1, "Shift+Tab comes back to the card that was focused"
+    print("PASS: keyboard: arrows move one card, Home/End jump, no wrap, Tab leaves and Shift+Tab returns")
+
+    # Focus ring: is the outline cut off by the scrolling list?
+    page.keyboard.press("Home")
+    ring = page.evaluate(
+        """() => {
+          const card = document.querySelector('.reco-card:focus');
+          const list = document.querySelector('.reco-list');
+          const box = el => { const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+          const style = getComputedStyle(card);
+          return { card: box(card), list: box(list), overflowX: getComputedStyle(list).overflowX,
+            overflowY: getComputedStyle(list).overflowY, outlineStyle: style.outlineStyle,
+            width: parseFloat(style.outlineWidth), offset: parseFloat(style.outlineOffset) };
+        }"""
+    )
+    clipped = outline_clipped(ring["card"], ring["list"], ring["width"] + ring["offset"])
+    assert ring["outlineStyle"] == "solid" and ring["width"] + ring["offset"] > 0, "no visible focus ring"
+    assert all(value == 0 for value in clipped.values()), f"the focus ring is cut off by the list: {clipped}"
+    print(
+        f"PASS: focus ring {ring['outlineStyle']} {ring['width']}px + offset {ring['offset']}px is not clipped "
+        f"by the scrolling list (overflow {ring['overflowX']}/{ring['overflowY']}); px cut per side: {clipped}"
+    )
+    page.locator(".recommendations-section").screenshot(path=str(EVIDENCE / "carousel.png"))
+    zoom = cards.first.bounding_box()
+    page.screenshot(
+        path=str(EVIDENCE / "carousel-focus-ring.png"),
+        clip={"x": max(zoom["x"] - 16, 0), "y": max(zoom["y"] - 16, 0), "width": 280, "height": zoom["height"] + 32},
+    )
+    (EVIDENCE / "focus-ring.txt").write_text(f"clipped px per side: {clipped}\n", encoding="utf-8")
+
+    # Enter opens the focused event once.
+    page.keyboard.press("ArrowRight")
+    name = card_titles(page)[1]
+    log.clear()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("heading", level=1)).to_contain_text(name, timeout=15000)
+    page.wait_for_timeout(1500)
+    details = [e for e in log.entries if EVENT_DETAIL_PATH.match(e.path)]
+    assert len(details) == 1, f"Enter opened the detail {len(details)} times"
+    assert page.evaluate("window.location.hash") == "#detail"
+    print(f"PASS: Enter opens the focused event's detail once (1 GET of its id; heading '{name}')")
+
+    # Back to the catalog: the carousel mounts again and the browser revalidates its ETag.
+    log.clear()
+    before = len(recs_requests)
+    page.get_by_role("button", name="← Volver al catálogo").click()
+    expect(cards.first).to_be_visible(timeout=15000)
+    page.wait_for_timeout(1000)
+    second_load = recs_requests[before:]
+    assert second_load, "the carousel did not request its recommendations again"
+    finished = [r for r in answered if r.request in second_load]
+    assert finished, "the 2nd load was never answered"
+    revalidating = [request for request in second_load if conditional_header(request)]
+    reply = finished[-1]
+    if aborted:
+        # React.StrictMode (the dev server) mounts twice and aborts the first request of every mount;
+        # Chromium drops the cache entry when it is aborted while revalidating, so the request that
+        # completes is plain. The conditional load is asserted after a preference save instead.
+        print(
+            f"INFO: ETag revalidation not observable on a remount under the dev server's StrictMode "
+            f"({len(second_load)} request(s), {len(revalidating)} with If-None-Match); status {reply.status}"
+        )
+    else:
+        assert revalidating, "the browser did not send If-None-Match on the 2nd load"
+        assert conditional_header(revalidating[0]) == reply.headers.get("etag"), "validator differs from the ETag"
+        print(
+            f"PASS: ETag revalidation: the 2nd load sent If-None-Match equal to the ETag; the page got "
+            f"status {reply.status}, cache-control '{reply.headers.get('cache-control')}', vary "
+            f"'{reply.headers.get('vary')}'"
+        )
+    assert card_titles(page) == first_list, "revalidated list differs from the first one"
+
+    # Space (the native click) opens the focused card once too.
+    cards.first.focus()
+    log.clear()
+    page.keyboard.press("Space")
+    expect(page.get_by_role("heading", level=1)).to_contain_text(first_list[0], timeout=15000)
+    page.wait_for_timeout(1500)
+    assert len([e for e in log.entries if EVENT_DETAIL_PATH.match(e.path)]) == 1, "Space opened the detail more than once"
+    print("PASS: Space opens the focused event's detail once")
+
+    # A second customer in the same browser must not get the first one's cached list.
+    page.get_by_role("button", name="← Volver al catálogo").click()
+    open_workspace(page)
+    sign_out(page)
+    login(page, "demo-escena", demo_password)
+    open_catalog(page)
+    expect(cards.first).to_be_visible(timeout=15000)
+    other = card_titles(page)
+    assert other != first_list, "two demo customers got the same recommendations"
+    last = log.matching(RECOMMENDATIONS_PATH, "GET")[-1]
+    print(
+        f"PASS: Vary: Authorization: demo-escena got a different list (first card '{other[0]}' vs "
+        f"'{first_list[0]}'); its request sent If-None-Match: {sent_conditional(last)}"
+    )
+    context.close()
+
+
+def save_preferences_flow(browser, password: str, failures: list) -> None:
+    """A fresh customer saves a preference: confirmation, PUT body, carousel reload, 500 limit."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    probe = "h5uireco" + datetime.now(UTC).strftime("%H%M%S%f")
+    registered = context.request.post(
+        BASE + "/api/v1/auth/register",
+        data={"username": probe, "password": password, "display_name": "H5 UI recommendations probe"},
+    )
+    assert registered.status == 201, registered.text()
+    log = RequestLog()
+    page = observed_page(context, log, failures)
+    page.goto(BASE + "/#workspace", wait_until="domcontentloaded")
+    login(page, probe, password)
+    open_catalog(page)
+    cards = page.locator(".reco-card")
+    expect(cards.first).to_be_visible(timeout=15000)
+    assert "Coincide con tus preferencias" not in " ".join(page.locator(".reco-card em").all_text_contents())
+    text = "jazz en vivo con saxo y piano"
+    area = page.get_by_label("¿Qué tipo de eventos te gustan?")
+    expect(area).to_be_enabled(timeout=15000)
+    assert area.input_value() == "", "a new customer has no stored preference"
+
+    over = "x" * 501
+    area.fill(over)
+    expect(page.get_by_role("button", name="Guardar preferencias")).to_be_disabled()
+    expect(page.locator("#prefs-counter")).to_contain_text("501 / 500 · Máximo 500 caracteres")
+    area.fill(text)
+    expect(page.locator("#prefs-counter")).to_contain_text(f"{len(text)} / 500")
+    page.wait_for_timeout(1000)
+    before = log.count(RECOMMENDATIONS_PATH, "GET")
+    log.clear()
+    with page.expect_request(
+        lambda r: r.url.endswith(PREFERENCES_PATH) and r.method == "PUT", timeout=15000
+    ) as put:
+        page.get_by_role("button", name="Guardar preferencias").click()
+    assert put.value.post_data_json == {"text": text}, "PUT body"
+    expect(page.get_by_text("Preferencias guardadas.")).to_be_visible(timeout=15000)
+    expect(page.locator(".reco-card em", has_text="Coincide con tus preferencias").first).to_be_visible(
+        timeout=15000
+    )
+    page.wait_for_timeout(1500)
+    assert log.count(PREFERENCES_PATH, "PUT") == 1
+    assert log.count(RECOMMENDATIONS_PATH, "GET") == 1, "the save must reload the carousel exactly once"
+    assert area.input_value() == text, "the typed text stays in the field"
+    page.screenshot(path=str(EVIDENCE / "preferences-saved.png"), full_page=True)
+    # Saving the same text again reloads the carousel with the validator of the previous list.
+    page.wait_for_timeout(500)
+    with page.expect_response(
+        lambda r: r.url.split("?")[0].endswith(RECOMMENDATIONS_PATH) and r.request.method == "GET",
+        timeout=15000,
+    ) as reload:
+        page.get_by_role("button", name="Guardar preferencias").click()
+    expect(page.get_by_text("Preferencias guardadas.")).to_be_visible(timeout=15000)
+    validator = conditional_header(reload.value.request)
+    assert validator, "the browser did not send If-None-Match when the carousel reloaded"
+    assert validator == reload.value.headers.get("etag"), "validator differs from the ETag"
+    print(
+        f"PASS: ETag revalidation: the reload after saving the same text sent If-None-Match equal to the "
+        f"ETag ({reload.value.headers.get('x-recommendations-cache')} on the server side), the page got "
+        f"status {reload.value.status} with the same {len(card_titles(page))} cards"
+    )
+    print(
+        f"PASS: preferences: 501 characters disable saving; saving sends one PUT with the text, shows "
+        f"'Preferencias guardadas.', reloads the carousel once (before the save: {before} GET) and a card "
+        "now says 'Coincide con tus preferencias'"
+    )
+    context.close()
+
+
+def not_a_customer(browser, username: str, password: str, own_heading: str, failures: list) -> None:
+    """An owner or an administrator sees no carousel and the browser never asks for one."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    log = RequestLog()
+    page = observed_page(context, log, failures)
+    page.goto(BASE + "/#workspace", wait_until="domcontentloaded")
+    login(page, username, password)
+    expect(page.get_by_role("heading", name=own_heading)).to_be_visible()
+    open_catalog(page)
+    expect(page.get_by_role("heading", name="Planes para vos")).to_be_visible()
+    page.wait_for_timeout(2500)
+    assert page.locator(".reco-carousel").count() == 0, f"{username} sees the carousel"
+    assert page.get_by_role("heading", name="Tus preferencias").count() == 0
+    # Coming back to the workspace keeps the session and lands on the role's own tab.
+    open_workspace(page)
+    expect(page.get_by_role("heading", name=own_heading)).to_be_visible(timeout=15000)
+    page.wait_for_timeout(1000)
+    assert log.entries, f"{username}: the request listener recorded nothing"
+    assert log.count(RECOMMENDATIONS_PATH) == 0, f"{username}: /me/recommendations was requested"
+    assert log.count(PREFERENCES_PATH) == 0, f"{username}: /me/preferences was requested"
+    print(
+        f"PASS: {username}: no carousel, no preferences panel, 0 requests to {RECOMMENDATIONS_PATH} "
+        f"or {PREFERENCES_PATH} ({len(log.entries)} /api/v1 requests in all); back in the workspace "
+        f"it lands on '{own_heading}'"
+    )
+    context.close()
+
+
+def session_expiry(browser, password: str, failures: list) -> None:
+    """Revoke the session behind the browser's back: both ways of finding out show the banner."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    probe = "h5uiexp" + datetime.now(UTC).strftime("%H%M%S%f")
+    registered = context.request.post(
+        BASE + "/api/v1/auth/register",
+        data={"username": probe, "password": password, "display_name": "H5 UI expiry probe"},
+    )
+    assert registered.status == 201, registered.text()
+    log = RequestLog()
+    page = observed_page(context, log, failures)
+    page.goto(BASE + "/#workspace", wait_until="domcontentloaded")
+
+    def revoke(token: str) -> None:
+        headers = {"Authorization": f"Bearer {token}"}
+        assert context.request.post(BASE + "/api/v1/auth/logout", headers=headers).ok
+        assert context.request.get(BASE + "/api/v1/auth/me", headers=headers).status == 401
+
+    # 1. The catalog is opened with a revoked session: the carousel's first load gets a 401.
+    token = login_for_token(page, probe, password)
+    revoke(token)
+    open_catalog(page)
+    expect(page.locator(".notice")).to_contain_text(SESSION_EXPIRED, timeout=15000)
+    expect(page.locator(".recommendations-section")).to_have_count(0)
+    print("PASS: session expired on the carousel load: the banner shows the expired-session message")
+    page.screenshot(path=str(EVIDENCE / "session-expired.png"), full_page=True)
+
+    # 2. The session is revoked while the carousel is on screen and the customer saves a preference.
+    open_workspace(page)
+    token = login_for_token(page, probe, password)
+    open_catalog(page)
+    expect(page.locator(".reco-card").first).to_be_visible(timeout=15000)
+    revoke(token)
+    page.get_by_label("¿Qué tipo de eventos te gustan?").fill("teatro")
+    page.get_by_role("button", name="Guardar preferencias").click()
+    expect(page.locator(".notice")).to_contain_text(SESSION_EXPIRED, timeout=15000)
+    expect(page.locator(".recommendations-section")).to_have_count(0)
+    print("PASS: session expired on saving preferences: the banner shows it and the section disappears")
+    context.close()
+
+
 def main() -> None:
     if os.environ.get("H5_DISPOSABLE_BROWSER_UAT") != "yes":
         raise SystemExit("REFUSED: browser UAT must be explicitly disposable")
     password = os.environ["H3_TEST_PASSWORD"]
     if len(password) < 16:
         raise SystemExit("REFUSED: disposable password too short")
+    demo_password = os.environ.get("DEMO_SEED_PASSWORD", "")
+    if len(demo_password) < 12:
+        raise SystemExit("REFUSED: DEMO_SEED_PASSWORD (12+ characters) is required for the Stage II UAT")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     name = "H5 React Browser " + datetime.now(UTC).strftime("%Y%m%d%H%M%S")
 
@@ -50,7 +434,8 @@ def main() -> None:
         page.get_by_label("Nombre", exact=True).fill(name)
         page.get_by_label("Descripción", exact=True).fill("H5 real Chromium acceptance")
         page.get_by_label("Lugar", exact=True).fill("Disposable Browser Fixture")
-        future = datetime.now(UTC) + timedelta(days=14)
+        # Starts before every seeded demo event, so it stays on the first page (20) of the workspace list.
+        future = datetime.now(UTC) + timedelta(days=1)
         page.get_by_label("Inicio", exact=True).fill(future.strftime("%Y-%m-%dT%H:%M"))
         page.get_by_label("Fin", exact=True).fill(
             (future + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")
@@ -71,16 +456,30 @@ def main() -> None:
         login(page, "h3customer", password)
         expect(page.locator(".core-identity")).to_contain_text("customer")
         page.get_by_role("button", name="Eventos y compra").click()
-        # Distinguish a backend catalog problem from a stale React render.
-        public_catalog = page.request.get(BASE + "/api/v1/events?limit=100&offset=0")
-        assert public_catalog.status == 200, (
-            f"Gateway public catalog returned {public_catalog.status}"
-        )
-        catalog_items = public_catalog.json()["items"]
+        # Distinguish a backend catalog problem from a stale React render. Public Events reads are
+        # cached by the Gateway (s-maxage 30 s) and by the browser (max-age 10 s), so a publication
+        # becomes visible within about 30 s: poll the Gateway, then let the browser copy expire.
+        # (limit=100 is the check below; limit=20 is the page React itself reads.)
+        deadline = datetime.now(UTC) + timedelta(seconds=45)
+        while True:
+            returned = {}
+            for query in ("limit=100&offset=0", "limit=20&offset=0"):
+                public_catalog = page.request.get(BASE + "/api/v1/events?" + query)
+                assert public_catalog.status == 200, (
+                    f"Gateway public catalog returned {public_catalog.status}"
+                )
+                returned[query] = public_catalog.json()["items"]
+            catalog_items = returned["limit=100&offset=0"]
+            if all(any(item["name"] == name for item in items) for items in returned.values()):
+                break
+            if datetime.now(UTC) > deadline:
+                break
+            page.wait_for_timeout(2000)
         assert any(item["name"] == name for item in catalog_items), (
-            "Published browser event missing from Gateway public catalog; "
+            "Published browser event missing from Gateway public catalog after 45 s; "
             f"status=200, returned={len(catalog_items)} events"
         )
+        page.wait_for_timeout(11000)  # let the browser's own 10 s copy of the list expire
         refresh_button = page.get_by_role("button", name="Actualizar catálogo")
         with page.expect_response(
             lambda response: "/api/v1/events?" in response.url
@@ -159,12 +558,21 @@ def main() -> None:
         assert probe_me.status == 200, probe_me.text()
         assert probe_me.json()["role"] == "event_owner", probe_me.text()
 
-        assert not failures, "Browser JavaScript errors: " + "; ".join(failures)
         context.close()
+
+        # Stage II: the seeded demo customers see the recommendations, owners and administrators do not.
+        seeded_customer(browser, demo_password, failures)
+        save_preferences_flow(browser, password, failures)
+        not_a_customer(browser, "h3owner", password, "Crear borrador", failures)
+        not_a_customer(browser, "h5admin", password, "Asignación de rol", failures)
+        session_expiry(browser, password, failures)
+
+        assert not failures, "Browser JavaScript errors: " + "; ".join(failures)
         browser.close()
     print("PASS: Chromium React UI owner, customer and administrator via isolated H5 Gateway")
     print("PASS: draft, zone, publication, simulated purchase and ticket listing without Legacy")
     print("PASS: administrator changed a role in the UI and Identity reports the new role")
+    print("PASS: Stage II recommendations carousel and preferences panel in real Chromium, see PASS lines above")
 
 
 if __name__ == "__main__":

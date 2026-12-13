@@ -1,0 +1,4 @@
+390 mobile {"innerWidth": 1560, "scrollWidth": 2474, "section": 390, "list": 2456, "prefsRight": 2472, "eventGridRight": 371}
+800 desktop {"innerWidth": 800, "scrollWidth": 2494, "section": 800, "list": 2456, "prefsRight": 2492, "eventGridRight": 760}
+1000 desktop {"innerWidth": 1000, "scrollWidth": 1000, "section": 1000, "list": 585, "prefsRight": 950, "eventGridRight": 950}
+[exit=0]

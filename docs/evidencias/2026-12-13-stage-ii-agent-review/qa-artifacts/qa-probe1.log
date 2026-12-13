@@ -1,0 +1,93 @@
+== customer-preferences
+PASS [CP-1] No preferences yet: 200, empty text, no update time :: observed=200 {'text': '', 'updated_at': None} cache-control=no-store
+PASS [CP-PRIV-1a] GET preferences carries Cache-Control: no-store :: observed=no-store
+PASS [CP-2] Save and read back: same text and the save time :: observed=PUT 200 GET 200 text_equal=True updated_at=2026-12-13T16:05:18.481685Z
+PASS [CP-PRIV-1b] PUT preferences carries Cache-Control: no-store :: observed=no-store
+PASS [CP-3] Text too long (501 chars): 422 and previous preferences unchanged :: observed=PUT 422 cache-control=no-store body_echoes_text=False; GET text unchanged=True
+PASS [CP-3b] 422 body does not echo the submitted text :: observed=len(body)=55
+PASS [CP-X1] Boundary: exactly 500 characters with accents (multi-byte) is accepted and read back byte-identical :: observed=PUT 200 len=500 utf8_bytes=565 equal=True
+PASS [CP-X2] Boundary: 500 astral code points (emoji) accepted (server counts code points) :: observed=PUT 200
+PASS [CP-X3] Boundary: 501 emoji rejected with 422 :: observed=PUT 422
+PASS [CP-X4] NUL character rejected with 422 (not 500) :: observed=PUT 422 b'{"detail":"Preferences contain a character that cannot be stored"}'
+PASS [CP-X5] Non-string text rejected with 422 and no-store :: observed=PUT 422 no-store
+PASS [CP-X6] Malformed JSON rejected with 422 (not 500) :: observed=PUT 422
+PASS [CP-X7] Empty text can be saved (clears preferences) :: observed=PUT 200 GET text=''
+PASS [CP-4-event_owner] Account without the customer role (event_owner): read and save are 403 :: observed=GET 403 PUT 403 no-store=no-store
+PASS [CP-4-administrator] Account without the customer role (administrator): read and save are 403 :: observed=GET 403 PUT 403 no-store=no-store
+PASS [CP-5-missing] Bearer missing: 401 with WWW-Authenticate: Bearer on GET and PUT :: observed=GET 401 Bearer PUT 401 Bearer
+PASS [CP-5-rejected] Bearer rejected: 401 with WWW-Authenticate: Bearer on GET and PUT :: observed=GET 401 Bearer PUT 401 Bearer
+PASS [CP-PRIV-2] Logs omit the text: Gateway and Recommendations lines carry method/path/status/duration/id but not the text :: observed=gateway_line='request_id=83e4cba79f850459cb90771c01983a48 method=PUT path=/api/v1/me/preferences status=200 request_time=0.012 upstream_time=0.011' recommendations_line='request_id=83e4cba79f850459cb90771c01983a48 method=PUT path=/api/v1/me/preferences status=200 duration_ms=10.54' marker_in_logs=False
+PASS [CP-PRIV-2b] No other service log contains the preference text :: observed=marker_in_other_logs=False
+PASS [CP-PRIV-3] Redis holds no key or value containing the preference text :: observed=keys_scanned=0 key_hits=0 value_hits=[]
+== event-recommendations: access and limits
+PASS [ER-1] Customer receives recommendations: 200, at most 10 items, all published and in the future :: observed=200 items=10 not_published_or_started=[] catalog_total=25
+PASS [ER-1b] limit=20 (maximum) accepted, at most 20 items :: observed=200 items=20
+PASS [ER-2-50] limit=50: 422 (no-store) and nothing computed (no Identity/Ticketing call) :: observed=422 cache-control=no-store identity_called=False ticketing_called=False
+PASS [ER-2-21] limit=21: 422 (no-store) and nothing computed (no Identity/Ticketing call) :: observed=422 cache-control=no-store identity_called=False ticketing_called=False
+PASS [ER-2-0] limit=0: 422 (no-store) and nothing computed (no Identity/Ticketing call) :: observed=422 cache-control=no-store identity_called=False ticketing_called=False
+PASS [ER-2--1] limit=-1: 422 (no-store) and nothing computed (no Identity/Ticketing call) :: observed=422 cache-control=no-store identity_called=False ticketing_called=False
+PASS [ER-2-abc] limit=abc: 422 (no-store) and nothing computed (no Identity/Ticketing call) :: observed=422 cache-control=no-store identity_called=False ticketing_called=False
+PASS [ER-2-1.5] limit=1.5: 422 (no-store) and nothing computed (no Identity/Ticketing call) :: observed=422 cache-control=no-store identity_called=False ticketing_called=False
+PASS [ER-2-1] limit=1 accepted, exactly one item :: observed=200 1
+PASS [ER-3-event_owner] Account without the customer role (event_owner): 403, nothing computed :: observed=403 no-store=no-store ticketing_called=False
+PASS [ER-3-administrator] Account without the customer role (administrator): 403, nothing computed :: observed=403 no-store=no-store ticketing_called=False
+PASS [ER-4-missing] Bearer missing: 401 with WWW-Authenticate: Bearer :: observed=401 www-authenticate=Bearer cache-control=no-store
+PASS [ER-4-rejected] Bearer rejected: 401 with WWW-Authenticate: Bearer :: observed=401 www-authenticate=Bearer cache-control=no-store
+PASS [ER-4-malformed] Bearer malformed: 401 with WWW-Authenticate: Bearer :: observed=401 www-authenticate=Bearer cache-control=no-store
+PASS [ER-4-basic] Non-Bearer Authorization scheme: 401 :: observed=401 Bearer
+== reasons
+PASS [ER-R1] Reason names the purchased event: every similar_to_purchase reason names an event the customer bought :: observed=similar_to_purchase_reasons=10 bought_events=3 sample={'event_id': '7bbaa2f6-d027-4088-93a3-5be4ddf3da5b', 'event_name': 'Noche de jazz con cuarteto', 'kind': 'similar_to_purchase'}
+PASS [ER-B0] No bought event is recommended (demo-jazz, limit=20) :: observed=overlap=0
+PASS [ER-R0] Every item carries at least one reason from the allowed set :: observed=kinds=['popular', 'same_organizer', 'same_venue', 'similar_to_purchase', 'starting_soon']
+== cold start
+PASS [ER-C1] New customer: strategy popularity, ordered by tickets sold (desc) then earliest start :: observed=strategy=popularity sequence(sold,start)=[(5, '2026-12-19T21:00'), (2, '2026-12-20T21:00'), (2, '2026-12-21T21:00'), (1, '2026-12-22T15:58'), (1, '2026-12-22T21:00'), (1, '2026-12-23T21:00'), (1, '2026-12-27T21:00'), (1, '2026-12-28T21:00'), (1, '2027-01-01T21:00'), (1, '2027-01-05T21:00'), (1, '2027-01-07T21:00'), (0, '2026-12-24T21:00'), (0, '2026-12-25T21:00'), (0, '2026-12-26T21:00'), (0, '2026-12-29T21:00'), (0, '2026-12-30T21:00'), (0, '2026-12-31T21:00'), (0, '2027-01-03T21:00'), (0, '2027-01-08T21:00'), (0, '2027-01-12T21:00')]
+PASS [ER-R2] Cold start reasons: sold events say popular; unsold events say only starting_soon (never popular) :: observed=[(5, ['popular']), (2, ['popular']), (2, ['popular']), (1, ['popular']), (1, ['popular']), (1, ['popular']), (1, ['popular']), (1, ['popular']), (1, ['popular']), (1, ['popular']), (1, ['popular']), (0, ['starting_soon']), (0, ['starting_soon']), (0, ['starting_soon']), (0, ['starting_soon']), (0, ['starting_soon']), (0, ['starting_soon']), (0, ['starting_soon']), (0, ['starting_soon']), (0, ['starting_soon'])]
+INFO popularity figures seen by the internal route: 11 events
+== lexical exact names
+INFO lexical customer bought X at Teatro Colón: HTTP 201
+PASS [ER-L1] Exact names drive lexical similarity (semantic disabled): same-venue event ranks above the other-venue twin :: observed=pos_same_venue=1 pos_other_venue=6 strategy=hybrid x_excluded=True
+PASS [ER-B1] Event bought moments earlier is not recommended :: observed=x_in_list=False
+== preferences without history
+PASS [ER-P1] Preferences drive similarity without history: comedy show ranks above the opera (lexical path) :: observed=pos_comedy=0 pos_opera=None strategy=hybrid semantic=disabled reasons=['matches_preferences']
+PASS [ER-R3] matches_preferences reason appears for the preference match :: observed=[{'kind': 'matches_preferences', 'terms': ['stand', 'comedy']}]
+== caching policy
+PASS [CA-4a] Missing event detail: 404 with Cache-Control: no-store :: observed=404 no-store x-cache-status=MISS
+PASS [CA-4b] Draft event detail: 404 with Cache-Control: no-store :: observed=404 no-store
+PASS [CA-4c] Draft detail with the owner's Authorization: still 404 no-store (no private copy) :: observed=404 no-store x-cache-status=BYPASS
+PASS [CA-3] Revalidation after a change: 200 with the new catalog and a different ETag :: observed=200 old="04574e87f7480855c93000fd8f861338" new="f0d99103285c8378c0d0f6f12b20773f" total 30->31
+PASS [CA-2b] Catalog revalidation without changes: 304, empty body :: observed=304 len=0
+INFO If-None-Match list containing a stale and the old ETag: 200
+PASS [CA-5] Repeated anonymous read: second is X-Cache-Status HIT and Events saw one request only :: observed=first=MISS second=HIT events_log_lines=1
+PASS [CA-5b] Anonymous HEAD on a cached catalog key is served from the cache :: observed=200 HIT
+PASS [CA-6b] HEAD with Authorization bypasses the cache :: observed=200 BYPASS
+PASS [CA-6] Authenticated read is forwarded and not stored: next anonymous read is a MISS :: observed=auth=BYPASS then_anon=MISS
+PASS [CA-7-inventory] inventory: never answered from the Gateway cache; Cache-Control no-store :: observed=x-cache-status=None,None cache-control=no-store
+PASS [CA-7-me/tickets] me/tickets: never answered from the Gateway cache; Cache-Control no-store :: observed=x-cache-status=None,None cache-control=no-store
+FAIL [CA-7-auth/me] auth/me: never answered from the Gateway cache; Cache-Control no-store :: observed=x-cache-status=None,None cache-control=None
+PASS [CA-7-me/recommendations] me/recommendations: never answered from the Gateway cache; Cache-Control private, no-cache :: observed=x-cache-status=None,None cache-control=private, no-cache
+PASS [CA-7-me/preferences] me/preferences: never answered from the Gateway cache; Cache-Control no-store :: observed=x-cache-status=None,None cache-control=no-store
+PASS [CA-7-login] auth/login: no-store and not cached :: observed=200 no-store None
+PASS [CA-7-orders] POST /orders: no-store and not cached :: observed=201 no-store None
+PASS [CA-8] Recommendations are private: private, no-cache + ETag + Vary: Authorization :: observed=private, no-cache etag=True vary=Authorization
+PASS [CA-9] Recommendations revalidated without changes: 304 without a body :: observed=304 len=0 x-recommendations-cache=MISS
+INFO If-None-Match: * on recommendations -> 304
+PASS [CA-10] Redis keys have the TTL of their data type (catalog<=60, popularity<=300, event<=600, qemb<=86400, list<=120) :: observed={'catalog': (1, 59, 59), 'popularity': (1, 172, 172)}
+== gateway routing and audit
+PASS [GW-1] Recommendation and preference routes are handled by Recommendations only :: observed=preferences_path_seen_in=['h5-gateway', 'h5-recommendations'] recommendations_path_seen_in=['h5-gateway', 'h5-recommendations']
+PASS [GW-AUD-1] A recommendation request (rid from the response) is logged with duration by Gateway, Recommendations and Identity :: observed=hops_with_id=['h5-gateway', 'h5-recommendations', 'h3-identity', 'h4-ticketing']
+PASS [GW-AUD-2] Invalid-token call: correlated 401 records at Gateway, Recommendations and Identity; no token in any log :: observed=status=401 hops=['h5-gateway', 'h5-recommendations', 'h3-identity'] token_in_logs=[]
+PASS [GW-2:/api/v1/internal/recommendation-signals/popularity] Private purchase-signal route variants are not forwarded to Ticketing (404/400/503, never 200/401) :: observed=404 b'{"detail":"Not found"}'
+PASS [GW-2:/api/v1/events/../internal/recommendation-signals/popularity] Private purchase-signal route variants are not forwarded to Ticketing (404/400/503, never 200/401) :: observed=404 b'{"detail":"Not found"}'
+PASS [GW-2:/api/v1/events/%2e%2e/internal/recommendation-signals/popularity] Private purchase-signal route variants are not forwarded to Ticketing (404/400/503, never 200/401) :: observed=404 b'{"detail":"Not found"}'
+PASS [GW-2:/api/v1//internal/recommendation-signals/popularity] Private purchase-signal route variants are not forwarded to Ticketing (404/400/503, never 200/401) :: observed=404 b'{"detail":"Not found"}'
+PASS [GW-2:/api/v1/events/x/..%2F..%2Finternal%2Frecommendation-signals%2Fpopularity] Private purchase-signal route variants are not forwarded to Ticketing (404/400/503, never 200/401) :: observed=404 b'{"detail":"Not found"}'
+PASS [GW-2:/api/v1/INTERNAL/recommendation-signals/popularity] Private purchase-signal route variants are not forwarded to Ticketing (404/400/503, never 200/401) :: observed=503 b'{"detail":"Route not available in independent services"}'
+== ticketing signals
+PASS [TS-1] Customer's purchased events: 200, newest first, ticket count and last purchase time, no ticket/seat/order ids :: observed=status=200 rows=4 keys=['event_id', 'last_purchased_at', 'tickets'] tickets=[1, 1, 1, 2]
+PASS [TS-2] Tickets sold per event: 200, most sold first, only event_id and tickets :: observed=status=200 rows=13
+PASS [TS-4] Wrong, missing or short credential: 401 :: observed={'purchases_missing': [401, 'no-store'], 'purchases_wrong': [401, 'no-store'], 'purchases_short': [401, 'no-store'], 'popularity_missing': [401, 'no-store'], 'popularity_wrong': [401, 'no-store'], 'popularity_short': [401, 'no-store']}
+PASS [TS-5] Signal responses carry Cache-Control: no-store (200 and 401) :: observed=purchases=no-store popularity=no-store 401=[401, 'no-store']
+PASS [HX-2] Recommendations has only its own database URL (no credentials for other services' databases) :: observed=['DATABASE_URL', 'GPG_KEY'] h5-recommendations-db
+SUMMARY: 76/77 PASS, 1 FAIL
+  FAILED [CA-7-auth/me] auth/me: never answered from the Gateway cache; Cache-Control no-store
+[exit=1]

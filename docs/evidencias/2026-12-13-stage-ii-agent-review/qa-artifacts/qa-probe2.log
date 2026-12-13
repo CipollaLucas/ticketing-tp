@@ -1,0 +1,26 @@
+== time-based exclusion (unpublished within 60 s, started event)
+INFO created U (unpublish target) and V (starts at 2026-12-13T16:11:18.673385+00:00)
+PASS [ER-T0] Precondition: both the to-be-unpublished event and the soon-starting event are recommended :: observed=u_pos=2 v_pos=1 cache=MISS
+INFO unpublish U: HTTP 200
+INFO immediately after unpublish: U still recommended=True (allowed for up to 60 s)
+INFO Gateway anonymous detail of unpublished U right after: 404 X-Cache-Status=MISS
+PASS [ER-B3] Event unpublished: not recommended 60 s or more after the unpublication :: observed=unpublish=200 u_in_list=False elapsed=92s
+PASS [ER-B2] Event already started: not recommended (even while the catalog copy may still hold it) :: observed=v_in_list=False now-start=3s
+INFO public detail of the started event: 200 (detail stays public after start by design)
+== Identity does not answer within its timeout
+PASS [ER-5] Identity unavailable (paused, timeout): 503, caller not treated as authenticated :: observed=503 after 2.0s cache-control=no-store body=b'{"detail":"Recommendations are temporarily unavailable"}'
+PASS [CP-IDT] Preferences with Identity unavailable: 503 (fails closed) :: observed=503
+PASS [ER-5b] After Identity returns, recommendations answer 200 again :: observed=200
+== Ticketing signals do not answer within their timeout, no popularity cached
+PASS [ER-D2] Ticketing signals unavailable: 200 degraded, history and popularity unavailable, preferences used :: observed=200 after 2.0s degraded=True signals={'history': 'unavailable', 'lexical': 'ok', 'popularity': 'unavailable', 'preferences': 'ok', 'semantic': 'disabled'} strategy=hybrid cache=MISS
+PASS [ER-D2b] ...ranked from the stated preferences and start dates (preference match first, rest by date) :: observed=first_reasons=['matches_preferences'] non-matching_by_date=True kinds=['matches_preferences', 'starting_soon']
+PASS [ER-D2c] A degraded list is not served as HIT :: observed=MISS
+PASS [ER-D2d] After Ticketing returns, history and popularity are ok again :: observed=200 {'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'disabled'}
+== rollback: RECOMMENDATION_SIGNALS_ENABLED=false on Ticketing
+INFO h4-ticketing recreated with the flag off: rc=0
+PASS [TS-3] Signals disabled: Ticketing answers 404 (with and without the credential) :: observed=404 no-store | 404 no-store | 404 no-store | 404 no-store
+PASS [RB-1] Rollback plan: with signals off Recommendations still answers 200, degraded, history and popularity unavailable :: observed=200 signals={'history': 'unavailable', 'lexical': 'ok', 'popularity': 'unavailable', 'preferences': 'ok', 'semantic': 'disabled'} strategy=hybrid items=10
+INFO h4-ticketing restored with the flag on: rc=0
+PASS [RB-2] After restoring the flag, history and popularity are ok again :: observed=200 {'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'disabled'}
+SUMMARY: 13/13 PASS, 0 FAIL
+[exit=0]

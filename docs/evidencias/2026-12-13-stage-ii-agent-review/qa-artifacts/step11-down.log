@@ -1,0 +1,9 @@
+ Container h5-gateway-uat-h4-ticketing-db-1  Removing
+ Container h5-gateway-uat-h4-ticketing-db-1  Removed
+ Network h5-gateway-uat_default  Removing
+ Network h5-gateway-uat_default  Removed
+SERVICE   STATUS
+0
+0
+ollama 2025-08-14T15:09:22-03:00
+[exit=0]

@@ -1,0 +1,5 @@
+h5-gateway: 1 line(s): request_id=656d7b3bf5fb705ed9932ba8ae19bd08 method=GET path=/api/v1/me/recommendations status=200 request_time=0.067 upstream_time=0.067
+h5-recommendations: 1 line(s): request_id=656d7b3bf5fb705ed9932ba8ae19bd08 method=GET path=/api/v1/me/recommendations status=200 duration_ms=65.86
+h3-identity: 1 line(s): request_id=656d7b3bf5fb705ed9932ba8ae19bd08 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.71
+h3-events: 1 line(s): request_id=656d7b3bf5fb705ed9932ba8ae19bd08 method=GET path=/api/v1/events status=200 duration_ms=3.87
+h4-ticketing: 1 line(s): request_id=656d7b3bf5fb705ed9932ba8ae19bd08 method=GET path=/api/v1/internal/recommendation-signals/customers/56f0caf8-40dd-459b-817a-458632483568/pur

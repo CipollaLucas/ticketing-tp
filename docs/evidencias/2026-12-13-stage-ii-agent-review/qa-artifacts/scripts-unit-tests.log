@@ -1,0 +1,11 @@
+PASS: H5 preview routing declaration and fail-closed defaults
+contract_check exit=0
+PASS: GET /api/v1/me/preferences owned by h5-recommendations
+PASS: GET /api/v1/me/recommendations owned by h5-recommendations
+PASS: GET /api/v1/me/preferences owned by h5-recommendations
+PASS: PUT /api/v1/me/preferences owned by h5-recommendations
+scripts unittest exit=0
+--- re-run 2026-12-13 with stderr captured: python3.12 -I -m unittest discover -s snap/scripts -t snap/scripts -p 'test_*.py' (cwd qa-7f3, snapshot 4182dd3)
+Ran 110 tests in 0.018s
+OK
+scripts unittest re-run exit=0

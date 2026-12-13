@@ -1,0 +1,65 @@
+# Probe 1: reviewed config gateway/three-service-preview.conf @4182dd3 (run 2026-12-13, containers since removed)
+## 1. Anonymous catalog: MISS then HIT; compare response X-Request-ID with the Gateway log
+HTTP/1.1 200 OK Cache-Control: public, max-age=10, s-maxage=30 ETag: "stub-etag-1" X-Request-ID: ec1c7beac7e3f4fba64b085a82b259c5 X-Cache-Status: MISS 
+HTTP/1.1 200 OK Cache-Control: public, max-age=10, s-maxage=30 ETag: "stub-etag-1" X-Request-ID: ec1c7beac7e3f4fba64b085a82b259c5 X-Cache-Status: HIT 
+HTTP/1.1 200 OK Cache-Control: public, max-age=10, s-maxage=30 ETag: "stub-etag-1" X-Request-ID: ec1c7beac7e3f4fba64b085a82b259c5 X-Cache-Status: HIT 
+-- gateway access log (request_id per request):
+request_id=ec1c7beac7e3f4fba64b085a82b259c5 method=GET path=/api/v1/events status=200 request_time=0.001 upstream_time=0.001
+request_id=dbd7fbf7a8e100797abbe6cd0c40b8af method=GET path=/api/v1/events status=200 request_time=0.000 upstream_time=-
+request_id=5dcb24e1a49e6cdf9ffc28d3b2666b36 method=GET path=/api/v1/events status=200 request_time=0.000 upstream_time=-
+-- stub log (upstream hits):
+stub port=8002 uri=/api/v1/events rid=ec1c7beac7e3f4fba64b085a82b259c5 auth=- inm=-
+## 2. Same URL with Authorization: must bypass (no shared copy served or stored)
+HTTP/1.1 200 OK X-Cache-Status: BYPASS 
+HTTP/1.1 200 OK X-Cache-Status: BYPASS 
+## 3. If-None-Match against a fresh cached entry
+HTTP/1.1 304 Not Modified X-Cache-Status: HIT 
+## 4. /api/v1/me/* never served from the shared cache
+HTTP/1.1 200 OK Cache-Control: private, no-cache 
+HTTP/1.1 200 OK Cache-Control: private, no-cache 
+HTTP/1.1 200 OK 
+HTTP/1.1 200 OK 
+## 5. Internal signals variants (must be the Gateway's own 404, never proxied)
+/api/v1/internal/recommendation-signals/popularity                                         404 {"detail":"Not found"}
+/api/v1/internal/recommendation-signals/customers/00000000-0000-0000-0000-000000000000/purchases 404 {"detail":"Not found"}
+//api/v1/internal/recommendation-signals/popularity                                        404 {"detail":"Not found"}
+/api/v1/%69nternal/recommendation-signals/popularity                                       404 {"detail":"Not found"}
+/api/v1/events/../internal/recommendation-signals/popularity                               404 {"detail":"Not found"}
+/api/v1/events/%2e%2e/internal/recommendation-signals/popularity                           404 {"detail":"Not found"}
+/api/v1/events/x/..%2f..%2finternal/recommendation-signals/popularity                      404 {"detail":"Not found"}
+/api/v1/INTERNAL/recommendation-signals/popularity                                         503 {"detail":"Route not available in independent services"}
+/api/v1/me/recommendations/../../internal/recommendation-signals/popularity                404 {"detail":"Not found"}
+-- stub log lines mentioning internal (should be none):
+0
+
+# Probe 2: same config plus the candidate fix in both cached locations
+## Candidate fix (proxy_hide_header + add_header X-Request-ID $request_id in the two cached locations)
+X-Cache-Status: MISS X-Request-ID: deaab3d7521a4d0115c3d9431a1098cc 
+X-Cache-Status: HIT X-Request-ID: 9d6240acb2b56846f1a9869bf3a67664 
+X-Cache-Status: HIT X-Request-ID: b80e7c302e30dd8888e2c8a1aa49864c 
+-- gateway log:
+request_id=deaab3d7521a4d0115c3d9431a1098cc method=GET path=/api/v1/events/fixed-probe status=200 request_time=0.001 upstream_time=0.001
+request_id=9d6240acb2b56846f1a9869bf3a67664 method=GET path=/api/v1/events/fixed-probe status=200 request_time=0.000 upstream_time=-
+request_id=b80e7c302e30dd8888e2c8a1aa49864c method=GET path=/api/v1/events/fixed-probe status=200 request_time=0.000 upstream_time=-
+
+# Static contract check (scripts/h5_gateway_contract_check.py check()) on the candidate fix: PASS
+
+# Probe 3: gateway_probe.sh run as committed in critic-artifacts (same reviewed config)
+## Anonymous catalog x3: response X-Request-ID vs Gateway log request_id
+X-Request-ID: f86d743f5cb04fe57ab7150b85f0d0f6 X-Cache-Status: MISS 
+X-Request-ID: f86d743f5cb04fe57ab7150b85f0d0f6 X-Cache-Status: HIT 
+X-Request-ID: f86d743f5cb04fe57ab7150b85f0d0f6 X-Cache-Status: HIT 
+request_id=f86d743f5cb04fe57ab7150b85f0d0f6 method=GET path=/api/v1/events status=200 request_time=0.001 upstream_time=0.001
+request_id=96480d60a4c301a66e71b0ac6a6c9525 method=GET path=/api/v1/events status=200 request_time=0.000 upstream_time=-
+request_id=b13ff08dc2f9e2cce8f08c4bf9fd5ff7 method=GET path=/api/v1/events status=200 request_time=0.000 upstream_time=-
+## Authorization => BYPASS
+X-Cache-Status: BYPASS
+## /api/v1/me/* never from cache
+HTTP/1.1 200 OK 
+HTTP/1.1 200 OK 
+## Internal signal routes
+/api/v1/internal/recommendation-signals/popularity                               404
+/api/v1/%69nternal/recommendation-signals/popularity                             404
+/api/v1/events/../internal/recommendation-signals/popularity                     404
+/api/v1/events/x/..%2f..%2finternal/recommendation-signals/popularity            404
+stub log lines with 'internal': 0

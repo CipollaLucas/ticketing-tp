@@ -1,0 +1,93 @@
+[
+ {
+  "id": "ER-T0",
+  "scenario": "Precondition: both the to-be-unpublished event and the soon-starting event are recommended",
+  "ok": true,
+  "observed": "u_pos=2 v_pos=1 cache=MISS",
+  "expected": ""
+ },
+ {
+  "id": "ER-B3",
+  "scenario": "Event unpublished: not recommended 60 s or more after the unpublication",
+  "ok": true,
+  "observed": "unpublish=200 u_in_list=False elapsed=92s",
+  "expected": ""
+ },
+ {
+  "id": "ER-B2",
+  "scenario": "Event already started: not recommended (even while the catalog copy may still hold it)",
+  "ok": true,
+  "observed": "v_in_list=False now-start=3s",
+  "expected": ""
+ },
+ {
+  "id": "ER-5",
+  "scenario": "Identity unavailable (paused, timeout): 503, caller not treated as authenticated",
+  "ok": true,
+  "observed": "503 after 2.0s cache-control=no-store body=b'{\"detail\":\"Recommendations are temporarily unavailable\"}'",
+  "expected": ""
+ },
+ {
+  "id": "CP-IDT",
+  "scenario": "Preferences with Identity unavailable: 503 (fails closed)",
+  "ok": true,
+  "observed": "503",
+  "expected": ""
+ },
+ {
+  "id": "ER-5b",
+  "scenario": "After Identity returns, recommendations answer 200 again",
+  "ok": true,
+  "observed": "200",
+  "expected": ""
+ },
+ {
+  "id": "ER-D2",
+  "scenario": "Ticketing signals unavailable: 200 degraded, history and popularity unavailable, preferences used",
+  "ok": true,
+  "observed": "200 after 2.0s degraded=True signals={'history': 'unavailable', 'lexical': 'ok', 'popularity': 'unavailable', 'preferences': 'ok', 'semantic': 'disabled'} strategy=hybrid cache=MISS",
+  "expected": ""
+ },
+ {
+  "id": "ER-D2b",
+  "scenario": "...ranked from the stated preferences and start dates (preference match first, rest by date)",
+  "ok": true,
+  "observed": "first_reasons=['matches_preferences'] non-matching_by_date=True kinds=['matches_preferences', 'starting_soon']",
+  "expected": ""
+ },
+ {
+  "id": "ER-D2c",
+  "scenario": "A degraded list is not served as HIT",
+  "ok": true,
+  "observed": "MISS",
+  "expected": ""
+ },
+ {
+  "id": "ER-D2d",
+  "scenario": "After Ticketing returns, history and popularity are ok again",
+  "ok": true,
+  "observed": "200 {'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'disabled'}",
+  "expected": ""
+ },
+ {
+  "id": "TS-3",
+  "scenario": "Signals disabled: Ticketing answers 404 (with and without the credential)",
+  "ok": true,
+  "observed": "404 no-store | 404 no-store | 404 no-store | 404 no-store",
+  "expected": ""
+ },
+ {
+  "id": "RB-1",
+  "scenario": "Rollback plan: with signals off Recommendations still answers 200, degraded, history and popularity unavailable",
+  "ok": true,
+  "observed": "200 signals={'history': 'unavailable', 'lexical': 'ok', 'popularity': 'unavailable', 'preferences': 'ok', 'semantic': 'disabled'} strategy=hybrid items=10",
+  "expected": ""
+ },
+ {
+  "id": "RB-2",
+  "scenario": "After restoring the flag, history and popularity are ok again",
+  "ok": true,
+  "observed": "200 {'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'disabled'}",
+  "expected": ""
+ }
+]

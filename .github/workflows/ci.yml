@@ -292,6 +292,71 @@ jobs:
       - run: docker build -t ticketing-h4-foundation-ci .
         working-directory: services/ticketing
 
+  recommendations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: recommendations-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:recommendations-ci-only@localhost:5432/postgres
+      # With both set the integration tests RUN (24 need PostgreSQL, 8 need Redis); they skip otherwise.
+      TEST_POSTGRES_URL: postgresql+psycopg://postgres:recommendations-ci-only@localhost:5432/postgres
+      TEST_REDIS_URL: redis://localhost:6379/0
+    defaults:
+      run:
+        working-directory: services/recommendations
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -e '.[dev]'
+      - run: ruff check .
+      - run: mypy recommendations_service tests demo h5_recommendations_smoke.py evaluate.py
+      - run: pytest -q -rs
+      - run: alembic upgrade head
+      - run: alembic current
+      - name: Verify standalone Recommendations health
+        run: |
+          uvicorn recommendations_service.main:app --host 127.0.0.1 --port 8004 > /tmp/recommendations.log 2>&1 &
+          echo $! > /tmp/recommendations.pid
+          python - <<'PY'
+          import json, time, urllib.request
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:8004/health') as r:
+                      assert json.load(r)['status'] == 'ok'
+                  break
+              except Exception:
+                  time.sleep(1)
+          else:
+              raise SystemExit('Recommendations health did not become ready')
+          PY
+          kill "$(cat /tmp/recommendations.pid)"
+      - name: Show Recommendations log if unsuccessful
+        if: failure()
+        run: cat /tmp/recommendations.log || true
+      - run: docker build -t recommendations-stage-ii-ci .
+        working-directory: services/recommendations
+
   h4-three-service-live:
     runs-on: ubuntu-latest
     env:
@@ -366,24 +431,32 @@ jobs:
           echo "H3_INTERNAL_TOKEN=$token" >> "$GITHUB_ENV"
           echo "H4_SALES_TOKEN=$sales" >> "$GITHUB_ENV"
           echo "H3_TEST_PASSWORD=$password" >> "$GITHUB_ENV"
+          # Stage II: the shared secret between Ticketing and Recommendations (32+ characters) and the
+          # password of the demo users (12+ characters). Generated per run, masked, never echoed.
+          signals=$(openssl rand -hex 32)
+          demo=$(openssl rand -hex 16)
+          echo "::add-mask::$signals"
+          echo "::add-mask::$demo"
+          echo "H5_SIGNALS_TOKEN=$signals" >> "$GITHUB_ENV"
+          echo "DEMO_SEED_PASSWORD=$demo" >> "$GITHUB_ENV"
       - name: Check static Gateway route ownership
         run: python scripts/h5_gateway_contract_check.py
       - name: Build disposable three-service Gateway UAT
         run: |
-          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml build h3-identity h3-events h4-ticketing h5-gateway-smoke
-      - name: Start three disposable PostgreSQL databases
+          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml build h3-identity h3-events h4-ticketing h5-recommendations h5-recommendations-smoke h5-gateway-smoke
+      - name: Start disposable PostgreSQL databases, the pgvector database and Redis
         run: |
-          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml up -d --wait h3-identity-db h3-events-db h4-ticketing-db
+          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml up -d --wait h3-identity-db h3-events-db h4-ticketing-db h5-recommendations-db h5-redis
       - name: Apply owned schemas and seed disposable Identity only
         run: |
-          for service in h3-identity h3-events h4-ticketing; do
+          for service in h3-identity h3-events h4-ticketing h5-recommendations; do
             docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml run --rm --no-deps "$service" alembic upgrade head
           done
           docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml run --rm --no-deps h3-identity python -m identity.h3_contract_seed
           docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml run --rm --no-deps h3-identity python -m identity.h5_admin_seed
-      - name: Start the independent services and Gateway (no Legacy)
+      - name: Start the independent services, Recommendations and Gateway (no Legacy)
         run: |
-          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml up -d --wait h3-identity h3-events h4-ticketing h5-gateway
+          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml up -d --wait h3-identity h3-events h4-ticketing h5-recommendations h5-gateway
       - name: Verify React API methods against live three-service OpenAPI
         run: |
           python scripts/h5_gateway_contract_check.py
@@ -412,10 +485,31 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:5173/ >/dev/null
-      - name: Exercise real React workspace in Chromium without Legacy
+      - name: Seed the Stage II demo dataset for the browser UAT (synthetic, through the Gateway)
+        run: |
+          set -o pipefail
+          DEMO_ADMIN_PASSWORD="$H3_TEST_PASSWORD" docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml run --rm --no-deps -T -e DEMO_SEED_PASSWORD -e DEMO_ADMIN_PASSWORD h5-recommendations python -m demo.seed --gateway-url http://h5-gateway:8080 | tail -n 2
+      - name: Exercise real React workspace and the recommendations carousel in Chromium without Legacy
         env:
           H5_DISPOSABLE_BROWSER_UAT: "yes"
         run: python scripts/h5_react_browser_uat.py
+      - name: Exercise Stage II recommendations and cache through Gateway only
+        env:
+          H5_DISPOSABLE_UAT: "yes"
+          # The traced request must reach Events: the 60 s catalog copy in Redis has to be absent.
+          H5_TRACE_COLD_WAIT_SECONDS: "61"
+        run: |
+          set -o pipefail
+          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml run --rm --no-deps h5-recommendations-smoke | tee "$RUNNER_TEMP/h5-recs-smoke.log"
+      - name: Verify cross-service correlation of the recommendation request
+        run: python scripts/verify_h5_correlation.py "$H5_PROJECT" "$RUNNER_TEMP/h5-smoke.log" "$RUNNER_TEMP/h5-recs-smoke.log"
+      - name: Inject Redis and Events faults and restore them (disposable stack)
+        timeout-minutes: 15
+        env:
+          H5_DISPOSABLE_UAT: "yes"
+        # The stack is already seeded by the smoke above (no --seed). Stops only h5-redis and h3-events
+        # of $H5_PROJECT and restores them before exiting.
+        run: python scripts/verify_stage_ii_faults.py
       - name: Restart H5 apps and recreate disposable Gateway after they are healthy
         run: |
           set -euo pipefail
@@ -454,6 +548,13 @@ jobs:
         env:
           H5_DISPOSABLE_RESTORE_UAT: "yes"
         run: python scripts/verify_h5_three_db_restore.py "$RUNNER_TEMP/h5-smoke.log"
+      - name: Test the Gateway contract check, the correlation check and the Stage II fault helpers
+        run: |
+          python -m unittest discover -s scripts -p test_h5_gateway_contract_check.py -v
+          python -m unittest discover -s scripts -p test_verify_h5_correlation.py -v
+          python -m unittest discover -s scripts -p test_verify_stage_ii_faults.py -v
+          python -m unittest discover -s scripts -p test_verify_h5_frontend_openapi.py -v
+          python -m unittest discover -s scripts -p test_h5_browser_uat_helpers.py -v
       - name: Test fail-closed cutover abort guard
         run: python -m unittest discover -s scripts -p test_h5_abort_guard.py -v
       - name: Demonstrate disposable post-write abort is blocked
@@ -470,8 +571,8 @@ jobs:
       - name: Inspect Gateway and services when failed
         if: failure()
         run: |
-          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml logs --tail 100 h5-gateway h3-identity h3-events h4-ticketing
+          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml logs --tail 100 h5-gateway h3-identity h3-events h4-ticketing h5-recommendations h5-redis h5-recommendations-db
       - name: Remove only disposable H5 project (no volumes)
         if: always()
         run: |
-          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml down
+          docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml down --remove-orphans

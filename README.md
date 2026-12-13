@@ -79,11 +79,12 @@ La URL del test usa las credenciales **exclusivas del entorno local** definidas 
 
 **En Linux o macOS (bash o zsh):** seguir la [guía de demo de H5](docs/H5-DEMO-GUIA.md). Trae la misma receta, React en el puerto 5174 junto al Legacy y un guion para mostrar en vivo cada aspecto de la arquitectura de microservicios.
 
-**No combinar estos overlays con `docker-compose.yml`, bases o volúmenes Legacy.** Las bases H5 usan `tmpfs` y se pierden al destruir sus contenedores. En Windows, abrir PowerShell en la raíz del repositorio y configurar tres secretos **aleatorios de prueba**, no credenciales reales:
+**No combinar estos overlays con `docker-compose.yml`, bases o volúmenes Legacy.** Las bases H5 usan `tmpfs` y se pierden al destruir sus contenedores. En Windows, abrir PowerShell en la raíz del repositorio y configurar cuatro secretos **aleatorios de prueba**, no credenciales reales:
 
 ```powershell
 $env:H3_INTERNAL_TOKEN = "<valor aleatorio de 32+ caracteres>"
 $env:H4_SALES_TOKEN = "<otro valor aleatorio de 32+ caracteres>"
+$env:H5_SIGNALS_TOKEN = "<otro valor aleatorio de 32+ caracteres>"
 $env:H3_TEST_PASSWORD = "<contrasena aleatoria solo para UAT>"
 $files = @(
   "-f", "docker-compose.h3-contract.yml",
@@ -91,17 +92,19 @@ $files = @(
   "-f", "docker-compose.h5-gateway-preview.yml"
 )
 docker compose -p h5-gateway-uat @files config
-docker compose -p h5-gateway-uat @files build h3-identity h3-events h4-ticketing h5-gateway-smoke
-docker compose -p h5-gateway-uat @files up -d --wait h3-identity-db h3-events-db h4-ticketing-db
+docker compose -p h5-gateway-uat @files build h3-identity h3-events h4-ticketing h5-recommendations h5-gateway-smoke
+docker compose -p h5-gateway-uat @files up -d --wait h3-identity-db h3-events-db h4-ticketing-db h5-recommendations-db h5-redis
 foreach ($service in @("h3-identity", "h3-events", "h4-ticketing")) {
   docker compose -p h5-gateway-uat @files run --rm --no-deps $service alembic upgrade head
 }
 docker compose -p h5-gateway-uat @files run --rm --no-deps h3-identity python -m identity.h3_contract_seed
 docker compose -p h5-gateway-uat @files run --rm --no-deps h3-identity python -m identity.h5_admin_seed
-docker compose -p h5-gateway-uat @files up -d --wait h3-identity h3-events h4-ticketing h5-gateway
+docker compose -p h5-gateway-uat @files up -d --wait h3-identity h3-events h4-ticketing h5-recommendations h5-gateway
 curl.exe -i http://127.0.0.1:8091/health
 docker compose -p h5-gateway-uat @files run --rm --no-deps h5-gateway-smoke
 ```
+
+Recomendaciones migra su propia base al arrancar, por eso el bucle de `alembic` no la incluye. Todo comando de Compose sobre este stack (también `ps` y `down`) exige `H5_SIGNALS_TOKEN`. El recorrido completo de la Etapa II (seed, recomendaciones, cachés, smoke y fallos inyectados) está en la [guía de demo de Etapa II](docs/ETAPA-II-DEMO-GUIA.md).
 
 La puerta HTTP H5 se publica **solo en loopback**, `http://127.0.0.1:8091`. El Frontend de la UAT completa utiliza un proxy Vite hacia ese Gateway; véase el job `h5-gateway-stage-i` de [GitHub Actions](.github/workflows/ci.yml), que también ejecuta Chromium, recuperación tras reinicio, restauración aislada y pruebas de aborto seguro.
 
@@ -120,6 +123,8 @@ CI en GitHub Actions comprueba backend y frontend Legacy, servicios Identity/Eve
 - [Evidencias de H5 y runs CI comprobados](docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md)
 - [Acta de aceptación del prototipo académico](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)
 - [Guía de demo original de Etapa I](docs/ETAPA-I-DEMO-GUIA.md)
+- [Entrega de Etapa II (recomendaciones y caché)](docs/ENTREGA-ETAPA-II.md)
+- [Guía de demo de Etapa II](docs/ETAPA-II-DEMO-GUIA.md)
 - [Plan del equipo](docs/PLAN-EQUIPO.md)
 - [Bitácora del proyecto](docs/BITACORA.md)
 - [Contribución](CONTRIBUTE.md)
@@ -130,7 +135,7 @@ CI en GitHub Actions comprueba backend y frontend Legacy, servicios Identity/Eve
 
 - **Etapa I:** funciones de ticketera, UI React, autenticación, eventos, inventario y compra simulada.
 - **H1–H5:** migración incremental a componentes hexagonales y tres microservicios independientes, con Gateway y aceptación de alcance académico.
-- **Etapa II (pendiente):** recomendación y caché.
+- **Etapa II (en revisión, PR pendiente):** recomendación y caché. Implementada y verificada localmente; la CI de GitHub, las revisiones y el spike con un modelo de embeddings real están pendientes. Ver [entrega de Etapa II](docs/ENTREGA-ETAPA-II.md) y la [guía de demo](docs/ETAPA-II-DEMO-GUIA.md).
 - **Etapa III (pendiente):** colas, devoluciones, búsqueda avanzada y *stress tests*.
 
 El change [`h5-gateway-stage-i-cutover`](openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/tasks.md) está **archivado** desde [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), después de la aceptación de las revisiones técnica y QA ([decisión](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)). La aceptación no autoriza producción.

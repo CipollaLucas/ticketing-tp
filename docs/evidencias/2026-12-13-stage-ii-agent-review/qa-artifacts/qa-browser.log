@@ -1,0 +1,43 @@
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+chdir: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+browser: chromium 151.0.7922.34
+PASS [BR-1] Carousel shows the API's items in the API's order (real response) :: observed=cards=10 api_items=10 equal_order=True
+PASS [BR-1b] Every card shows name, venue, start date and its first reason :: observed=10 cards
+PASS [BR-5] Degraded response (no model): items shown with a brief notice that some signals are unavailable :: observed=degraded=True notice='Algunas señales no están disponibles: las recomendaciones pueden ser menos precisas.'
+PASS [BR-3] Keyboard: ArrowRight x2 -> card 3, ArrowLeft -> card 2, Enter opens that event's detail (1 detail GET) :: observed=after_right_right=2 after_left=1 detail_gets=1 opened='Fútbol: el clásico del barrio'
+FAIL [BR-16] Mobile 390px: the carousel scrolls inside its list and the page has no horizontal overflow :: observed=page_horizontal_overflow=True
+PASS [BR-4] Anonymous visitor: no carousel and the recommendations API is not called :: observed=carousel=0 calls=0
+PASS [BR-2] SYNTHETIC: API returns five items (reversed real items) -> five cards in exactly that order, no degraded notice :: observed=cards=5 order_ok=True
+PASS [BR-6-404] SYNTHETIC: recommendations and preferences answer 404 -> section hidden, catalog keeps working :: observed=carousel=0 prefs_panel=0 catalog_cards=20
+PASS [BR-6-503] SYNTHETIC: recommendations and preferences answer 503 -> section hidden, catalog keeps working :: observed=carousel=0 prefs_panel=0 catalog_cards=20
+PASS [BR-9] SYNTHETIC: empty list -> the empty state message (not an error, not hidden) :: observed='Todavía no tenemos recomendaciones para vos. Probá contarnos tus preferencias.'
+FAIL [BR-15] SYNTHETIC: 500 on load -> carousel error state with retry; preferences panel load error is not reported as a failed save :: observed=carousel='No pudimos cargar las recomendaciones. Podés reintentar.\n\nReintentar' preferences_status='No se guardaron tus preferencias: x'
+PASS [BR-8] REAL: Recommendations container stopped -> catalog keeps working; carousel hidden (404/503) or an error with retry :: observed=gateway_statuses=[('/api/v1/me/preferences', 504), ('/api/v1/me/recommendations', 504)] carousel='No pudimos cargar las recomendaciones. Podés reintentar.\n\nReintentar' preferences_status='No se guardaron tus preferencias: Error HTTP 504' catalog_cards=20
+Traceback (most recent call last):
+  File "/tmp/claude-1000/s/257222097916/scratchpad/qa-7f3/tools/qa_browser.py", line 222, in <module>
+    login(pg, user)
+  File "/tmp/claude-1000/s/257222097916/scratchpad/qa-7f3/tools/qa_browser.py", line 40, in login
+    page.get_by_label("Usuario", exact=True).fill(user)
+  File "/tmp/claude-1000/s/257222097916/scratchpad/venv/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 18242, in fill
+    self._sync(
+  File "/tmp/claude-1000/s/257222097916/scratchpad/venv/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/tmp/claude-1000/s/257222097916/scratchpad/venv/lib/python3.12/site-packages/playwright/_impl/_locator.py", line 219, in fill
+    return await self._frame.fill(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/s/257222097916/scratchpad/venv/lib/python3.12/site-packages/playwright/_impl/_frame.py", line 636, in fill
+    await self._fill(**locals_to_params(locals()))
+  File "/tmp/claude-1000/s/257222097916/scratchpad/venv/lib/python3.12/site-packages/playwright/_impl/_frame.py", line 648, in _fill
+    await self._channel.send("fill", self._timeout, locals_to_params(locals()))
+  File "/tmp/claude-1000/s/257222097916/scratchpad/venv/lib/python3.12/site-packages/playwright/_impl/_connection.py", line 76, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/s/257222097916/scratchpad/venv/lib/python3.12/site-packages/playwright/_impl/_connection.py", line 632, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+Call log:
+  - waiting for get_by_label("Usuario", exact=True)
+
+[exit=1]
