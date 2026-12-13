@@ -57,3 +57,24 @@ def outline_clipped(card: dict, container: dict, outline_extent: float) -> dict:
         "right": max(0.0, (card["right"] + outline_extent) - container["right"]),
         "bottom": max(0.0, (card["bottom"] + outline_extent) - container["bottom"]),
     }
+
+
+def loopback_base(value: str) -> str:
+    """The origin of a loopback Vite server, or ValueError: http, host exactly 127.0.0.1, explicit port.
+
+    Parsed, not prefix-matched: `http://127.0.0.1:5173@evil.com` has the host evil.com.
+    """
+    parts = urlsplit(value)
+    try:
+        port = parts.port
+    except ValueError as error:
+        raise ValueError(f"not a loopback origin: {value!r}") from error
+    clean = (
+        parts.scheme == "http" and parts.hostname == "127.0.0.1" and port
+        and parts.username is None and parts.password is None
+        and parts.path in ("", "/") and not parts.query and not parts.fragment
+        and "@" not in value and "\\" not in value
+    )
+    if not clean:
+        raise ValueError(f"not a loopback origin: {value!r}")
+    return f"http://127.0.0.1:{port}"

@@ -16,13 +16,15 @@ from h5_browser_uat_helpers import (
     PREFERENCES_PATH,
     RECOMMENDATIONS_PATH,
     RequestLog,
+    loopback_base,
     outline_clipped,
     sent_conditional,
 )
 
-BASE = os.environ.get("H5_UAT_BASE", "http://127.0.0.1:5173")
-if not BASE.startswith("http://127.0.0.1:"):
-    raise SystemExit("REFUSED: the browser UAT only drives a loopback Vite server")
+try:
+    BASE = loopback_base(os.environ.get("H5_UAT_BASE", "http://127.0.0.1:5173"))
+except ValueError as error:
+    raise SystemExit(f"REFUSED: the browser UAT only drives a loopback Vite server ({error})") from None
 EVIDENCE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "h5-browser"
 SESSION_EXPIRED = "Sesión inválida o vencida. Volvé a iniciar sesión."
 EVENT_DETAIL_PATH = re.compile(r"^/api/v1/events/[0-9a-f-]{36}$")
@@ -112,11 +114,20 @@ def seeded_customer(browser, demo_password: str, failures: list) -> None:
     expect(cards.first).to_be_visible(timeout=15000)
     count = cards.count()
     assert count >= 3, f"expected a carousel of cards, found {count}"
-    expect(page.locator(".reco-card em").first).to_contain_text(
-        re.compile(r"Mismo|Parecido|Popular|Empieza|Coincide")
+    # Every card shows name, venue, date and a reason.
+    parts = cards.evaluate_all(
+        """els => els.map(e => ({
+          name: e.querySelector('strong')?.textContent.trim() ?? '',
+          venue: e.querySelector('span')?.textContent.trim() ?? '',
+          date: e.querySelector('time')?.textContent.trim() ?? '',
+          iso: e.querySelector('time')?.getAttribute('datetime') ?? '',
+          reason: e.querySelector('em')?.textContent.trim() ?? '' }))"""
     )
+    for card in parts:
+        assert all(card.values()), f"a card lacks name, venue, date or reason: {card}"
+        assert re.search(r"Mismo|Parecido|Popular|Empieza|Coincide", card["reason"]), card["reason"]
     first_list = card_titles(page)
-    print(f"PASS: demo-jazz sees a carousel of {count} recommendation cards with a reason on each")
+    print(f"PASS: demo-jazz sees a carousel of {count} cards, each with name, venue, date and a reason")
 
     # Mount effects fire once: no refetch loop, whatever the idle time.
     page.wait_for_timeout(3000)
@@ -175,9 +186,11 @@ def seeded_customer(browser, demo_password: str, failures: list) -> None:
         }"""
     )
     clipped = outline_clipped(ring["card"], ring["list"], ring["width"] + ring["offset"])
+    assert ring["outlineStyle"] == "solid" and ring["width"] + ring["offset"] > 0, "no visible focus ring"
+    assert all(value == 0 for value in clipped.values()), f"the focus ring is cut off by the list: {clipped}"
     print(
-        f"INFO: focus ring {ring['outlineStyle']} {ring['width']}px + offset {ring['offset']}px; list overflow "
-        f"{ring['overflowX']}/{ring['overflowY']}; px of ring cut per side: {clipped}"
+        f"PASS: focus ring {ring['outlineStyle']} {ring['width']}px + offset {ring['offset']}px is not clipped "
+        f"by the scrolling list (overflow {ring['overflowX']}/{ring['overflowY']}); px cut per side: {clipped}"
     )
     page.locator(".recommendations-section").screenshot(path=str(EVIDENCE / "carousel.png"))
     zoom = cards.first.bounding_box()
@@ -341,6 +354,7 @@ def not_a_customer(browser, username: str, password: str, own_heading: str, fail
     open_workspace(page)
     expect(page.get_by_role("heading", name=own_heading)).to_be_visible(timeout=15000)
     page.wait_for_timeout(1000)
+    assert log.entries, f"{username}: the request listener recorded nothing"
     assert log.count(RECOMMENDATIONS_PATH) == 0, f"{username}: /me/recommendations was requested"
     assert log.count(PREFERENCES_PATH) == 0, f"{username}: /me/preferences was requested"
     print(

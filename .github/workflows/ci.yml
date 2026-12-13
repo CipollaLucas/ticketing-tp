@@ -487,6 +487,7 @@ jobs:
           curl -fsS http://127.0.0.1:5173/ >/dev/null
       - name: Seed the Stage II demo dataset for the browser UAT (synthetic, through the Gateway)
         run: |
+          set -o pipefail
           DEMO_ADMIN_PASSWORD="$H3_TEST_PASSWORD" docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml run --rm --no-deps -T -e DEMO_SEED_PASSWORD -e DEMO_ADMIN_PASSWORD h5-recommendations python -m demo.seed --gateway-url http://h5-gateway:8080 | tail -n 2
       - name: Exercise real React workspace and the recommendations carousel in Chromium without Legacy
         env:

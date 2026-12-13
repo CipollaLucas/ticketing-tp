@@ -24,7 +24,8 @@
 /* Stage II: recommendations carousel and preferences panel. */
 .recommendations-section{padding:12px 5% 40px;display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:28px;align-items:start}
 .reco-carousel h2,.prefs-panel h2{font-family:Manrope,system-ui,sans-serif;font-size:28px;letter-spacing:-.05em;margin:0 0 16px}
-.reco-list{list-style:none;margin:0;padding:4px;display:flex;gap:16px;overflow-x:auto}
+/* The padding holds the 6px focus ring (3px outline + 3px offset) inside the scrolling box; the negative margin keeps the layout. */
+.reco-list{list-style:none;margin:-2px;padding:6px;display:flex;gap:16px;overflow-x:auto}
 .reco-list li{flex:0 0 230px}
 .reco-card{display:flex;flex-direction:column;gap:6px;width:100%;height:100%;text-align:left;background:#fff;border:1px solid #e4e8df;border-radius:7px;padding:18px;color:#17342b}
 .reco-card strong{font-size:17px;letter-spacing:-.03em}
