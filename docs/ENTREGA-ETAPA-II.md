@@ -100,13 +100,14 @@ Los datos de la demo son inventados: sirven para comprobar que el recorrido func
 | Pendiente | Estado |
 | --- | --- |
 | Tarea 2.1: spike con un modelo de embeddings real (Ollama, `embeddinggemma`) | **Hecha** (13/12/2026, con la aprobación del usuario para montar el volumen `ollama` en solo lectura). Texto de la tarea ajustado a lo ocurrido: `embeddinggemma:300m` medido en CPU y GPU; `embeddinggemma-2:270m` intentado, no corre aquí. Salvedades: datos sintéticos, muestra pequeña y arranque en frío de GPU de 26 s (más que el límite de 3 s). La imagen fijada antes (`0.40.5`) no encontraba el modelo de ese volumen; el archivo usa ahora `0.32.5` por defecto (`H5_OLLAMA_IMAGE` la reemplaza) |
-| Calidad del ranking semántico (señal `dense`) con un modelo real | **Medida solo con datos sintéticos**: 10 textos, 3 consultas y 24 eventos de demo; los eventos relacionados suben y se vieron listas distintas por perfil. No es la calidad con datos reales; la evaluación hit-rate@5 (tarea 10.1) no se hizo. Con el modelo activo, los motivos `similar_to_purchase` (casi siempre presente) y `matches_preferences` (solo por palabras compartidas) son orientativos |
+| Calidad del ranking semántico (señal `dense`) con un modelo real | **Medida solo con datos sintéticos**: 10 textos, 3 consultas y 24 eventos de demo; los eventos relacionados suben y se vieron listas distintas por perfil. No es la calidad con datos reales; la evaluación hit-rate@5 (tarea 10.1) se hizo sobre una población simulada y sintética (ver su fila). Con el modelo activo, los motivos `similar_to_purchase` (casi siempre presente) y `matches_preferences` (solo por palabras compartidas) son orientativos |
 | `HIT` de una lista de recomendaciones con Ollama | **Observado** el 13/12/2026 (smoke con `H5_RECOMMENDATIONS_HIT_OBSERVED=true`; `MISS` y luego `HIT`), también con los archivos del repositorio sin cambios locales. La sección 10 de la guía está actualizada con esto |
 | CI en GitHub | **PENDIENTE**: no corrió; enlace `<link pendiente>`. Hasta entonces la CI es una simulación local |
 | Tarea 8.4: UAT en Chromium y verificación del OpenAPI de Recomendaciones | **Hecha localmente, con salvedades** (ver la fila 8.4 de la tabla de evidencias): Playwright 1.56 de la CI sin correr, 404/503 a través del Gateway, modo demo y 422 del servidor sin comprobar en el navegador |
 | Tarea 9.3: revisiones técnica y QA de agentes de IA (roles `critic` y `qa` de orq-lite) sobre la cabeza del PR | **PENDIENTE**: necesitan el PR |
 | Revisión de revisores humanos | **PENDIENTE** (tabla siguiente) |
-| Panel conversacional (D14) y evaluación offline (tarea 10.1) | Opcionales: no implementados |
+| Evaluación offline hit-rate@5 (tarea 10.1) | **Hecha**, solo con datos sintéticos generados con reglas del mismo autor: mide si el pipeline recupera esas reglas, no la calidad con usuarios reales. 200 clientes simulados con la última compra retenida: popularidad 36,5 % [30,0 %; 43,0 %], léxico más popularidad 65,5 % [58,5 %; 72,0 %], híbrido 65,0 % [58,5 %; 71,5 %] (el híbrido no se distingue del léxico en estos datos). Evidencia: [10.1](evidencias/2026-12-12-stage-ii-recommendations-cache/10.1-evaluation.md) |
+| Panel conversacional (D14, tarea 10.2) | Opcional: no implementado |
 | Corte a producción | Sigue en NO-GO, igual que antes de este change |
 
 ## Revisores

@@ -19,7 +19,7 @@ This folder is the index of all the evidence of the OpenSpec change `stage-ii-re
 | CI as a local simulation (14 steps, and the `recommendations` job commands) | Simulated locally only |
 | CI on GitHub | PENDING: not run, run link PENDING |
 | Task 2.1, the spike with a real embedding model (Ollama `embeddinggemma`) | Done and ticked, with the amended text ([spike-embeddings.md](spike-embeddings.md)): `embeddinggemma:300m` measured on CPU and GPU (768 dimensions, related texts ranked first); `embeddinggemma-2:270m` attempted, not runnable here (MLX runtime missing, 512 dimensions). Caveats: synthetic data, a small sample, GPU cold start 26 s above the 3 s adapter timeout |
-| Semantic ranking quality (the `dense` signal with a real model) | Measured on synthetic data only: query margins +0.236, +0.266, +0.115 on 10 texts, and per-profile and per-preference lists on the 24 demo events with `embeddinggemma:300m` ([spike-embeddings.md](spike-embeddings.md), [7.4-smoke.md](7.4-smoke.md)). Not real-world quality; hit-rate@5 (task 10.1) not done. The reasons shown with the model on are only a hint (`similar_to_purchase` overstated). Earlier live runs used `EMBEDDING_PROVIDER=disabled` or a throwaway stub provider |
+| Semantic ranking quality (the `dense` signal with a real model) | Measured on synthetic data only: query margins +0.236, +0.266, +0.115 on 10 texts, and per-profile and per-preference lists on the 24 demo events with `embeddinggemma:300m` ([spike-embeddings.md](spike-embeddings.md), [7.4-smoke.md](7.4-smoke.md)). Not real-world quality; hit-rate@5 (task 10.1) was run on a synthetic population, see its row below. The reasons shown with the model on are only a hint (`similar_to_purchase` overstated). Earlier live runs used `EMBEDDING_PROVIDER=disabled` or a throwaway stub provider |
 | A `HIT` on a recommendation list (`X-Recommendations-Cache: HIT`) | Observed with the real model on 2026-12-13, also with the repository's overlay and no override (`H5_EXPECT_SEMANTIC=ok`: `H5_RECOMMENDATIONS_HIT_OBSERVED=true`, 50 checks, exit 0; [7.4-smoke.md](7.4-smoke.md)). Without a model it cannot happen: a degraded list is never cached |
 | Task 7.2, the live `reindex` with `H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro` | Done and ticked: 24 of 24 events embedded, a second run 0, with the repository's overlay and no override (the overlay image is now `${H5_OLLAMA_IMAGE:-ollama/ollama:0.32.5}`; the original pin 0.40.5 could not read the volume) ([7.1-7.2-compose.md](7.1-7.2-compose.md)) |
 | Task 8.4, browser UAT (Chromium) and the Recommendations OpenAPI check | Done locally, with caveats: OpenAPI check 15 operations, UAT exit 0 in real Chromium (Playwright 1.62), two screenshots ([8.4-browser-uat.md](8.4-browser-uat.md)). Not run on GitHub: the CI pins Playwright 1.56 |
@@ -76,6 +76,7 @@ Command classes: **pytest** = `pytest -q -rs` in the service directory (Python 3
 | 9.2, 9.3 | none | PR, CI, AI-agent reviews | PENDING (need the PR) |
 | 9.4 | [9.4-guide-run.md](9.4-guide-run.md) | the 21 `bash` blocks of the guide, run as written on a fresh stack | Done, without Ollama; the run printed 0 occurrences of each of the five process-only secrets; run 3 OK after four guide defects were found and fixed in runs 1 and 2 |
 | 9.5 | [9.5-delivery-docs.md](9.5-delivery-docs.md) | delivery documents and link check | Done: [ENTREGA-ETAPA-II.md](../../ENTREGA-ETAPA-II.md), the root README line, the bitácora row; ADR status is Proposed (see above) |
+| 10.1 | [10.1-evaluation.md](10.1-evaluation.md) | `evaluate.py`, offline; hybrid with a throwaway Ollama 0.32.5 container (`embeddinggemma:300m`) | Done, on SYNTHETIC data only (events, tastes and purchases come from rules the same author wrote, so it checks that the pipeline recovers them, not real-user quality). 200 simulated customers, latest purchase held out, hit-rate@5 with a 95% bootstrap interval: popularity 73/200 = 36.5% [30.0%, 43.0%]; lexical plus popularity 131/200 = 65.5% [58.5%, 72.0%]; hybrid 130/200 = 65.0% [58.5%, 71.5%] (hybrid minus lexical -0.005, interval [-0.055, +0.045]: no difference seen). Also a weight sensitivity table, nearest-purchase similarity ranges and the 3 personas (anecdotal). Two runs gave identical output. 31 new tests, whole service `696 passed, 32 skipped` without PG/Redis, ruff and mypy clean |
 
 ## Cache header transcript
 
@@ -160,7 +161,7 @@ Every live run of this folder except the one of 2026-12-13 (see [7.4-smoke.md](7
 - **Alembic `env.py`.** `services/recommendations/alembic/env.py` prefers a URL injected through `config.attributes["url"]` (the tests use it) and falls back to the settings; the Ticketing `env.py` reads only the settings. The difference is intentional but worth knowing.
 - **Degraded lists are never cached.** Only a complete list (every signal `ok`) is stored. This amended the `caching-policy` spec during the change; it is why, without a model, a repeated request is a `MISS`, never a `HIT`.
 - **The stub provider is not reproducible.** See above: it lives outside the repository.
-- **Weights and popularity dominance.** The RRF weights `1.0 / 0.7 / 0.3` (dense, lexical, popularity, design D4) are starting values. In the live seed the personas' own purchases are the only sales in the stack, so another persona's best seller appears in each persona's top 3 as a `popular` item next to the items that match their own theme ([7.3-demo-seed.md](7.3-demo-seed.md), "Recommendations through the Gateway"). This is a calibration observation, not a defect of the contract; the offline evaluation of task 10.1 (optional) is the place to tune it and has not been written.
+- **Weights and popularity dominance.** The RRF weights `1.0 / 0.7 / 0.3` (dense, lexical, popularity, design D4) are starting values. In the live seed the personas' own purchases are the only sales in the stack, so another persona's best seller appears in each persona's top 3 as a `popular` item next to the items that match their own theme ([7.3-demo-seed.md](7.3-demo-seed.md), "Recommendations through the Gateway"). This is a calibration observation, not a defect of the contract; the offline evaluation of task 10.1 ([10.1-evaluation.md](10.1-evaluation.md)) can compare weight settings but, on synthetic data written by the same author as the rules, it is not a reason to change them (the defaults were not tuned).
 - **Only the latest 50 purchases are excluded.** Recommendations fetches `PURCHASES_LIMIT = 50` purchased events from Ticketing and the domain excludes exactly those. A customer who holds tickets for more than 50 distinct events (ordered by last purchase) can be recommended one they own, which the `event-recommendations` spec forbids. Accepted and documented (design D4, Candidates row) instead of changing the code late; fetching up to 200, Ticketing's maximum, while the profile keeps 50, is a one-line follow-up that was not taken.
 - **Provider switch versus a list `HIT`.** The list fingerprint does not include whether the provider is enabled. After switching to `EMBEDDING_PROVIDER=disabled`, a cached list can still be served as a `HIT` with `semantic: ok` for up to 120 s (the list TTL); a `MISS` reports `disabled` at once (documented in `application/cache.py` and ADR-0016, Rollback).
 - **No request-level deadline.** The hop timeouts are per call (Identity 2 s, Ticketing 2 s twice, up to 5 catalog pages of 2 s, embeddings 3 s per batch of 64 texts) while the Gateway has `proxy_read_timeout 5s`. With slow but alive dependencies the client gets a 504 instead of the degraded 200; with dependencies that are down the calls fail fast and the degraded 200 works. The reindex warm-up keeps the embedding path to one query batch.
@@ -197,7 +198,7 @@ Command, run from this folder on 2026-12-13 over every file including this READM
 grep -rEin 'passw[o]rd=|toke[n]=|secre[t]=|api[_-]?ke[y]|bearer [a-z0-9]|ey[J]|[0-9a-f]{64}' . | cut -d: -f1,2 | sort -V
 ```
 
-Real output (file and line of each match; 25 matches, none is a secret; run again after the final 2026-12-13 real-Ollama additions):
+Real output (file and line of each match; 25 matches, none is a secret; run again on 2026-12-13 after adding `10.1-evaluation.md`, which has no match; the only change is that the README match moved from line 138 to 139 because of the new 10.1 row):
 
 ```
 1.4-migration.md:10
@@ -223,7 +224,7 @@ Real output (file and line of each match; 25 matches, none is a secret; run agai
 9.4-guide-run.md:227
 9.4-guide-run.md:540
 9.5-delivery-docs.md:64
-README.md:138
+README.md:139
 spike-embeddings.md:47
 ```
 
@@ -231,7 +232,7 @@ Every match was read and is harmless:
 
 - `1.4-migration.md:10`, `3-ticketing-signals.md:24`, `5.2-pg-store.md:26`: a `docker run` for a disposable PostgreSQL whose password is the placeholder `<throwaway>`, not a value.
 - `2.2-embedding-port.md:9` and `:54`: the name of the setting that holds the embedding provider's credential and the name of a test that mentions it; no value.
-- `5.1-adapters.md:25` and `:60`, `5.4-http-routes.md:99`, `6.3-gateway.md:65`, `7.3-demo-seed.md:58`, `7.4-smoke.md:117`, `:174`, `:374`, `:448`, `:580`, `:1026`, `9.5-delivery-docs.md:64` and `README.md:138`: the word for the authentication scheme, in prose or in a check label ("401 with a ... challenge"); the pattern matches that word followed by a space and a letter.
+- `5.1-adapters.md:25` and `:60`, `5.4-http-routes.md:99`, `6.3-gateway.md:65`, `7.3-demo-seed.md:58`, `7.4-smoke.md:117`, `:174`, `:374`, `:448`, `:580`, `:1026`, `9.5-delivery-docs.md:64` and `README.md:139`: the word for the authentication scheme, in prose or in a check label ("401 with a ... challenge"); the pattern matches that word followed by a space and a letter.
 - `6.3-gateway.md:72`: an `Authorization` header of the form scheme plus the dummy word `test-token`, which a stub upstream saw; a fixed dummy word used in the test, not a credential.
 - `7.1-7.2-compose.md:13`: an environment assignment whose right side is a reference to a process variable (no value). `:366`: an `export` of the signals-token variable with the placeholder `<that value>`.
 - `7.4-smoke.md:24`: a call signature in prose whose password argument is the literal ellipsis.
@@ -289,3 +290,5 @@ The live runs (the first run and the re-run with the repository's overlay) also 
 values in every log kept outside the repository for the run: 0 for `H3_INTERNAL_TOKEN`, `H4_SALES_TOKEN`,
 `H5_SIGNALS_TOKEN`, `H3_TEST_PASSWORD` and `DEMO_SEED_PASSWORD`. `~/.h5-demo.env` was never read. After the last edit,
 `openspec validate stage-ii-recommendations-cache --strict` printed `Change 'stage-ii-recommendations-cache' is valid`.
+
+After the task 10.1 additions (2026-12-13) the same checks were run again: the secrets scan above printed 25 matches (the same 25; `10.1-evaluation.md` has none), the link check resolved every relative link of this README (77 of 77), of `10.1-evaluation.md` (0 links), of `docs/ENTREGA-ETAPA-II.md` (42 of 42) and of `tasks.md` (36 of 36), with 0 missing, and `openspec validate stage-ii-recommendations-cache --strict` printed `Change 'stage-ii-recommendations-cache' is valid`. The 10.1 run did not use any secret: the embedding provider was a local container with no API key.
