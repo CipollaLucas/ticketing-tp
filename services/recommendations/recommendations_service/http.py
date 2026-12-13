@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
+from recommendations_service import deadline
 from recommendations_service.application.cache import BYPASS
 from recommendations_service.application.recommend import (
     DEFAULT_LIMIT,
@@ -144,7 +145,9 @@ def get_recommendations(
     services: ServicesDep,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> Response:
-    result = services.recommend(token, correlation_id(request), limit)
+    # One deadline for the whole request, below the Gateway's 5 s (see `deadline.py`).
+    with deadline.request_deadline(request.app.state.settings.request_deadline_seconds):
+        result = services.recommend(token, correlation_id(request), limit)
     if result.outcome == "invalid_limit":
         raise HTTPException(422, f"limit must be from 1 to {MAX_LIMIT}", headers=NO_STORE)
     if result.outcome != "ok":

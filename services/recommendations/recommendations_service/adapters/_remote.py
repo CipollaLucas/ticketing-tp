@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 
+from recommendations_service import deadline
 from recommendations_service.http_audit import is_safe_request_id
 
 logger = logging.getLogger(__name__)
@@ -54,13 +55,19 @@ def get(
     headers: dict[str, str],
     params: dict[str, str | int] | None = None,
 ) -> Reply:
-    """GET with the client's timeout. Only the service name and a reason are ever logged.
+    """GET with the client's timeout, capped by the request deadline when one is set (it is then
+    not sent at all once the deadline has passed). Only the service name and a reason are logged.
 
     A header that cannot be encoded (a non-ASCII service token) is reported, not raised: its
     error message would quote the credential, so it is dropped and nothing is sent.
     """
+    configured = client.timeout.read
+    timeout = deadline.cap(configured if configured is not None else DEFAULT_TIMEOUT_SECONDS)
+    if timeout is None:
+        log_failure(service, "timeout")
+        return Reply(reason="timeout")
     try:
-        return Reply(response=client.get(url, headers=headers, params=params))
+        return Reply(response=client.get(url, headers=headers, params=params, timeout=timeout))
     except httpx.TimeoutException:
         reason = "timeout"
     except httpx.HTTPError:

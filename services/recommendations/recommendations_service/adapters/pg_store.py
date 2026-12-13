@@ -34,6 +34,27 @@ EMBEDDING_DIMENSIONS = 768  # embeddinggemma:300m (ADR-0016); the column is vect
 CHECK_VIOLATION = "23514"
 FLOAT4_MAX = 3.4028234663852886e38
 
+PROBE_STATEMENT_TIMEOUT_MS = 1000
+
+
+def database_reachable(engine: Engine) -> bool:
+    """True when the database answers `SELECT 1` (`/ready`). It never raises and logs nothing.
+
+    On PostgreSQL the statement has a 1 s timeout; connecting is bounded by the engine's
+    `connect_timeout`. The error is dropped: its text could quote the URL.
+    """
+    try:
+        with engine.connect() as connection:
+            if engine.dialect.name == "postgresql":
+                connection.execute(
+                    sa.text("SELECT set_config('statement_timeout', :ms, true)"),
+                    {"ms": str(PROBE_STATEMENT_TIMEOUT_MS)},
+                )
+            return connection.execute(sa.text("SELECT 1")).scalar() == 1
+    except Exception:  # noqa: BLE001 - any failure, of any driver, means "not ready"
+        return False
+
+
 _metadata = sa.MetaData()
 _preferences = sa.Table(
     "customer_preferences",

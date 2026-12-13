@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 import httpx
 
+from recommendations_service import deadline
 from recommendations_service.domain.embedding import (
     MAX_BATCH_SIZE,
     EmbeddingKind,
@@ -72,7 +73,11 @@ class OpenAICompatibleEmbedding:
             with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
                 for start in range(0, len(prompted), MAX_BATCH_SIZE):
                     batch = prompted[start : start + MAX_BATCH_SIZE]
-                    result = self._embed_batch(client, batch)
+                    # Inside a request deadline each batch gets what is left; none left is a timeout.
+                    timeout = deadline.cap(self._timeout)
+                    if timeout is None:
+                        return self._failed("timeout")
+                    result = self._embed_batch(client, batch, timeout)
                     if not result.available:
                         return result
                     vectors.extend(result.vectors)
@@ -82,11 +87,14 @@ class OpenAICompatibleEmbedding:
             return self._failed("transport_error")
         return EmbeddingResult.ok(vectors)
 
-    def _embed_batch(self, client: httpx.Client, batch: list[str]) -> EmbeddingResult:
+    def _embed_batch(
+        self, client: httpx.Client, batch: list[str], timeout: float
+    ) -> EmbeddingResult:
         response = client.post(
             self._url,
             json={"model": self._model, "input": batch},
             headers=self._headers,
+            timeout=timeout,
         )
         if response.status_code != 200:
             return self._failed("http_status")

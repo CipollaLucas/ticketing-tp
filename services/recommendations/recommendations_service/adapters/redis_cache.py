@@ -62,6 +62,13 @@ class RedisCache:
         except Exception:  # noqa: BLE001
             raise CacheUnavailable from None
 
+    def ping(self) -> bool:
+        """True when Redis answers (`/ready`, informational). Never raises; the error is dropped."""
+        try:
+            return bool(self._client.ping())
+        except Exception:  # noqa: BLE001
+            return False
+
     def close(self) -> None:
         with contextlib.suppress(Exception):  # shutting down: nothing to do about it
             self._client.close()

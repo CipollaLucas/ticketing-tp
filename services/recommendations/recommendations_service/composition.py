@@ -2,7 +2,7 @@
 
 Nothing here connects: the SQLAlchemy engine opens connections on first use, the Redis client
 too, and the HTTP adapters open one per call. So building the services needs no database, no
-cache and no network, and `/health` stays dependency free. A misconfiguration (an unknown embedding
+cache and no network, and `/health` stays dependency free (`/ready` is the check that probes). A misconfiguration (an unknown embedding
 provider) raises `ValueError` here, which stops the app at startup.
 
 Tests replace `get_services` through `app.dependency_overrides`.
@@ -10,6 +10,7 @@ Tests replace `get_services` through `app.dependency_overrides`.
 
 import threading
 from dataclasses import dataclass, field
+from typing import Literal
 
 import sqlalchemy as sa
 from fastapi import Request
@@ -19,7 +20,11 @@ from recommendations_service.adapters.embedding import build_embedding_port
 from recommendations_service.adapters.events_http import HttpCatalog
 from recommendations_service.adapters.identity_http import HttpIdentity
 from recommendations_service.adapters.null_cache import NullCache
-from recommendations_service.adapters.pg_store import PgEmbeddingStore, PgPreferencesStore
+from recommendations_service.adapters.pg_store import (
+    PgEmbeddingStore,
+    PgPreferencesStore,
+    database_reachable,
+)
 from recommendations_service.adapters.redis_cache import RedisCache
 from recommendations_service.adapters.ticketing_http import HttpPurchaseSignals
 from recommendations_service.application.ports import CachePort
@@ -48,6 +53,18 @@ class Services:
     def distributed_cache(self) -> bool:
         return not isinstance(self.cache, NullCache)
 
+    def database_ready(self) -> bool:
+        """PostgreSQL answers a cheap `SELECT 1` within a short timeout (`/ready`)."""
+        return self.engine is not None and database_reachable(self.engine)
+
+    def cache_state(self) -> Literal["disabled", "ok", "unavailable"]:
+        """Informational for `/ready`: the cache is optional and never makes it fail."""
+        if not self.distributed_cache:
+            return "disabled"
+        if isinstance(self.cache, RedisCache) and self.cache.ping():
+            return "ok"
+        return "unavailable"
+
     def close(self) -> None:
         if self.engine is not None:
             self.engine.dispose()
@@ -65,7 +82,11 @@ def build_cache(settings: Settings) -> CachePort:
 
 def build_engine(settings: Settings) -> Engine:
     """The database engine. It connects on first use, never here."""
-    return sa.create_engine(settings.database_url, pool_pre_ping=True)
+    return sa.create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": settings.database_connect_timeout_seconds},
+    )
 
 
 def build_catalog(settings: Settings) -> HttpCatalog:
