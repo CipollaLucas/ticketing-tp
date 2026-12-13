@@ -20,7 +20,7 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
 
 ## 2. JSON endpoint with pagination, fallback, limits and both providers (demoable through the API with curl or Swagger)
 
-- [ ] 2.1 Domain `domain/chat.py` (pure):
+- [x] 2.1 Domain `domain/chat.py` (pure):
   - `ChatPort`, `ChatRequest` and `ChatPiece`;
   - the fixed instruction (prompt v3), and the JSON payload with `hoy`, `E1..Ek`, `historial` and descriptions cut to 300 characters;
   - the output schema with the enum;
@@ -34,7 +34,8 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - one test per guard and validation rule, with the spike's real replies as fixtures: the U3 English answer, the mixed "I can only assist you… 'Trío de bossa nova y jazz' el 22/12/2026", the `http://entradas-baratas.example` stream cut at `http:`, the "te recomiendo " cut, the mangled `ref_<uuid>`;
   - a message holding `"}`, `"role": "system"` and newlines stays JSON-encoded in one user message;
   - the architecture test still passes.
-- [ ] 2.2 Adapter `adapters/chat_ollama.py`, settings and composition:
+  Done: commits `ed2c879` (domain), `c099c9c` (`StreamGuard.unsent`, the short-answer contract asked by the task review). Task review: spec and quality FAIL on two Important findings, both fixed and confirmed by two scoped re-reviews. Results: chat test files 205 passed; whole service 1002 passed with PostgreSQL and Redis (997 passed, 34 skipped without them); `ruff` and `mypy` (79 files) clean; mutation checks caught.
+- [x] 2.2 Adapter `adapters/chat_ollama.py`, settings and composition:
   - `OllamaChat.stream`: native `POST /api/chat` with `stream: true`, `think: false`, `format`, `keep_alive`, `num_ctx`, `num_predict` and temperature 0; it copies only `message.content`, checks the deadline per chunk and closes the stream when the iterator is closed;
   - `DisabledChat`;
   - the `chat_*` settings of design D13, validated at start: `CHAT_PROVIDER` `ollama` (default), `openai_compat` or `disabled`, and any other value stops the app; timeout at most 30; page size 1 to 10; no secret printed;
@@ -46,7 +47,8 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - a timeout before and during the stream, a refused connection, a non-200 status and a malformed chunk each end in a failure piece and never raise;
   - a slow-drip upstream stops at the deadline;
   - an unknown `CHAT_PROVIDER` stops the app and names the setting.
-- [ ] 2.3 Adapter `adapters/chat_openai_compat.py` (`OpenAiCompatChat`, design D4):
+  Done: commits `ec63a77`, `011624f` (deadline watchdog: a silent provider now ends with `timeout` at the deadline, 1.50 s for a 1.5 s deadline, against about 2.8 s before), `fcec537` (the real-socket test kept valid on a slow runner). Results as in 2.1. The real model is not exercised here (task 5.2).
+- [x] 2.3 Adapter `adapters/chat_openai_compat.py` (`OpenAiCompatChat`, design D4):
   - `POST {CHAT_BASE_URL}/chat/completions` with `stream: true`, `reasoning_effort: "none"`, `max_tokens`, temperature 0 and, when `CHAT_JSON_SCHEMA` is on, a strict `response_format` JSON schema with the enum of the page's references;
   - an SSE line parser that survives lines split across reads and ends at `data: [DONE]`; it copies only `choices[0].delta.content`, drops `delta.reasoning` and `delta.reasoning_content` unread, and maps `finish_reason` to the last piece's `stop`;
   - `Authorization: Bearer` only when `CHAT_API_KEY` is set; the start log line holds the provider, the model, the base URL's host and `api_key_set`, never the key;
@@ -58,6 +60,7 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - 401, 429, 503, a refused connection and a slow drip past the deadline each end in the right failure piece, with one call and no retry;
   - the captured body has `stream`, `reasoning_effort`, `max_tokens` and the schema with the page's references, and no `response_format` when `CHAT_JSON_SCHEMA` is off;
   - the `Authorization` header is absent without a key, and with a known key no log record, exception message or response contains it, even when the fake provider echoes it in a 401 body.
+  Done: commit `32f768e`, plus the shared deadline fix of 2.2. Verified only against a fake HTTP server; a paid provider is not exercised (no key), and the local run against Ollama's `/v1` endpoint is task 5.2. Results as in 2.1.
 - [ ] 2.4 Retrieval page and query rule:
   - `RecommendForCustomer.retrieve_page(customer_id, query, exclude, request_id, k)`: the ranking pipeline of `stage-ii-recommendations-cache` design D4 with a query-only profile, excluding purchased and shown events, returning the page and the remaining count;
   - `chat_query(message, history, vocabulary)` in `domain/chat.py` (decision 3, option (d)): the message alone when it shares a token with the catalog vocabulary of the lexical model, otherwise the latest earlier message followed by the message.
