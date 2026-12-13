@@ -364,3 +364,9 @@ def test_the_cold_wait_is_a_bounded_number_of_seconds() -> None:
             continue
         with pytest.raises(smoke.SmokeRefused):
             smoke.validate_environment({**ENV, "H5_TRACE_COLD_WAIT_SECONDS": bad})
+
+
+def test_the_rejection_note_names_the_status_and_the_message() -> None:
+    reply = httpx.Response(403, json={"detail": "Event is not available"})
+    assert smoke.rejection_note("x", reply) == "NOTE: x answered 403 'Event is not available'"
+    assert smoke.rejection_note("x", httpx.Response(502, text="bad")) == "NOTE: x answered 502 None"

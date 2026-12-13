@@ -143,6 +143,15 @@ def is_unavailable_event_rejection(reply: httpx.Response) -> bool:
     return detail in UNAVAILABLE_EVENT_DETAILS
 
 
+def rejection_note(label: str, reply: httpx.Response) -> str:
+    """The status and message Ticketing gave, for the transcript (a fixed message, no secret)."""
+    try:
+        detail = reply.json().get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    return f"NOTE: {label} answered {reply.status_code} {detail!r}"
+
+
 def unique_catalog_path() -> str:
     """The Gateway cache key is the full URI: an unused parameter makes it unique per run."""
     return f"/api/v1/events?limit=100&smoke_run={uuid4().hex[:16]}"
@@ -588,6 +597,7 @@ def section_unpublished(
 
     before = tickets()
     draft = buy(probe, customer_token, event_id, zone_id)
+    print(rejection_note("the purchase of the draft event", draft), flush=True)
     checks.check(
         "a purchase of a draft event is rejected: 403 and its message",
         is_unavailable_event_rejection(draft),
@@ -622,6 +632,7 @@ def section_unpublished(
         f"{fresh.status_code} {fresh.headers.get('X-Cache-Status')}",
     )
     rejected = buy(probe, customer_token, event_id, zone_id)
+    print(rejection_note("the purchase of the unpublished event", rejected), flush=True)
     checks.check(
         "the purchase of the unpublished event is rejected (403 and its message) "
         "although the cache still shows it",
