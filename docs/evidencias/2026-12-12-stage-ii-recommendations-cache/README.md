@@ -18,12 +18,13 @@ This folder is the index of all the evidence of the OpenSpec change `stage-ii-re
 | Unit, integration and contract tests of every layer, the live stack without a model (smoke, faults, correlation), the React client tests | Verified, with the numbers in the task table below |
 | CI as a local simulation (14 steps, and the `recommendations` job commands) | Simulated locally only |
 | CI on GitHub | PENDING: not run, run link PENDING |
-| Task 2.1, the spike with a real embedding model (Ollama `embeddinggemma`) | PENDING the user's approval to mount the `ollama` volume; not run |
-| Semantic ranking quality (the `dense` signal with a real model) | NOT verified: every live run used `EMBEDDING_PROVIDER=disabled`, or a throwaway stub provider (below) |
-| A `HIT` on a recommendation list (`X-Recommendations-Cache: HIT`) | Observed only with a throwaway stub embedding provider, NOT Ollama. Without a model it cannot happen: a degraded list is never cached |
+| Task 2.1, the spike with a real embedding model (Ollama `embeddinggemma`) | RAN on 2026-12-13 with the user's read-only approval ([spike-embeddings.md](spike-embeddings.md)), NOT ticked: the pinned image `ollama/ollama:0.40.5` cannot serve `embeddinggemma:300m` from the shared volume (run on 0.32.5), and `embeddinggemma-2:270m` could not be run (MLX runtime missing; 512 dimensions). `embeddinggemma:300m` works: 768 dimensions, related texts first |
+| Semantic ranking quality (the `dense` signal with a real model) | Measured on synthetic data only: query margins +0.236, +0.266, +0.115 on 10 texts, and per-profile and per-preference lists on the 24 demo events with `embeddinggemma:300m` ([spike-embeddings.md](spike-embeddings.md), [7.4-smoke.md](7.4-smoke.md)). Not real-world quality; hit-rate@5 (task 10.1) not done. Earlier live runs used `EMBEDDING_PROVIDER=disabled` or a throwaway stub provider |
+| A `HIT` on a recommendation list (`X-Recommendations-Cache: HIT`) | Observed with the real model on 2026-12-13 (`H5_EXPECT_SEMANTIC=ok`: `H5_RECOMMENDATIONS_HIT_OBSERVED=true`, 50 checks, exit 0), on `ollama/ollama:0.32.5`, not on the pinned 0.40.5 ([7.4-smoke.md](7.4-smoke.md)). Without a model it cannot happen: a degraded list is never cached |
+| Task 7.2, the live `reindex` with `H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro` | RAN, NOT ticked: 24 of 24 events embedded, a second run 0, with image 0.32.5 swapped in from a file outside the repo. With the image the overlay pins (0.40.5) the model is not found ([7.1-7.2-compose.md](7.1-7.2-compose.md)) |
 | Task 8.4, browser UAT (Chromium) and the Recommendations OpenAPI check | Done locally, with caveats: OpenAPI check 15 operations, UAT exit 0 in real Chromium (Playwright 1.62), two screenshots ([8.4-browser-uat.md](8.4-browser-uat.md)). Not run on GitHub: the CI pins Playwright 1.56 |
 | Task 9.3, the orq-lite `critic` and `qa` reviews on the PR head | PENDING (they need the PR) |
-| Task 9.4, the Spanish demo guide verified command by command on a fresh stack | Done: all 21 `bash` blocks run as written, without Ollama ([9.4-guide-run.md](9.4-guide-run.md)); the Ollama part (section 10) is not verified |
+| Task 9.4, the Spanish demo guide verified command by command on a fresh stack | Done: all 21 `bash` blocks run as written, without Ollama ([9.4-guide-run.md](9.4-guide-run.md)); section 10 (Ollama) was run separately on 2026-12-13 with the real model and a different image, see the rows for 2.1, 7.2 and 7.4 |
 | Task 9.5, the delivery documents | Done ([9.5-delivery-docs.md](9.5-delivery-docs.md)); resynced after the final whole-branch review |
 | Production cutover | Still NO-GO, as before this change |
 
@@ -51,7 +52,7 @@ Command classes: **pytest** = `pytest -q -rs` in the service directory (Python 3
 | 1.1, 1.2 | [ADR-0015](../../ADR-0015-caching-strategy.md), [ADR-0016](../../ADR-0016-hybrid-recommender.md) | documents | Written; no run. Status: Proposed, acceptance pending PR review and CI |
 | 1.3 | [1.3-scaffold.md](1.3-scaffold.md) | pytest, lint, `docker build` and `docker run` | RED: 1 failed, 3 passed (architecture test). GREEN: ruff clean, `9 passed` on the host and in the image; `/health` answered from the container |
 | 1.4 | [1.4-migration.md](1.4-migration.md) | pytest with PG; `alembic upgrade/downgrade` | RED: `No 'script_location' key`. GREEN: migration tests `6 passed` with PG, 9 passed and 6 skipped without; upgrade creates the `vector` extension and both tables, downgrade removes them |
-| 2.1 | none | spike with Ollama | PENDING the user's approval of the `ollama` volume; not run |
+| 2.1 | [spike-embeddings.md](spike-embeddings.md) | spike with Ollama, `/v1/embeddings` | Ran, not ticked. `embeddinggemma:300m`: 768 dims, related queries ranked first (margins +0.236, +0.266, +0.115); latency CPU cold 1687 ms, warm 308.0 ms per text (median of 20); GPU cold 26207 ms, warm 299.5 ms; 10-text batch 577.1 ms CPU, 444.3 ms GPU. Pinned 0.40.5 does not find the model; `embeddinggemma-2:270m` does not run (MLX) and has 512 dims |
 | 2.2 | [2.2-embedding-port.md](2.2-embedding-port.md) | pytest with `httpx.MockTransport` | `36 passed` for the adapters; whole service `45 passed, 6 skipped`; mutation checks fail as expected (batch 64 to 65, prompt not applied). No network, no model |
 | 3.1, 3.2 | [3-ticketing-signals.md](3-ticketing-signals.md) | pytest in `services/ticketing`, with and without PG | RED shown. Route tests `31 passed`; full Ticketing suite `164 passed` with PG, `142 passed, 22 skipped` without; ruff and mypy clean |
 | 4.1 to 4.4 | [4-ranking-domain.md](4-ranking-domain.md) | pytest (pure domain, no PG) | First round `115 passed, 6 skipped`; after three fix rounds the whole service was `278 passed, 24 skipped`. The fix round 3 corrected the recorded RED count to `12 failed, 107 passed` and records a mutation-kill table (M1 to M7 killed) |
@@ -63,15 +64,15 @@ Command classes: **pytest** = `pytest -q -rs` in the service directory (Python 3
 | 6.1 | [6.1-events-cache-headers.md](6.1-events-cache-headers.md) | pytest in `services/events` | RED `32 failed, 1 passed`; GREEN `33 passed`; Events suite `190 passed, 1 skipped`, `191 passed` with PG |
 | 6.2 | [6.2-redis-cache.md](6.2-redis-cache.md) | pytest, with and without a real Redis | `562 passed, 32 skipped` without Redis; `570 passed, 24 skipped` with Redis |
 | 6.3 | [6.3-gateway.md](6.3-gateway.md) | `unittest`, `nginx -t`, stub upstream | Contract check: RED `failures=15, errors=10`; GREEN 25 tests OK; `nginx -t` OK in a throwaway container; behaviour against a stub upstream: MISS, HIT, BYPASS, EXPIRED, STALE (transcript below) |
-| 7.1, 7.2 | [7.1-7.2-compose.md](7.1-7.2-compose.md) | `docker compose config`; live | Live without Ollama: 9 services healthy plus the Gateway (no healthcheck), `nginx -t` OK inside the Gateway, schema and `vector` extension present. The Ollama overlays were verified with `config` only |
+| 7.1, 7.2 | [7.1-7.2-compose.md](7.1-7.2-compose.md) | `docker compose config`; live | Live without Ollama: 9 services healthy plus the Gateway (no healthcheck), `nginx -t` OK inside the Gateway, schema and `vector` extension present. On 2026-12-13 with the real model (ro mount of the `ollama` volume, image 0.32.5): `config` OK with and without the GPU file, `reindex` 24 of 24 embedded then 0, 24 vectors of 768 dimensions. Ticking 7.2 waits for the decision on the image pin |
 | 7.3 | [7.3-demo-seed.md](7.3-demo-seed.md) | pytest; live seed | Suite `606 passed, 32 skipped`. Seed: `users created 7`, `organizers promoted 3`, `events created 24`, `purchases placed 10`; the second run is a no-op (`users created 0, existing 7`, `events created 0, existing 24`, `purchases placed 0, already recorded 10`) |
-| 7.4 | [7.4-smoke.md](7.4-smoke.md) | live, `h5-recommendations-smoke` | No model: `PASS: all 48 Stage II recommendation and cache checks`, exit 0, `H5_RECOMMENDATIONS_HIT_OBSERVED=false`. With a throwaway stub provider (mode `ok`): `all 50 ... checks`, exit 0, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`. Negative runs fail as expected (pinning `ok` without a model: exit 1; refused environments: exit 2). The with-Ollama run is owed |
+| 7.4 | [7.4-smoke.md](7.4-smoke.md) | live, `h5-recommendations-smoke` | No model: `PASS: all 48 Stage II recommendation and cache checks`, exit 0, `H5_RECOMMENDATIONS_HIT_OBSERVED=false`. With a throwaway stub provider (mode `ok`): `all 50 ... checks`, exit 0, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`. Negative runs fail as expected (pinning `ok` without a model: exit 1; refused environments: exit 2). With the real model (`H5_EXPECT_SEMANTIC=ok`, image 0.32.5): `PASS: all 50 Stage II recommendation and cache checks`, exit 0, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`; a second run with the 61 s cold wait and `verify_h5_correlation.py`: the trace ID in five logs. Ticked |
 | 7.5 | [7.5-faults.md](7.5-faults.md) | live, `scripts/verify_stage_ii_faults.py` from the host | `PASS: all 26 Stage II fault-injection checks`, exit 0, on two separate fresh stacks. A SIGTERM during the Redis outage restarted Redis (`redis state after: running healthy`) and the script exited 1. Refusals exit 2. Unit tests of the script: `Ran 32 tests ... OK` when it was recorded. After the final review, `StopGuard.restore` also survives a `TimeoutExpired`/`OSError` and ignores a second SIGINT/SIGTERM (two new unit tests, covered by unit tests only, no live rerun) |
 | 7.6 | [7.6-correlation.md](7.6-correlation.md) | live, `scripts/verify_h5_correlation.py` | The recommendation request ID is found in the logs of five processes (Gateway, Recommendations, Identity, Events, Ticketing): exit 0 on a cold catalog copy; exit 1 with a clear message when the warm copy means Events is never called, and on the two negative controls. 17 new unit tests; all `scripts/` tests `Ran 80 tests ... OK` when it was recorded (108 after task 8.4, 110 after the final-review `StopGuard` fix) |
 | 7.7 | [7.7-ci.md](7.7-ci.md) | local simulation of `ci.yml` | `recommendations` job commands: ruff clean, mypy `no issues found in 61 source files`, `697 passed` with PG and Redis and nothing skipped, `0001_recommendations (head)`. The 14 steps of the extended `h5-gateway-stage-i` job ran live, all `exit=0`. Not run on GitHub: run link PENDING |
 | 8.1 to 8.3 | [8.1-8.3-react.md](8.1-8.3-react.md) | vitest, `tsc`, `eslint`, `vite build` | `67 passed` in 9 test files after one fix round (64 before it); `tsc`, `eslint` and `vite build` clean. Components render on the server: effects and real DOM focus are left to 8.4 |
 | 8.4 | [8.4-browser-uat.md](8.4-browser-uat.md), [8.4-carousel.png](8.4-carousel.png), [8.4-focus-ring.png](8.4-focus-ring.png) | `verify_h5_frontend_openapi.py`, `h5_react_browser_uat.py` in real Chromium; live | Done locally, with caveats. OpenAPI: `PASS: 15 React operations match independently owned OpenAPI methods`. UAT: exit 0 (carousel keyboard, preferences, ETag/304, `Vary`, 401 banner, owner/admin see nothing), two screenshots. One defect found and fixed in this change (the focus ring was clipped by `.reco-list`). Unit tests of `scripts/`: `Ran 108 tests ... OK`. Caveats: Playwright 1.62 locally, CI pins 1.56 and has not run; 404/503 hiding through the Gateway, demo mode and a server-side 422 are not verified in the browser; the production-build probe used a scratch script outside the repository |
-| 9.1 | this file | grep and link check | See the last section. The task text asks for a spike section: it is PENDING (task 2.1) |
+| 9.1 | this file | grep and link check | See the last section. The spike section is [spike-embeddings.md](spike-embeddings.md) (task 2.1 ran, not ticked) |
 | 9.2, 9.3 | none | PR, CI, AI-agent reviews | PENDING (need the PR) |
 | 9.4 | [9.4-guide-run.md](9.4-guide-run.md) | the 21 `bash` blocks of the guide, run as written on a fresh stack | Done, without Ollama; the run printed 0 occurrences of each of the five process-only secrets; run 3 OK after four guide defects were found and fixed in runs 1 and 2 |
 | 9.5 | [9.5-delivery-docs.md](9.5-delivery-docs.md) | delivery documents and link check | Done: [ENTREGA-ETAPA-II.md](../../ENTREGA-ETAPA-II.md), the root README line, the bitácora row; ADR status is Proposed (see above) |
@@ -145,12 +146,13 @@ A `HIT` of `X-Cache-Status` never appears on a `/api/v1/me/*` response: the smok
 
 ## Runs without a model, and what they cannot show
 
-Every live run of this folder used `EMBEDDING_PROVIDER=disabled`, so the `semantic` signal is `disabled`, the response is `degraded: true` and the strategy is lexical plus popularity (hybrid for customers with purchases, popularity for a cold start). With this in mind:
+Every live run of this folder except the one of 2026-12-13 (see [7.4-smoke.md](7.4-smoke.md), "Run with real Ollama") used `EMBEDDING_PROVIDER=disabled`, so the `semantic` signal is `disabled`, the response is `degraded: true` and the strategy is lexical plus popularity (hybrid for customers with purchases, popularity for a cold start). With this in mind:
 
 - The lexical and popularity rankings, the exclusion of already purchased events, the reasons, the cache keys and invalidation, the Redis and Events fault handling, the correlation of the request ID and the React client are verified.
-- The dense (embedding) ranking is verified only with fixed vectors (unit tests, NumPy against SQL on pgvector) and with the throwaway stub provider (a 40-line OpenAI-compatible server that hashes words into 768 dimensions, kept outside the repository). It is NOT verified with a real model. The stub is not reproducible from the repository, and its run says nothing about the quality of `embeddinggemma`.
-- The recommendation list `HIT` was observed in run 2 of the 7.4 smoke with that stub only. With Ollama the smoke has to be run once more with `H5_EXPECT_SEMANTIC=ok`; the smoke prints `H5_RECOMMENDATIONS_HIT_OBSERVED=true` only if a `HIT` was seen, and a pinned `ok` run cannot pass without one.
-- Task 2.1 (the spike: embed 8 to 10 Spanish event texts and two preference queries with a real model, and record the result) and task 7.2's live reindex with Ollama are PENDING the user's approval to mount the `ollama` volume read-only. Until then the model choice (`embeddinggemma:300m`, ADR-0016) is a documented default, not a measured one.
+- The dense (embedding) ranking is verified only with fixed vectors (unit tests, NumPy against SQL on pgvector) and with the throwaway stub provider (a 40-line OpenAI-compatible server that hashes words into 768 dimensions, kept outside the repository). It was run with the real model once, on 2026-12-13, on synthetic data only (see the next two bullets); the stub is not reproducible from the repository, and its run says nothing about the quality of `embeddinggemma`.
+- The recommendation list `HIT` was first observed in run 2 of the 7.4 smoke with that stub, and on 2026-12-13 with the real model: `H5_EXPECT_SEMANTIC=ok` printed `H5_RECOMMENDATIONS_HIT_OBSERVED=true` (it is printed only if a `HIT` was seen, and a pinned `ok` run cannot pass without one).
+- Task 2.1 (the spike) and task 7.2's live reindex ran on 2026-12-13 after the user approved mounting the `ollama` volume read-only, and are not ticked: the image the overlay pins (`ollama/ollama:0.40.5`) cannot serve `embeddinggemma:300m` from that volume, so both ran on `ollama/ollama:0.32.5` swapped in from a file outside the repository, and `embeddinggemma-2:270m` could not be run. The choice (`embeddinggemma:300m`, ADR-0016) is now measured on a small synthetic sample. **Open decision:** pin another image version in `docker-compose.h5-ollama.yml`, or document the own-volume procedure as the supported one.
+- With the semantic signal on, the reasons are only a hint: `matches_preferences` is built from shared words (absent when the match comes only from the model) and `similar_to_purchase` is added whenever the nearest purchase has a similarity above 0 (almost always with dense cosines). The ranking is sound; the two labels overstate the relation ([7.4-smoke.md](7.4-smoke.md), "Findings and limits"). Not changed.
 
 ## Known limits and caveats
 
@@ -195,7 +197,7 @@ Command, run from this folder on 2026-12-13 over every file including this READM
 grep -rEin 'passw[o]rd=|toke[n]=|secre[t]=|api[_-]?ke[y]|bearer [a-z0-9]|ey[J]|[0-9a-f]{64}' . | cut -d: -f1,2 | sort -V
 ```
 
-Real output (file and line of each match; 22 matches, none is a secret):
+Real output (file and line of each match; 24 matches, none is a secret; run again after the 2026-12-13 real-Ollama additions):
 
 ```
 1.4-migration.md:10
@@ -209,30 +211,33 @@ Real output (file and line of each match; 22 matches, none is a secret):
 6.3-gateway.md:65
 6.3-gateway.md:72
 7.1-7.2-compose.md:13
-7.1-7.2-compose.md:364
+7.1-7.2-compose.md:366
 7.3-demo-seed.md:58
 7.4-smoke.md:24
 7.4-smoke.md:117
 7.4-smoke.md:174
-7.4-smoke.md:373
-7.4-smoke.md:447
+7.4-smoke.md:374
+7.4-smoke.md:448
+7.4-smoke.md:578
 9.4-guide-run.md:227
 9.4-guide-run.md:540
 9.5-delivery-docs.md:64
-README.md:137
+README.md:138
+spike-embeddings.md:46
 ```
 
 Every match was read and is harmless:
 
 - `1.4-migration.md:10`, `3-ticketing-signals.md:24`, `5.2-pg-store.md:26`: a `docker run` for a disposable PostgreSQL whose password is the placeholder `<throwaway>`, not a value.
 - `2.2-embedding-port.md:9` and `:54`: the name of the setting that holds the embedding provider's credential and the name of a test that mentions it; no value.
-- `5.1-adapters.md:25` and `:60`, `5.4-http-routes.md:99`, `6.3-gateway.md:65`, `7.3-demo-seed.md:58`, `7.4-smoke.md:117`, `:174`, `:373`, `:447`, `9.5-delivery-docs.md:64` and `README.md:137`: the word for the authentication scheme, in prose or in a check label ("401 with a ... challenge"); the pattern matches that word followed by a space and a letter.
+- `5.1-adapters.md:25` and `:60`, `5.4-http-routes.md:99`, `6.3-gateway.md:65`, `7.3-demo-seed.md:58`, `7.4-smoke.md:117`, `:174`, `:374`, `:448`, `:578`, `9.5-delivery-docs.md:64` and `README.md:138`: the word for the authentication scheme, in prose or in a check label ("401 with a ... challenge"); the pattern matches that word followed by a space and a letter.
 - `6.3-gateway.md:72`: an `Authorization` header of the form scheme plus the dummy word `test-token`, which a stub upstream saw; a fixed dummy word used in the test, not a credential.
-- `7.1-7.2-compose.md:13`: an environment assignment whose right side is a reference to a process variable (no value). `:364`: an `export` of the signals-token variable with the placeholder `<that value>`.
+- `7.1-7.2-compose.md:13`: an environment assignment whose right side is a reference to a process variable (no value). `:366`: an `export` of the signals-token variable with the placeholder `<that value>`.
 - `7.4-smoke.md:24`: a call signature in prose whose password argument is the literal ellipsis.
+- `spike-embeddings.md:46`: the SHA-256 digest of an Ollama model blob (a content hash printed in an Ollama log line about a missing file), not a credential.
 - `9.4-guide-run.md:227`: an environment assignment whose right side is a reference to a process variable (`$H3_TEST_...`), no value. `:540`: a negative test of the guide that sends the scheme word plus the made-up word `inventado` (Spanish for "invented") to show a 401; not a credential.
 
-No match is a token, password, API key, JWT (`ey` plus `J`) or 64-character hexadecimal string. The folder holds 32-character hexadecimal request and trace IDs and ETags, which are not secrets. The evidence files state that the live-run secrets were generated per process and never written down. The scan covers the files that exist today (including `9.4-guide-run.md` and `9.5-delivery-docs.md`, which the first version of this scan predated); any evidence file added later has to be scanned again.
+No match is a token, password, API key or JWT (`ey` plus `J`); the only 64-character hexadecimal string is the Ollama blob digest above. The folder holds 32-character hexadecimal request and trace IDs and ETags, which are not secrets. The evidence files state that the live-run secrets were generated per process and never written down. The scan covers the files that exist today (including `9.4-guide-run.md` and `9.5-delivery-docs.md`, which the first version of this scan predated); any evidence file added later has to be scanned again.
 
 ### Relative links
 
@@ -258,3 +263,28 @@ TOTAL: relative links 148, resolved 148, missing 0
 ```
 
 The links to the pending PR and CI run are text lines, not links. The `9.4` and `9.5` evidence files are linked from the tables above.
+
+### Real-Ollama additions (2026-12-13)
+
+After the real-Ollama run (spike, live stack, smoke) the same secrets scan was run again (the list above is its output) and
+the relative links of the files touched by that run were checked with the same kind of script (kept outside the repository,
+`python3 -I check_links.py <files>`; `evidence/` stands for this folder):
+
+```
+evidence/README.md: relative links 75, resolved 75, missing 0
+evidence/spike-embeddings.md: relative links 1, resolved 1, missing 0
+evidence/7.1-7.2-compose.md: relative links 2, resolved 2, missing 0
+evidence/7.4-smoke.md: relative links 3, resolved 3, missing 0
+openspec/changes/stage-ii-recommendations-cache/tasks.md: relative links 36, resolved 36, missing 0
+docs/ETAPA-II-DEMO-GUIA.md: relative links 8, resolved 8, missing 0
+docs/ENTREGA-ETAPA-II.md: relative links 42, resolved 42, missing 0
+docs/BITACORA.md: relative links 11, resolved 11, missing 0
+docs/ADR-0016-hybrid-recommender.md: relative links 2, resolved 2, missing 0
+openspec/changes/stage-ii-recommendations-cache/design.md: relative links 2, resolved 2, missing 0
+TOTAL: relative links 182, resolved 182, missing 0
+```
+
+The live runs also counted, inside the process that held them, the occurrences of each of the five generated secret
+values in every log kept outside the repository for the run: 0 for `H3_INTERNAL_TOKEN`, `H4_SALES_TOKEN`,
+`H5_SIGNALS_TOKEN`, `H3_TEST_PASSWORD` and `DEMO_SEED_PASSWORD`. `~/.h5-demo.env` was never read. After the last edit,
+`openspec validate stage-ii-recommendations-cache --strict` printed `Change 'stage-ii-recommendations-cache' is valid`.
