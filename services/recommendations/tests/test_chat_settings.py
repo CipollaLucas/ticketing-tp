@@ -302,3 +302,60 @@ def test_a_bad_base_url_stops_build_services_and_releases_the_engine(
     with pytest.raises(ValueError):
         build_services(Settings(chat_base_url="ftp://nope"))
     assert disposed == [True]
+
+
+# --------------------------------------------------------------------------- the chat use case
+
+
+def test_build_services_builds_the_chat_turn_from_the_settings(monkeypatch: pytest.MonkeyPatch):
+    built: dict[str, dict] = {}
+
+    def capture(name: str, real):
+        def build(*args, **kwargs):
+            built[name] = kwargs
+            return real(*args, **kwargs)
+
+        return build
+
+    monkeypatch.setattr(composition, "AnswerChat", capture("chat", composition.AnswerChat))
+    monkeypatch.setattr(
+        composition, "ChatRateLimiter", capture("limiter", composition.ChatRateLimiter)
+    )
+    settings = Settings(
+        chat_enabled=True,
+        chat_provider="disabled",
+        chat_page_size=7,
+        chat_max_tokens=99,
+        chat_timeout_seconds=12.5,
+        chat_max_concurrent=3,
+        chat_rate_limit=5,
+        chat_rate_window_seconds=60,
+    )
+    services = build_services(settings)
+    try:
+        assert services.answer_chat is not None
+        chat = built["chat"]
+        assert chat["chat"] is services.chat
+        assert chat["recommend"] is services.recommend
+        assert (chat["page_size"], chat["max_tokens"]) == (7, 99)
+        assert (chat["timeout_seconds"], chat["max_concurrent"]) == (12.5, 3)
+        assert built["limiter"] == {"limit": 5, "window_seconds": 60}
+    finally:
+        services.close()
+
+
+@pytest.mark.parametrize(
+    "workers, enabled, warned",
+    [("4", True, True), ("1", True, False), (None, True, False), ("x", True, False),
+     ("4", False, False)],
+)  # fmt: skip
+def test_several_workers_are_logged_because_each_counts_in_process(
+    monkeypatch: pytest.MonkeyPatch, chat_logs, workers, enabled, warned
+):
+    if workers is None:
+        monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    else:
+        monkeypatch.setenv("WEB_CONCURRENCY", workers)
+    services = build_services(Settings(chat_enabled=enabled, chat_provider="disabled"))
+    services.close()
+    assert ("in-process counters allow up to 4 times CHAT_RATE_LIMIT" in chat_logs.text) is warned

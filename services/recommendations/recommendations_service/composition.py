@@ -10,6 +10,7 @@ Tests replace `get_services` through `app.dependency_overrides`.
 """
 
 import logging
+import os
 import threading
 from dataclasses import dataclass, field
 from typing import Literal
@@ -33,8 +34,10 @@ from recommendations_service.adapters.pg_store import (
 )
 from recommendations_service.adapters.redis_cache import RedisCache
 from recommendations_service.adapters.ticketing_http import HttpPurchaseSignals
-from recommendations_service.application.ports import CachePort
+from recommendations_service.application.chat import AnswerChat
+from recommendations_service.application.ports import CachePort, IdentityPort
 from recommendations_service.application.preferences import ReadPreferences, SavePreferences
+from recommendations_service.application.rate_limit import ChatRateLimiter
 from recommendations_service.application.recommend import RecommendForCustomer
 from recommendations_service.domain.chat import ChatPort
 from recommendations_service.settings import Settings
@@ -63,6 +66,9 @@ class Services:
     cache: CachePort = field(default_factory=NullCache)
     engine: Engine | None = None
     chat: ChatPort = field(default_factory=DisabledChat)
+    # The chat turn: built once, because its concurrency cap and its in-process message counter
+    # are process-wide. None only in tests that never call the chat route.
+    answer_chat: AnswerChat | None = None
 
     @property
     def distributed_cache(self) -> bool:
@@ -162,6 +168,47 @@ def build_chat_port(settings: Settings) -> ChatPort:
     raise ValueError("CHAT_PROVIDER must be ollama, openai_compat or disabled")
 
 
+def _web_concurrency() -> int:
+    try:
+        return int(os.environ.get("WEB_CONCURRENCY", "1"))
+    except ValueError:
+        return 1
+
+
+def build_answer_chat(
+    settings: Settings,
+    *,
+    identity: IdentityPort,
+    recommend: RecommendForCustomer,
+    chat: ChatPort,
+    cache: CachePort,
+) -> AnswerChat:
+    """The chat use case of `stage-ii-event-chat` design D1, with its limits (D10, D13)."""
+    workers = _web_concurrency()
+    if settings.chat_enabled and workers > 1:
+        # Each process keeps its own counter while Redis is down (design D10).
+        chat_logger.warning(
+            "chat rate limit: %d worker processes, so while Redis is down the in-process "
+            "counters allow up to %d times CHAT_RATE_LIMIT",
+            workers,
+            workers,
+        )
+    return AnswerChat(
+        identity=identity,
+        recommend=recommend,
+        chat=chat,
+        limiter=ChatRateLimiter(
+            cache,
+            limit=settings.chat_rate_limit,
+            window_seconds=settings.chat_rate_window_seconds,
+        ),
+        page_size=settings.chat_page_size,
+        max_tokens=settings.chat_max_tokens,
+        timeout_seconds=settings.chat_timeout_seconds,
+        max_concurrent=settings.chat_max_concurrent,
+    )
+
+
 def build_services(settings: Settings) -> Services:
     engine = build_engine(settings)
     preferences = PgPreferencesStore(engine)
@@ -177,26 +224,30 @@ def build_services(settings: Settings) -> Services:
     except ValueError:
         engine.dispose()
         raise
-    return Services(
-        recommend=RecommendForCustomer(
-            identity=identity,
-            catalog=build_catalog(settings),
-            signals=HttpPurchaseSignals(
-                settings.ticketing_service_url,
-                settings.recommendations_internal_token,
-                settings.upstream_timeout_seconds,
-            ),
-            preferences=preferences,
-            embeddings=embeddings,
-            embedding_store=PgEmbeddingStore(engine),
-            cache=cache,
-            model=settings.embedding_model,
+    recommend = RecommendForCustomer(
+        identity=identity,
+        catalog=build_catalog(settings),
+        signals=HttpPurchaseSignals(
+            settings.ticketing_service_url,
+            settings.recommendations_internal_token,
+            settings.upstream_timeout_seconds,
         ),
+        preferences=preferences,
+        embeddings=embeddings,
+        embedding_store=PgEmbeddingStore(engine),
+        cache=cache,
+        model=settings.embedding_model,
+    )
+    return Services(
+        recommend=recommend,
         read_preferences=ReadPreferences(identity=identity, store=preferences),
         save_preferences=SavePreferences(identity=identity, store=preferences, cache=cache),
         cache=cache,
         engine=engine,
         chat=chat,
+        answer_chat=build_answer_chat(
+            settings, identity=identity, recommend=recommend, chat=chat, cache=cache
+        ),
     )
 
 

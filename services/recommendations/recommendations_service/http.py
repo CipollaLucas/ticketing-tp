@@ -1,27 +1,33 @@
-"""HTTP routes of the recommendations and preferences (design D4, D7, D9).
+"""HTTP routes of the recommendations, the preferences (design D4, D7, D9) and the chat
+(`stage-ii-event-chat` design D9).
 
 Status codes: 401 with `WWW-Authenticate: Bearer` for a missing or rejected bearer, 403 for an
 account that is not a customer, 422 for an invalid `limit` or text, 503 when Identity, the
 preference store or the Events catalog cannot answer (a fixed message: no URL, no stack, no
 exception name). Every error is `no-store`. Recommendations are `private, no-cache` with a strong
-`ETag` and `Vary: Authorization`; preferences are always `no-store`. Nothing here logs: the
-preference text must never reach a log line.
+`ETag` and `Vary: Authorization`; preferences and the chat are always `no-store`. Nothing here
+logs: the preference text and the chat text must never reach a log line (the chat use case logs
+one line per turn, without text).
 """
 
+import contextlib
 import hashlib
 import json
 import re
+from collections.abc import Generator
 from datetime import UTC, datetime
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator
 
 from recommendations_service import deadline
 from recommendations_service.application.cache import BYPASS
+from recommendations_service.application.chat import ChatDone, ChatEvent
 from recommendations_service.application.recommend import (
     DEFAULT_LIMIT,
     MAX_LIMIT,
@@ -36,6 +42,10 @@ NO_STORE = {"Cache-Control": "no-store"}
 UNAUTHENTICATED = {**NO_STORE, "WWW-Authenticate": "Bearer"}
 RECOMMENDATIONS_UNAVAILABLE = "Recommendations are temporarily unavailable"
 PREFERENCES_UNAVAILABLE = "Preferences are temporarily unavailable"
+CHAT_UNAVAILABLE = "Chat is temporarily unavailable"
+MAX_CHAT_CHARS = 500
+MAX_SHOWN_EVENTS = 50
+MAX_HISTORY = 3
 
 bearer = HTTPBearer(auto_error=False)
 router = APIRouter(prefix="/api/v1/me")
@@ -215,3 +225,135 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
         for e in exc.errors()
     ]
     return JSONResponse({"detail": errors}, status_code=422, headers=NO_STORE)
+
+
+# --- Chat (stage-ii-event-chat design D9) ----------------------------------------------------
+
+ChatText = Annotated[str, StringConstraints(min_length=1, max_length=MAX_CHAT_CHARS)]
+
+
+class ChatBody(BaseModel):
+    """`message` of 1 to 500 characters, not blank; at most 50 `shown_event_ids`, each a UUID
+    (made canonical, so they compare with the catalog's ids); at most 3 earlier customer messages
+    in `history`, oldest first, each of 1 to 500 characters. Any other field (a `customer_id`)
+    is ignored: the customer is the session's. A rejected value is never echoed."""
+
+    message: ChatText
+    shown_event_ids: list[str] = Field(default_factory=list, max_length=MAX_SHOWN_EVENTS)
+    history: list[ChatText] = Field(default_factory=list, max_length=MAX_HISTORY)
+
+    @field_validator("message")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("message must not be blank")
+        return value
+
+    @field_validator("shown_event_ids")
+    @classmethod
+    def _event_ids(cls, values: list[str]) -> list[str]:
+        try:
+            return [str(UUID(value)) for value in values]
+        except ValueError:
+            # The value is not repeated: `UUID`'s own message would quote it.
+            raise ValueError("shown_event_ids must hold event identifiers") from None
+
+
+def chat_enabled(request: Request) -> None:
+    """`CHAT_ENABLED` off: the route does not exist, before the bearer or the body is looked at."""
+    if not request.app.state.settings.chat_enabled:
+        raise HTTPException(404, "Not Found", headers=NO_STORE)
+
+
+async def chat_body(request: Request) -> ChatBody:
+    """The body, read as a dependency so that it is validated after the feature flag and the
+    bearer (a declared body would be parsed before every dependency). Errors go to the 422
+    handler without the submitted values."""
+    raw = await request.body()
+    try:
+        return ChatBody.model_validate_json(raw)
+    except ValidationError as error:
+        problems = error.errors(include_url=False, include_context=False, include_input=False)
+        raise RequestValidationError(
+            [{"loc": ("body", *e["loc"]), "msg": e["msg"], "type": e["type"]} for e in problems]
+        ) from None
+
+
+def _chat_event(event: EventInfo) -> dict[str, Any]:
+    return {
+        "id": event.id,
+        "name": event.name,
+        "venue": event.venue,
+        "start_at": _iso(event.start_at),
+        "end_at": _iso(event.end_at) if event.end_at is not None else None,
+    }
+
+
+def chat_response(done: ChatDone) -> dict[str, Any]:
+    """The JSON mode's body: the answer of `done` (validated, fixed or the fallback), never the
+    streamed text alone, and the cards from the catalog copy."""
+    return {
+        "answer": done.answer,
+        "events": [_chat_event(e) for e in done.events],
+        "degraded": done.degraded,
+        "fallback_reason": done.fallback_reason,
+        "has_more": done.has_more,
+        "generated_at": _iso(done.generated_at),
+    }
+
+
+def _whole_turn(events: Generator[ChatEvent, None, None]) -> ChatDone:
+    """Runs the turn to its end in this thread, which is where the chat port must be consumed and
+    closed, and keeps its `done`. The JSON mode never sends partial text."""
+    done: ChatDone | None = None
+    with contextlib.closing(events):
+        for event in events:
+            if isinstance(event, ChatDone):
+                done = event
+    if done is None:  # the use case always ends with done; anything else is a bug
+        raise RuntimeError("a chat turn ended without done")
+    return done
+
+
+@router.post(
+    "/chat",
+    dependencies=[Depends(chat_enabled)],
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": ChatBody.model_json_schema()}},
+        }
+    },
+)
+def post_chat(
+    request: Request,
+    token: AccessToken,
+    services: ServicesDep,
+    body: Annotated[ChatBody, Depends(chat_body)],
+) -> JSONResponse:
+    """`POST /api/v1/me/chat`, JSON mode. 404 (off), 401, 422, 401/403/503 (Identity), 429 with
+    `Retry-After`, 503 (no catalog and no copy) are decided before the turn runs; after that every
+    outcome is a 200, the model's answer or a fallback. Every response is `no-store`."""
+    answer_chat = services.answer_chat
+    if answer_chat is None:
+        raise HTTPException(503, CHAT_UNAVAILABLE, headers=NO_STORE)
+    # The calls before the model (Identity, Ticketing, Events, the embedding) share one deadline,
+    # as the recommendations route does; the model has its own whole-turn deadline.
+    with deadline.request_deadline(request.app.state.settings.request_deadline_seconds):
+        start = answer_chat(
+            token,
+            correlation_id(request),
+            body.message,
+            body.history,
+            body.shown_event_ids,
+            mode="json",
+        )
+    if start.outcome == "rate_limited":
+        raise HTTPException(
+            429,
+            "Too many chat messages: try again later",
+            headers={**NO_STORE, "Retry-After": str(start.retry_after)},
+        )
+    if start.outcome != "ok" or start.events is None:
+        raise _failure(start.outcome, CHAT_UNAVAILABLE)
+    return JSONResponse(chat_response(_whole_turn(start.events)), headers=NO_STORE)
