@@ -10,7 +10,7 @@ import { createRecommendationsController } from './recommendationsController';
 
 const noop = () => undefined;
 const view = (state: PreferencesState) =>
-  renderToStaticMarkup(createElement(PreferencesView, { state, onChange: noop, onSubmit: noop }));
+  renderToStaticMarkup(createElement(PreferencesView, { state, onChange: noop, onSubmit: noop, onRetry: noop }));
 const json = (data: unknown, status = 200) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => data });
 const recs = {
   items: [{ event: { id: 'e1', name: 'Stand-up', venue: 'Sala', start_at: '2027-05-15T23:00:00Z', end_at: null }, score: 1, reasons: [{ kind: 'popular' }] }],
@@ -63,9 +63,54 @@ describe('Customers edit their preferences', () => {
     expect(await loadStoredPreferences('tok')).toEqual({ type: 'hidden' });
     expect(view(reducePreferences(initialPreferencesState, { type: 'hidden' }))).toBe('');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ detail: 'x' }, 401)));
-    expect(await loadStoredPreferences('tok')).toEqual({ type: 'failed', message: SESSION_EXPIRED_MESSAGE, expired: true });
+    expect(await loadStoredPreferences('tok')).toEqual({ type: 'load-failed', message: SESSION_EXPIRED_MESSAGE, expired: true });
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    expect(await loadStoredPreferences('tok')).toMatchObject({ type: 'failed', expired: false });
+    expect(await loadStoredPreferences('tok')).toMatchObject({ type: 'load-failed', expired: false });
+  });
+
+  it('Scenario: the stored preferences cannot be loaded (a load failure is not reported as a failed save)', async () => {
+    // The Gateway answers 504 when Recommendations is down; a 500 behaves the same.
+    for (const status of [500, 504]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({}, status)));
+      const action = await loadStoredPreferences('tok');
+      expect(action).toEqual({ type: 'load-failed', message: `Error HTTP ${status}`, expired: false });
+      const state = reducePreferences(initialPreferencesState, action);
+      expect(state.status).toBe('load-error');
+      const markup = view(state);
+      expect(markup).toContain('No pudimos cargar tus preferencias guardadas');
+      expect(markup).toContain(`Error HTTP ${status}`);
+      expect(markup).not.toContain('No se guardaron');
+      expect(markup).toContain('role="alert"');
+      expect(markup).toContain('Reintentar');
+      // Nothing was loaded, so a save would silently replace text the customer never saw.
+      expect(markup).toMatch(/<textarea[^>]*disabled/);
+      expect(markup).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+    }
+  });
+
+  it('keeps the save-failure message for a failed save and offers no retry there', () => {
+    let state = reducePreferences(initialPreferencesState, { type: 'loaded', text: 'jazz' });
+    state = reducePreferences(state, { type: 'failed', message: 'Error HTTP 500', expired: false });
+    const markup = view(state);
+    expect(markup).toContain('No se guardaron tus preferencias: Error HTTP 500');
+    expect(markup).not.toContain('No pudimos cargar');
+    expect(markup).not.toContain('Reintentar');
+  });
+
+  it('retrying a failed load goes back to loading and then shows the loaded text', () => {
+    let state = reducePreferences(initialPreferencesState, { type: 'load-failed', message: 'Error HTTP 504', expired: false });
+    expect(state.status).toBe('load-error');
+    state = reducePreferences(state, { type: 'retry' });
+    expect(state).toMatchObject({ status: 'loading', error: '' });
+    state = reducePreferences(state, { type: 'loaded', text: 'jazz' });
+    expect(state).toMatchObject({ status: 'idle', text: 'jazz', error: '' });
+    expect(view(state)).not.toContain('Reintentar');
+  });
+
+  it('shows no retry when the load failed because the session expired', () => {
+    const state = reducePreferences(initialPreferencesState, { type: 'load-failed', message: SESSION_EXPIRED_MESSAGE, expired: true });
+    expect(view(state)).toContain(SESSION_EXPIRED_MESSAGE);
+    expect(view(state)).not.toContain('Reintentar');
   });
 
   it('Scenario: Save preferences (confirms the save and reloads the carousel)', async () => {
