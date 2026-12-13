@@ -85,7 +85,7 @@
 
   Verify that `docker compose … config` resolves and that the stack comes up healthy with the H5 guide's commands, extended with the new services.
 - [ ] 7.2 Add `docker-compose.h5-ollama.yml` (external model volume and `H5_OLLAMA_VOLUME`/`H5_OLLAMA_MOUNT_MODE`) and `docker-compose.h5-ollama-gpu.yml` (NVIDIA device reservation). Verify that `config` resolves with and without the GPU file, and that with `H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro` the `reindex` embeds every seeded event.
-- [ ] 7.3 Write the synthetic demo dataset and its seed under `services/recommendations/demo/` (design D13), which creates and publishes events, zones and purchases through the Gateway only. Verify that the seed runs against the local stack and that each of the three customers gets a different top 3.
+- [x] 7.3 Write the synthetic demo dataset and its seed under `services/recommendations/demo/` (design D13), which creates and publishes events, zones and purchases through the Gateway only. Verify that the seed runs against the local stack and that each of the three customers gets a different top 3. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.3-demo-seed.md). Caveat: the semantic (Ollama) side of the per-persona top 3 is not measured; lexical + popularity only (see the evidence).
 - [ ] 7.4 Write `h5_recommendations_smoke.py`, which runs inside a container against the Gateway. It covers:
   - cold start versus personalized results;
   - a purchased event excluded on the next request;
