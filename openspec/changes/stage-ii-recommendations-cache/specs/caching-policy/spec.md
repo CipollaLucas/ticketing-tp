@@ -98,13 +98,19 @@ Recommendations SHALL keep its inputs and results in a shared distributed cache 
 - **THEN** the embedding provider is asked to embed that text once.
 
 ### Requirement: Each customer's cached list follows their data
-Recommendations SHALL delete a customer's cached list when they save preferences, and SHALL ignore it when their purchases, the catalog copy or the popularity figures change. Each recommendation response SHALL report `X-Recommendations-Cache: HIT`, `MISS` or `BYPASS`.
+Recommendations SHALL cache only complete (not degraded) lists. It SHALL delete a customer's cached list when they save preferences, and SHALL ignore it when their purchases, the catalog copy or the popularity figures change. Each recommendation response SHALL report `X-Recommendations-Cache: HIT`, `MISS` or `BYPASS`.
 
 #### Scenario: Repeated request
-- **GIVEN** a customer whose list was computed less than 2 minutes ago
+- **GIVEN** a customer whose complete (not degraded) list was computed less than 2 minutes ago
 - **AND** whose purchases, preferences, catalog copy and popularity figures have not changed
 - **WHEN** the customer requests recommendations again
 - **THEN** the response reports `X-Recommendations-Cache: HIT`.
+
+#### Scenario: Degraded list is not cached
+- **GIVEN** a customer whose list was computed while a signal was degraded (for example the embedding provider is disabled)
+- **WHEN** the customer requests recommendations again with nothing changed
+- **THEN** the list is computed again and the response reports `X-Recommendations-Cache: MISS`
+- **AND** no degraded list is ever served with `HIT`.
 
 #### Scenario: Request after a purchase
 - **GIVEN** a customer whose list is cached
