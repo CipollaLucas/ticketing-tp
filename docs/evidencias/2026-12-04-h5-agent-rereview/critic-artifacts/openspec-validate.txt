@@ -1,0 +1,26 @@
+✓ spec/authentication
+✓ spec/domain-model
+✓ spec/event-management
+✓ spec/events-independent-service
+✓ spec/external-identity-references
+✓ spec/formatting
+✓ spec/frontend-catalog
+✓ spec/frontend-core
+✓ spec/frontend-react
+✓ change/h5-gateway-stage-i-cutover
+✓ change/h5-review-conditions
+✓ spec/hexagonal-purchasing
+✓ spec/identity-canary
+✓ spec/identity-migration
+✓ spec/identity-readiness
+✓ spec/identity-service
+✓ change/microservices-hexagonal-migration
+✓ spec/remote-identity
+✓ spec/sale-state-coordination
+✓ change/stage-i-openspec-closure
+✓ spec/stage-i-web
+✓ spec/ticket-inventory
+✓ spec/ticket-purchasing
+✓ spec/ticketing-inventory-queries
+✓ spec/verified-database-backups
+Totals: 25 passed, 0 failed (25 items)

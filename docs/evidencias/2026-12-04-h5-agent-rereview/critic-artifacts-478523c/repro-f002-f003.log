@@ -1,0 +1,18 @@
+PASS POST /events/{id}/orders bearer=revoked: status 401 (want 401), WWW-Authenticate='Bearer', body={'detail': 'Invalid or expired credentials'}
+PASS POST /events/{id}/orders bearer=revoked: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-revoked')]
+PASS POST /events/{id}/orders bearer=owner: status 403 (want 403), WWW-Authenticate=None, body={'detail': 'Customer role required'}
+PASS POST /events/{id}/orders bearer=owner: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-owner')]
+PASS POST /orders bearer=revoked: status 401 (want 401), WWW-Authenticate='Bearer', body={'detail': 'Invalid or expired credentials'}
+PASS POST /orders bearer=revoked: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-revoked')]
+PASS POST /orders bearer=owner: status 403 (want 403), WWW-Authenticate=None, body={'detail': 'Customer role required'}
+PASS POST /orders bearer=owner: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-owner')]
+PASS GET /me/tickets bearer=revoked: status 401 (want 401), WWW-Authenticate='Bearer', body={'detail': 'Invalid or expired credentials'}
+PASS GET /me/tickets bearer=revoked: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-revoked')]
+PASS GET /me/tickets bearer=owner: status 403 (want 403), WWW-Authenticate=None, body={'detail': 'Customer role required'}
+PASS GET /me/tickets bearer=owner: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-owner')]
+PASS no write after the six rejections: (orders, available, tickets) (0, 5, 8) -> (0, 5, 8)
+PASS purchase (safe id) 201, echoed 'h5-purchase-trace', hops [('identity.test', '/api/v1/internal/auth/introspect', 'h5-purchase-trace'), ('events.test', '/api/v1/events/9e4a90e5-d6eb-4b53-b961-cc607102fffa', 'h5-purchase-trace')]
+PASS purchase (unsafe id) 201, echoed '2dfe468ba92141b2b9e41b5f545f136c', hops [('identity.test', '/api/v1/internal/auth/introspect', '2dfe468ba92141b2b9e41b5f545f136c'), ('events.test', '/api/v1/events/9e4a90e5-d6eb-4b53-b961-cc607102fffa', '2dfe468ba92141b2b9e41b5f545f136c')]
+PASS inventory 200, hops [('events.test', '/api/v1/events/9e4a90e5-d6eb-4b53-b961-cc607102fffa', 'inv-trace')]
+PASS zone creation 201, hops [('events.test', '/api/v1/owner/events/da9b9ced-a035-4c12-ba0a-e16675d4bc13/sale-gate-readiness', 'zone-trace')]
+RESULT OK

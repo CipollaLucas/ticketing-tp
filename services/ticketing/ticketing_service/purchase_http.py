@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from ticketing_service.http_audit import correlation_id
 from ticketing_service.purchase import (
     PurchaseError,
     PurchaseIntent,
@@ -18,6 +19,7 @@ from ticketing_service.purchase import (
 from ticketing_service.purchase_admission import (
     HttpPurchaseAdmission,
     PurchaseAdmissionDenied,
+    PurchaseAdmissionUnauthenticated,
     PurchaseAdmissionUnavailable,
 )
 from ticketing_service.purchase_application import (
@@ -31,6 +33,7 @@ from ticketing_service.settings import settings
 router = APIRouter(prefix="/api/v1", tags=["Purchases"])
 bearer = HTTPBearer(auto_error=False)
 NO_STORE = {"Cache-Control": "no-store"}
+UNAUTHENTICATED = {**NO_STORE, "WWW-Authenticate": "Bearer"}
 
 
 class SelectionRequest(BaseModel):
@@ -80,7 +83,7 @@ def create_order(
     if not settings.purchases_enabled:
         raise HTTPException(404, "Not found", headers=NO_STORE)
     if credentials is None:
-        raise HTTPException(401, "Invalid or expired credentials", headers=NO_STORE)
+        raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
     if idempotency_key is None:
         raise HTTPException(422, "Idempotency-Key required", headers=NO_STORE)
     intent = PurchaseIntent(
@@ -95,10 +98,7 @@ def create_order(
 
     try:
         validate_purchase(intent, idempotency_key)
-        customer = admission.customer(
-            credentials.credentials,
-            request.headers.get("X-Request-ID"),
-        )
+        customer = admission.customer(credentials.credentials, correlation_id(request))
         # Identity is mandatory even for historical replay; Events is not.
         # Re-check the customer-scoped key in PostgreSQL before authorizing
         # a NEW purchase, so closed gates never cause duplicate allocation.
@@ -109,13 +109,15 @@ def create_order(
             SqlAlchemyPurchaseUnitOfWork(db),
         )
         if outcome is None:
-            admission.public_event(event_id, datetime.now(UTC))
+            admission.public_event(event_id, datetime.now(UTC), correlation_id(request))
             outcome = purchase_tickets(
                 intent,
                 customer.id,
                 idempotency_key,
                 SqlAlchemyPurchaseUnitOfWork(db),
             )
+    except PurchaseAdmissionUnauthenticated as error:
+        raise HTTPException(401, str(error), headers=UNAUTHENTICATED) from error
     except PurchaseAdmissionDenied as error:
         raise HTTPException(403, str(error), headers=NO_STORE) from error
     except PurchaseAdmissionUnavailable as error:

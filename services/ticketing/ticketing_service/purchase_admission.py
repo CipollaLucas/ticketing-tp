@@ -17,8 +17,12 @@ class PurchaseAdmissionUnavailable(Exception):
     """A remote authority could not safely confirm admission."""
 
 
+class PurchaseAdmissionUnauthenticated(Exception):
+    """Identity rejected the bearer: invalid, expired or revoked."""
+
+
 class PurchaseAdmissionDenied(Exception):
-    """Identity denied the bearer or its role is not a customer."""
+    """An authenticated account lacks the customer role, or the event is ineligible."""
 
 
 @dataclass(frozen=True)
@@ -96,7 +100,7 @@ class HttpPurchaseAdmission:
         except httpx.RequestError as error:
             raise PurchaseAdmissionUnavailable("Identity unavailable") from error
         if response.status_code == 401:
-            raise PurchaseAdmissionDenied("Invalid or revoked Identity session")
+            raise PurchaseAdmissionUnauthenticated("Invalid or expired credentials")
         if response.status_code != 200:
             raise PurchaseAdmissionUnavailable("Identity could not verify buyer")
         try:
@@ -107,7 +111,10 @@ class HttpPurchaseAdmission:
             raise PurchaseAdmissionDenied("Customer role required")
         return VerifiedCustomer(principal.id)
 
-    def public_event(self, event_id: UUID, now: datetime) -> None:
+    def public_event(
+        self, event_id: UUID, now: datetime, request_id: str | None = None
+    ) -> None:
+        headers = {"X-Request-ID": request_id} if request_id else {}
         try:
             with httpx.Client(
                 transport=self.transport,
@@ -117,6 +124,7 @@ class HttpPurchaseAdmission:
             ) as client:
                 response = client.get(
                     self.events_url + f"/api/v1/events/{event_id}",
+                    headers=headers,
                 )
         except httpx.RequestError as error:
             raise PurchaseAdmissionUnavailable("Events unavailable") from error

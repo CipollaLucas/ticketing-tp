@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from ticketing_service.main import app
 from ticketing_service.purchase_admission import (
     PurchaseAdmissionDenied,
+    PurchaseAdmissionUnauthenticated,
     PurchaseAdmissionUnavailable,
     VerifiedCustomer,
 )
@@ -27,15 +28,18 @@ class AdmissionStub:
         self.identity_error = None
         self.events_error = None
         self.calls = []
+        self.request_ids = []
 
     def customer(self, access_token, request_id=None):
         self.calls.append(("identity", access_token))
+        self.request_ids.append(("identity", request_id))
         if self.identity_error is not None:
             raise self.identity_error
         return VerifiedCustomer(self.customer_id)
 
-    def public_event(self, event_id, now):
+    def public_event(self, event_id, now, request_id=None):
         self.calls.append(("events", event_id))
+        self.request_ids.append(("events", request_id))
         if self.events_error is not None:
             raise self.events_error
 
@@ -112,19 +116,23 @@ def test_default_off_and_missing_bearer_fail_without_admission(scenario, monkeyp
     monkeypatch.setattr(settings, "purchases_enabled", False)
     assert client.post(url(event_id), headers=headers(), json=payload(zone_id)).status_code == 404
     monkeypatch.setattr(settings, "purchases_enabled", True)
-    assert (
-        client.post(
-            url(event_id), headers={"Idempotency-Key": "x"}, json=payload(zone_id)
-        ).status_code
-        == 401
-    )
+    missing = client.post(url(event_id), headers={"Idempotency-Key": "x"}, json=payload(zone_id))
+    assert missing.status_code == 401
+    assert missing.headers["www-authenticate"] == "Bearer"
     assert not admission.calls and not calls
 
 
 def test_invalid_identity_and_unavailable_authorities_fail_closed(scenario):
     client, admission, calls, event_id, zone_id = scenario
+    admission.identity_error = PurchaseAdmissionUnauthenticated("Invalid or expired credentials")
+    rejected = client.post(url(event_id), headers=headers(), json=payload(zone_id))
+    assert rejected.status_code == 401
+    assert rejected.headers["www-authenticate"] == "Bearer"
+    assert rejected.headers["cache-control"] == "no-store"
     admission.identity_error = PurchaseAdmissionDenied("Not a customer")
-    assert client.post(url(event_id), headers=headers(), json=payload(zone_id)).status_code == 403
+    forbidden = client.post(url(event_id), headers=headers(), json=payload(zone_id))
+    assert forbidden.status_code == 403
+    assert "www-authenticate" not in forbidden.headers
     admission.identity_error = PurchaseAdmissionUnavailable("Identity offline")
     assert client.post(url(event_id), headers=headers(), json=payload(zone_id)).status_code == 503
     admission.identity_error = None
@@ -195,9 +203,10 @@ def test_historical_replay_does_not_depend_on_events_but_requires_identity(scena
     assert not calls
 
     admission.calls.clear()
-    admission.identity_error = PurchaseAdmissionDenied("Revoked")
+    admission.identity_error = PurchaseAdmissionUnauthenticated("Revoked")
     rejected = client.post(url(event_id), headers=headers(), json=payload(zone_id))
-    assert rejected.status_code == 403
+    assert rejected.status_code == 401
+    assert rejected.headers["www-authenticate"] == "Bearer"
     assert not calls
     assert admission.calls == [("identity", "valid-token")]
 
@@ -231,6 +240,28 @@ def test_react_purchase_rejects_forged_customer_and_missing_event(scenario):
     assert forged.status_code == 422
     assert missing.status_code == 422
     assert not calls and not admission.calls
+
+
+def test_correlation_id_reaches_identity_and_events(scenario):
+    client, admission, _calls, event_id, zone_id = scenario
+    traced = headers() | {"X-Request-ID": "h5-purchase-trace"}
+    created = client.post(url(event_id), headers=traced, json=payload(zone_id))
+    assert created.status_code == 201, created.text
+    assert created.headers["x-request-id"] == "h5-purchase-trace"
+    assert admission.request_ids == [
+        ("identity", "h5-purchase-trace"),
+        ("events", "h5-purchase-trace"),
+    ]
+
+
+def test_unsafe_correlation_id_is_replaced_before_forwarding(scenario):
+    client, admission, _calls, event_id, zone_id = scenario
+    unsafe = headers() | {"X-Request-ID": "not a safe id; injected=1"}
+    created = client.post(url(event_id), headers=unsafe, json=payload(zone_id))
+    assert created.status_code == 201, created.text
+    generated = created.headers["x-request-id"]
+    assert generated != "not a safe id; injected=1"
+    assert admission.request_ids == [("identity", generated), ("events", generated)]
 
 
 def test_react_purchase_requires_token_and_fails_closed(scenario):

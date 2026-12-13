@@ -1,0 +1,29 @@
+== purchase with own X-Request-ID: sent='qa-own-a15d46ece57c4690' status=201 returned=b0d106a7546f2d9be1b2dc350e2b1da4
+  h5-gateway: 1 record(s)
+    request_id=b0d106a7546f2d9be1b2dc350e2b1da4 method=POST path=/api/v1/orders status=201 request_time=0.054 upstream_time=0.054
+  h3-identity: 1 record(s)
+    request_id=b0d106a7546f2d9be1b2dc350e2b1da4 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.12
+  h3-events: 1 record(s)
+    request_id=b0d106a7546f2d9be1b2dc350e2b1da4 method=GET path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0 status=200 duration_ms=4.05
+  h4-ticketing: 1 record(s)
+    request_id=b0d106a7546f2d9be1b2dc350e2b1da4 method=POST path=/api/v1/orders status=201 duration_ms=52.75
+  sent value present in logs: {'h5-gateway': 0, 'h3-identity': 0, 'h3-events': 0, 'h4-ticketing': 0}
+== purchase with none X-Request-ID: sent=None status=201 returned=ee68f5d78170708cd49e15139799c60e
+  h5-gateway: 1 record(s)
+    request_id=ee68f5d78170708cd49e15139799c60e method=POST path=/api/v1/orders status=201 request_time=0.045 upstream_time=0.045
+  h3-identity: 1 record(s)
+    request_id=ee68f5d78170708cd49e15139799c60e method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=3.07
+  h3-events: 1 record(s)
+    request_id=ee68f5d78170708cd49e15139799c60e method=GET path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0 status=200 duration_ms=2.16
+  h4-ticketing: 1 record(s)
+    request_id=ee68f5d78170708cd49e15139799c60e method=POST path=/api/v1/orders status=201 duration_ms=44.67
+== purchase with unsafe X-Request-ID: sent='qa unsafe id with spaces' status=201 returned=a739b7c9029dfbdcc49c68a691a908b1
+  h5-gateway: 1 record(s)
+    request_id=a739b7c9029dfbdcc49c68a691a908b1 method=POST path=/api/v1/orders status=201 request_time=0.046 upstream_time=0.046
+  h3-identity: 1 record(s)
+    request_id=a739b7c9029dfbdcc49c68a691a908b1 method=GET path=/api/v1/internal/auth/introspect status=200 duration_ms=2.68
+  h3-events: 1 record(s)
+    request_id=a739b7c9029dfbdcc49c68a691a908b1 method=GET path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0 status=200 duration_ms=2.24
+  h4-ticketing: 1 record(s)
+    request_id=a739b7c9029dfbdcc49c68a691a908b1 method=POST path=/api/v1/orders status=201 duration_ms=43.65
+  sent value present in logs: {'h5-gateway': 0, 'h3-identity': 0, 'h3-events': 0, 'h4-ticketing': 0}

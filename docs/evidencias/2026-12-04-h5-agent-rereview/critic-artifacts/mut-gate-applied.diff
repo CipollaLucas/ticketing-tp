@@ -1,0 +1,3 @@
+diff --color -r -x __pycache__ -x '*.egg-info' -x .mypy_cache -x .ruff_cache src/services/ticketing/ticketing_service/purchase_persistence.py mut-gate/ticketing/ticketing_service/purchase_persistence.py
+56d55
+<             .with_for_update()

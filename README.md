@@ -4,7 +4,7 @@ Trabajo práctico grupal de tres integrantes, basado metodológicamente en [tick
 
 ## Estado del proyecto (25/11/2026)
 
-**Etapa I funcional y arquitectura H1–H5 implementadas y validadas en entornos aislados de integración.** El responsable del proyecto aceptó el alcance **académico acotado** de H5. Quedan pendientes la revisión independiente de equipo/QA y el archivo formal del change OpenSpec. **Actualización 2026-12-04:** dos agentes de IA revisaron H5 en roles técnico y QA ([evidencia](docs/evidencias/2026-12-04-h5-agent-review/README.md)). QA acepta con condiciones. La revisión técnica pide tests de carrera que detecten si se quitan los locks ([#112](https://github.com/CipollaLucas/ticketing-tp/issues/112)), así que H5 todavía no se archiva.
+**Etapa I funcional y arquitectura H1–H5 implementadas y validadas en entornos aislados de integración.** El responsable del proyecto aceptó el alcance **académico acotado** de H5. **Actualización 2026-12-04:** dos agentes de IA revisaron H5 en los roles técnico y QA ([evidencia](docs/evidencias/2026-12-04-h5-agent-review/README.md)), y el equipo decidió que esas revisiones cuentan como la revisión independiente. Las condiciones que pidieron ([#112](https://github.com/CipollaLucas/ticketing-tp/issues/112)) se cumplieron en [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115). En la segunda revisión, QA acepta H5 y la revisión técnica lo acepta con condiciones ([evidencia](docs/evidencias/2026-12-04-h5-agent-rereview/README.md)). H5 queda archivado en OpenSpec. El corte a producción sigue en NO-GO.
 
 El repositorio conserva **dos modalidades diferentes**:
 
@@ -131,9 +131,9 @@ CI en GitHub Actions comprueba backend y frontend Legacy, servicios Identity/Eve
 - **Etapa II (pendiente):** recomendación y caché.
 - **Etapa III (pendiente):** colas, devoluciones, búsqueda avanzada y *stress tests*.
 
-El change [`h5-gateway-stage-i-cutover`](openspec/changes/h5-gateway-stage-i-cutover/tasks.md) **no está archivado**: falta la revisión técnica/QA independiente y la decisión formal de archivo. La aceptación del responsable no autoriza producción.
+El change [`h5-gateway-stage-i-cutover`](openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/tasks.md) está **archivado** desde [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), después de la aceptación de las revisiones técnica y QA ([decisión](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)). La aceptación no autoriza producción.
 
-**Cierre OpenSpec (2026-12-04, [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)):** los otros 22 changes de Etapa I y H1–H4 están conciliados con evidencia y archivados en [`openspec/changes/archive/`](openspec/changes/archive/). Sus specs están en [`openspec/specs/`](openspec/specs/). El paraguas `microservices-hexagonal-migration` y `h5-gateway-stage-i-cutover` siguen activos: la revisión técnica del 2026-12-04, hecha por un agente de IA, pide más tests antes de aceptar H5 ([#112](https://github.com/CipollaLucas/ticketing-tp/issues/112)). La CI valida en modo estricto los changes activos, las specs y las tasks de los changes archivados.
+**Cierre OpenSpec (2026-12-04, [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)):** los otros 22 changes de Etapa I y H1–H4 están conciliados con evidencia y archivados en [`openspec/changes/archive/`](openspec/changes/archive/). Sus specs están en [`openspec/specs/`](openspec/specs/). El paraguas `microservices-hexagonal-migration` y `h5-gateway-stage-i-cutover` se archivaron después, en [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), una vez aceptado H5. La CI valida en modo estricto los changes activos, las specs y las tasks de los changes archivados.
 
 ## Advertencia operativa
 

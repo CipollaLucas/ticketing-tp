@@ -1,0 +1,205 @@
+/docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+/docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+10-listen-on-ipv6-by-default.sh: info: can not modify /etc/nginx/conf.d/default.conf (read-only file system?)
+/docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+/docker-entrypoint.sh: Configuration complete; ready for start up
+2026/12/04 17:37:49 [notice] 1#1: using the "epoll" event method
+2026/12/04 17:37:49 [notice] 1#1: nginx/1.27.5
+2026/12/04 17:37:49 [notice] 1#1: built by gcc 14.2.0 (Alpine 14.2.0) 
+2026/12/04 17:37:49 [notice] 1#1: OS: Linux 6.8.0-136-generic
+2026/12/04 17:37:49 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026/12/04 17:37:49 [notice] 1#1: start worker processes
+2026/12/04 17:37:49 [notice] 1#1: start worker process 21
+2026/12/04 17:37:49 [notice] 1#1: start worker process 22
+2026/12/04 17:37:49 [notice] 1#1: start worker process 23
+2026/12/04 17:37:49 [notice] 1#1: start worker process 24
+2026/12/04 17:37:49 [notice] 1#1: start worker process 25
+2026/12/04 17:37:49 [notice] 1#1: start worker process 26
+2026/12/04 17:37:49 [notice] 1#1: start worker process 27
+2026/12/04 17:37:49 [notice] 1#1: start worker process 28
+2026/12/04 17:37:49 [notice] 1#1: start worker process 29
+2026/12/04 17:37:49 [notice] 1#1: start worker process 30
+2026/12/04 17:37:49 [notice] 1#1: start worker process 31
+2026/12/04 17:37:49 [notice] 1#1: start worker process 32
+2026/12/04 17:37:49 [notice] 1#1: start worker process 33
+2026/12/04 17:37:49 [notice] 1#1: start worker process 34
+2026/12/04 17:37:49 [notice] 1#1: start worker process 35
+2026/12/04 17:37:49 [notice] 1#1: start worker process 36
+2026/12/04 17:37:49 [notice] 1#1: start worker process 37
+2026/12/04 17:37:49 [notice] 1#1: start worker process 38
+2026/12/04 17:37:49 [notice] 1#1: start worker process 39
+2026/12/04 17:37:49 [notice] 1#1: start worker process 40
+2026/12/04 17:37:49 [notice] 1#1: start worker process 41
+2026/12/04 17:37:49 [notice] 1#1: start worker process 42
+2026/12/04 17:37:49 [notice] 1#1: start worker process 43
+2026/12/04 17:37:49 [notice] 1#1: start worker process 44
+request_id=04d6ecc70449171d4ca451d3cdd0ae14 method=GET path=/health status=200 request_time=0.000 upstream_time=-
+request_id=30d2b469af0fa6c16963117d5e032c71 method=GET path=/api/v1/internal/sales/availability status=404 request_time=0.000 upstream_time=-
+request_id=12655f3b6f1e720de689062d4154d7ca method=GET path=/api/v1/internal/auth/introspect status=404 request_time=0.000 upstream_time=-
+request_id=aa204045294f26a063596bde94933f61 method=GET path=/api/v1/route-not-extracted status=503 request_time=0.000 upstream_time=-
+request_id=27e9d1b49a6d7ea4c82e995cbcdcdde6 method=GET path=/api/v1/internal/sales/availability status=404 request_time=0.000 upstream_time=-
+request_id=ee0a14509386b918d52a1acb70ad85a3 method=GET path=/api/v1/internal/auth/introspect status=404 request_time=0.000 upstream_time=-
+request_id=3a07147aeb510783d58b6ff226024788 method=GET path=/api/v1/internal/sales/gates/nonexistent status=404 request_time=0.000 upstream_time=-
+request_id=965d2ad98d3f5af1d3d66ca69d131daf method=GET path=/api/v1/route-not-extracted status=503 request_time=0.000 upstream_time=-
+request_id=d14ff8a78986e1d71c17834f50d65c69 method=GET path=/not-an-api-path status=404 request_time=0.000 upstream_time=-
+request_id=75f57e4f5886099cf90f6f34e4e3ffd6 method=GET path=/api/v1/auth/me status=401 request_time=0.002 upstream_time=0.003
+request_id=ef7240eb38c357c75bc5241a4dfb071d method=GET path=/api/v1/auth/me status=401 request_time=0.013 upstream_time=0.013
+request_id=d83b12647f3f85abeee25d7ca2716deb method=POST path=/api/v1/auth/login status=200 request_time=0.089 upstream_time=0.089
+request_id=f256dc23d51f6b1ec3ef8ca2b1610949 method=POST path=/api/v1/auth/login status=200 request_time=0.093 upstream_time=0.093
+request_id=295f1092394f3b00ccfe0d739e375d5d method=POST path=/api/v1/auth/login status=200 request_time=0.064 upstream_time=0.064
+request_id=c52021b4832834aca115ba86ab52eeb2 method=GET path=/api/v1/auth/me status=200 request_time=0.003 upstream_time=0.003
+request_id=142ed1601aa354239f67f0c16d75f523 method=GET path=/api/v1/auth/me status=200 request_time=0.003 upstream_time=0.003
+request_id=eab9555037975eb67e298b99120671bf method=PATCH path=/api/v1/admin/users/19c47e9c-4ea5-42dc-9e72-957615fb3cb6/role status=403 request_time=0.008 upstream_time=0.008
+request_id=c3ae8537f68894571f87a3cb0c2e82d6 method=PATCH path=/api/v1/admin/users/19c47e9c-4ea5-42dc-9e72-957615fb3cb6/role status=403 request_time=0.005 upstream_time=0.006
+request_id=75bed41962f4f28a3e82c18a4e1d75ae method=POST path=/api/v1/auth/register status=201 request_time=0.065 upstream_time=0.065
+request_id=dce8878d996351e95653e17fa95c9a29 method=POST path=/api/v1/auth/login status=200 request_time=0.067 upstream_time=0.066
+request_id=90d1c0a314649423e31952397cb20375 method=GET path=/api/v1/owner/events status=403 request_time=0.085 upstream_time=0.085
+request_id=a6691873e75ced6e19884d0571e9be5a method=PATCH path=/api/v1/admin/users/e8432389-bafe-4b69-8540-78697f83bc6c/role status=200 request_time=0.009 upstream_time=0.009
+request_id=ebfe9f97f7d470aa2edae01c89681d93 method=GET path=/api/v1/auth/me status=200 request_time=0.003 upstream_time=0.003
+request_id=9e34e7b341d82d99c22b4021a8526ece method=GET path=/api/v1/owner/events status=200 request_time=0.026 upstream_time=0.025
+request_id=0230f4345f9bb8a98198bf966b3c6e26 method=PATCH path=/api/v1/admin/users/e8432389-bafe-4b69-8540-78697f83bc6c/role status=200 request_time=0.007 upstream_time=0.007
+request_id=d7ecb0aff106c95b43d8262d85aa5b44 method=GET path=/api/v1/auth/me status=200 request_time=0.004 upstream_time=0.004
+request_id=023325158060ab1bc4f2e87209af5729 method=GET path=/api/v1/owner/events status=403 request_time=0.017 upstream_time=0.018
+request_id=a7c3dccbc74693ae975bd48d6b35deb6 method=GET path=/api/v1/auth/me status=200 request_time=0.004 upstream_time=0.004
+request_id=f6775a32ea3956ec7108d94a3338b009 method=GET path=/api/v1/me/tickets status=401 request_time=0.003 upstream_time=0.004
+request_id=fdae9f10f66893c552faa9a718b127e8 method=POST path=/api/v1/events status=422 request_time=0.004 upstream_time=0.005
+request_id=b83a12c3a363add5185df716e9e33308 method=POST path=/api/v1/events status=201 request_time=0.024 upstream_time=0.024
+request_id=08c97f8c1683d9be3df00d0f0c5807f7 method=GET path=/api/v1/owner/events status=200 request_time=0.022 upstream_time=0.022
+request_id=0492364b5258d4abd1d3305f694ecf8a method=GET path=/api/v1/owner/events status=403 request_time=0.018 upstream_time=0.017
+request_id=79545033efa2fc164267cce066b1ea5d method=GET path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f status=404 request_time=0.005 upstream_time=0.006
+request_id=b13d06bc06b6869f30def5200b2aac60 method=POST path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f/zones status=201 request_time=0.082 upstream_time=0.081
+request_id=a07e60c4a4cbfc4d7c2cd280fa70005f method=POST path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f/zones status=404 request_time=0.029 upstream_time=0.029
+request_id=e6513dde8f4b3e4295b3a1bfa6efa60d method=POST path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f/publish status=200 request_time=0.088 upstream_time=0.088
+request_id=b65c2a7c2b992495e18959825b1480da method=POST path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f/zones status=404 request_time=0.098 upstream_time=0.098
+request_id=5ea614a16368a3e278cbcdf0dfbd5837 method=GET path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f status=200 request_time=0.004 upstream_time=0.003
+request_id=76448942c234dfea5deba4de3a7740db method=GET path=/api/v1/events status=200 request_time=0.008 upstream_time=0.008
+request_id=1765e8a399e911fccd07330a925b525e method=GET path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f/inventory status=200 request_time=0.022 upstream_time=0.022
+request_id=20cb1d08fe58864c2a22363658f83c6b method=POST path=/api/v1/orders status=201 request_time=0.046 upstream_time=0.046
+request_id=590b6c7659588aaa5b8096b7943c6abc method=POST path=/api/v1/orders status=200 request_time=0.016 upstream_time=0.015
+request_id=7cb04d4b2e6d096993523b24f0ed06b0 method=POST path=/api/v1/orders status=409 request_time=0.015 upstream_time=0.015
+request_id=b46c08f24ddf82e09cca8b6076b669a7 method=GET path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f/inventory status=200 request_time=0.013 upstream_time=0.013
+request_id=30ad64de8ff88400c7e0aaa42642c71b method=GET path=/api/v1/me/tickets status=200 request_time=0.019 upstream_time=0.019
+request_id=5a1352a980815f741933d3749fe0de69 method=GET path=/api/v1/me/tickets status=403 request_time=0.013 upstream_time=0.013
+request_id=35b2ecbd59ea2623f49609550e3b4c19 method=POST path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f/unpublish status=409 request_time=0.046 upstream_time=0.046
+request_id=06e07e187cc44ba1954bf7a68ddea090 method=GET path=/api/v1/events/548bf88d-7bf4-43c8-b6b9-15a18e91245f status=200 request_time=0.003 upstream_time=0.002
+request_id=e43c015dbdff2f2fddfdce7b7e4675aa method=POST path=/api/v1/auth/logout status=204 request_time=0.004 upstream_time=0.003
+request_id=aeb0c10efc408e1031fd565a0b1924f1 method=GET path=/api/v1/me/tickets status=401 request_time=0.011 upstream_time=0.011
+request_id=1a5884c8539cdf86fd4b751895f678b8 method=POST path=/api/v1/orders status=401 request_time=0.014 upstream_time=0.014
+request_id=531f30f3cb385ae70af975b41dc3ea16 method=GET path=/api/v1/auth/me status=401 request_time=0.002 upstream_time=0.002
+request_id=4cc15dba70e2f4d27e5f35e62281cd9d method=GET path=/api/v1/events status=200 request_time=0.006 upstream_time=0.006
+request_id=83d80e7d85399f70baed10afd36324ed method=GET path=/api/v1/events status=200 request_time=0.005 upstream_time=0.005
+request_id=0ae02ed35eb79f9588bd4240c599e362 method=GET path=/api/v1/events status=200 request_time=0.005 upstream_time=0.004
+request_id=abe4fa52024209cf6b335f5fb912c896 method=POST path=/api/v1/auth/login status=200 request_time=0.072 upstream_time=0.071
+request_id=1dee95650e10925db881dc87c546a6a8 method=GET path=/api/v1/auth/me status=200 request_time=0.003 upstream_time=0.003
+request_id=4155c0734790661de2cbb30b2c9f2fab method=POST path=/api/v1/events status=201 request_time=0.023 upstream_time=0.023
+request_id=09fb568cd9c72c7b8cd09b036ae93ca8 method=POST path=/api/v1/events/df15c2d6-5632-4f1b-aa0e-a498ba499af9/zones status=201 request_time=0.042 upstream_time=0.041
+request_id=3c13ea53eea2170c24b2a1a33d03cce8 method=POST path=/api/v1/events/df15c2d6-5632-4f1b-aa0e-a498ba499af9/publish status=200 request_time=0.057 upstream_time=0.056
+request_id=0dd52b9940d703a54067b629b674229c method=GET path=/api/v1/owner/events status=200 request_time=0.014 upstream_time=0.014
+request_id=d361d0a09dfb3de58290031c5c2194b1 method=GET path=/api/v1/events status=200 request_time=0.003 upstream_time=0.003
+request_id=c3e324792919b2a390391e0319354bae method=POST path=/api/v1/auth/logout status=204 request_time=0.005 upstream_time=0.005
+request_id=33df706a210bd11ae30dfe285cab264a method=POST path=/api/v1/auth/login status=200 request_time=0.091 upstream_time=0.090
+request_id=9fe199aa5d947af08e68e5a8b621ffbb method=GET path=/api/v1/auth/me status=200 request_time=0.004 upstream_time=0.004
+request_id=88eca521292988ae5a3b7f08a5ed2344 method=GET path=/api/v1/events status=200 request_time=0.005 upstream_time=0.005
+request_id=84e6ebf60f45d0e0bfb1afaf2394698a method=GET path=/api/v1/events status=200 request_time=0.004 upstream_time=0.004
+request_id=0cc1e7f34b3efaf78cc453786dfce747 method=GET path=/api/v1/events/df15c2d6-5632-4f1b-aa0e-a498ba499af9/inventory status=200 request_time=0.019 upstream_time=0.020
+request_id=39da636565205fd0e5a35496c8ab9963 method=POST path=/api/v1/orders status=201 request_time=0.056 upstream_time=0.055
+request_id=e605e1475992ca797a36100136e692ee method=GET path=/api/v1/events/df15c2d6-5632-4f1b-aa0e-a498ba499af9/inventory status=200 request_time=0.019 upstream_time=0.020
+request_id=dc3b49794d21c32326cc0559032b62af method=GET path=/api/v1/me/tickets status=200 request_time=0.022 upstream_time=0.021
+request_id=d127e707e84a0420e161b092143fee40 method=GET path=/api/v1/me/tickets status=200 request_time=0.024 upstream_time=0.024
+request_id=e1318982ac48420723652dd173540c1c method=POST path=/api/v1/auth/logout status=204 request_time=0.005 upstream_time=0.005
+request_id=e393b3f27469003a9f6cb813006d7e01 method=POST path=/api/v1/auth/register status=201 request_time=0.086 upstream_time=0.085
+request_id=2c58fe55940b5345574e9055fe871029 method=POST path=/api/v1/auth/login status=200 request_time=0.090 upstream_time=0.088
+request_id=63f75bfdac8826be8b49d9efc528ef6a method=GET path=/api/v1/auth/me status=200 request_time=0.004 upstream_time=0.004
+request_id=5ddaebcc458d33bc395be8e9a7d8b096 method=PATCH path=/api/v1/admin/users/f4707500-359f-4bcc-98f1-010d4f6bb58e/role status=200 request_time=0.010 upstream_time=0.009
+request_id=abccd6adec025918c9749dd1816a6896 method=POST path=/api/v1/auth/logout status=204 request_time=0.004 upstream_time=0.003
+request_id=c281b8d1749838de75679a81b431ced0 method=POST path=/api/v1/auth/login status=200 request_time=0.081 upstream_time=0.080
+request_id=459936e1279bf2d7294ba065ac1a76d1 method=GET path=/api/v1/auth/me status=200 request_time=0.003 upstream_time=0.003
+request_id=3102c01652890e4aa8897e2614c5eddf method=POST path=/api/v1/auth/login status=200 request_time=0.098 upstream_time=0.098
+request_id=40b4b4a18b1664aadf127e8ee712f220 method=POST path=/api/v1/auth/login status=200 request_time=0.112 upstream_time=0.112
+request_id=5b2109f510852dfa8439fc18ea468c9b method=POST path=/api/v1/auth/login status=200 request_time=0.107 upstream_time=0.107
+request_id=b32dcafa609b87126d5aa0955f177ec4 method=POST path=/api/v1/events status=201 request_time=0.020 upstream_time=0.020
+request_id=61b7b5946eabc6c143d38978dd78515c method=POST path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/zones status=201 request_time=0.032 upstream_time=0.032
+request_id=99743f9a50b8a5370549725eea5aea40 method=POST path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/publish status=200 request_time=0.067 upstream_time=0.067
+request_id=4a4218d51b3151decc9cba3b281e56aa method=POST path=/api/v1/auth/register status=201 request_time=0.112 upstream_time=0.113
+request_id=ea44302259d7975733ad88cda176ba01 method=POST path=/api/v1/auth/login status=200 request_time=0.106 upstream_time=0.106
+request_id=88a21992c009129673d5362a39323726 method=GET path=/api/v1/me/tickets status=200 request_time=0.027 upstream_time=0.027
+request_id=c51b5503110931ab57abc644afddff25 method=POST path=/api/v1/auth/logout status=204 request_time=0.006 upstream_time=0.006
+request_id=19c8d4788f270ae109d70c4ab6f5815d method=GET path=/api/v1/auth/me status=401 request_time=0.005 upstream_time=0.005
+request_id=3ea7199845fd7674c3fba0e038616302 method=GET path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/inventory status=200 request_time=0.017 upstream_time=0.017
+request_id=5c895c284c8ca32ffcd28629aa50cb86 method=POST path=/api/v1/orders status=401 request_time=0.016 upstream_time=0.016
+request_id=5814c69d70afb20ba79947486025eece method=POST path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/orders status=401 request_time=0.017 upstream_time=0.017
+request_id=72c3a2bc3dabfeb277a180362a6395b7 method=GET path=/api/v1/me/tickets status=401 request_time=0.016 upstream_time=0.016
+request_id=d034f0b167ffafdd68c8950d5fe0ae39 method=POST path=/api/v1/orders status=401 request_time=0.017 upstream_time=0.017
+request_id=b4913a9148930e54d495ee36f7f6cca3 method=POST path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/orders status=401 request_time=0.025 upstream_time=0.026
+request_id=4caaa015ca0260f7a1d32ff51417eefa method=GET path=/api/v1/me/tickets status=401 request_time=0.020 upstream_time=0.019
+request_id=3be01295395406c8f85a7ce4b26b2da9 method=POST path=/api/v1/orders status=401 request_time=0.003 upstream_time=0.003
+request_id=d36cc42fb80d5c0cc2ab8eb55c45e4e1 method=POST path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/orders status=401 request_time=0.002 upstream_time=0.001
+request_id=7bd85265cceb97d4f441c17fbb9af486 method=GET path=/api/v1/me/tickets status=401 request_time=0.002 upstream_time=0.002
+request_id=40cdc1ea09db7a6180acfb8fb2c28fab method=POST path=/api/v1/orders status=403 request_time=0.016 upstream_time=0.016
+request_id=a6d02cc06b1afc760f04a3fc0da5b434 method=POST path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/orders status=403 request_time=0.020 upstream_time=0.020
+request_id=7b4cdea0ce14ef2a2e3a863791bed283 method=GET path=/api/v1/me/tickets status=403 request_time=0.014 upstream_time=0.014
+request_id=28533c65ebf110d860feed4ade515112 method=POST path=/api/v1/orders status=403 request_time=0.018 upstream_time=0.018
+request_id=d8a99220416c9f3908beaf6360124100 method=POST path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/orders status=403 request_time=0.014 upstream_time=0.014
+request_id=7906ec94a8803f7efeb3f99c3ce54db5 method=GET path=/api/v1/me/tickets status=403 request_time=0.017 upstream_time=0.017
+request_id=79fd4a41d68c52a1b76a3b28b3b125d8 method=GET path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/inventory status=200 request_time=0.015 upstream_time=0.015
+request_id=8fdd4661f27ab3764e0a20518d726b47 method=POST path=/api/v1/orders status=201 request_time=0.046 upstream_time=0.046
+request_id=7b6ffe874431888010def571142f3d2c method=POST path=/api/v1/events/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/orders status=201 request_time=0.045 upstream_time=0.046
+request_id=b0d106a7546f2d9be1b2dc350e2b1da4 method=POST path=/api/v1/orders status=201 request_time=0.054 upstream_time=0.054
+request_id=ee68f5d78170708cd49e15139799c60e method=POST path=/api/v1/orders status=201 request_time=0.045 upstream_time=0.045
+request_id=a739b7c9029dfbdcc49c68a691a908b1 method=POST path=/api/v1/orders status=201 request_time=0.046 upstream_time=0.046
+request_id=d05746b02f07915e2f1988cff9cb9d1e method=POST path=/api/v1/auth/register status=201 request_time=0.118 upstream_time=0.117
+request_id=229aef0c42a7dd766c88fee88a827269 method=POST path=/api/v1/auth/login status=200 request_time=0.119 upstream_time=0.120
+request_id=4c3ddf644d18373dcbfa55abcf3be7f2 method=GET path=/api/v1/auth/me status=200 request_time=0.004 upstream_time=0.004
+request_id=2b00f32950ebd82db0d8e40f758054a9 method=GET path=/api/v1/owner/events status=403 request_time=0.019 upstream_time=0.019
+request_id=1eb0c31f36aa856456a27ec397c6682e method=PATCH path=/api/v1/admin/users/fd4ec4f7-25d2-4fb6-b51c-8b1a9675a408/role status=403 request_time=0.007 upstream_time=0.007
+request_id=155aa4630ca7103be91f776351b1a7a1 method=PATCH path=/api/v1/admin/users/fd4ec4f7-25d2-4fb6-b51c-8b1a9675a408/role status=200 request_time=0.006 upstream_time=0.006
+request_id=0dd2d22eaa33efa8137b5d70487d4bfb method=GET path=/api/v1/auth/me status=200 request_time=0.003 upstream_time=0.003
+request_id=919a1817ccc1f46ca4e315a6e8fe2ade method=GET path=/api/v1/owner/events status=200 request_time=0.017 upstream_time=0.017
+request_id=ac7cea83395a389997bd326e235f1ecd method=POST path=/api/v1/orders status=403 request_time=0.017 upstream_time=0.017
+request_id=b1f6a840cfaa630f4b3965c58e31b698 method=POST path=/api/v1/events status=201 request_time=0.019 upstream_time=0.019
+request_id=9d05c6b1602ef97ff5efb0eba76e009c method=POST path=/api/v1/events/6f044d8b-dd12-4d52-b9d7-25a57ec1c8b1/zones status=201 request_time=0.030 upstream_time=0.030
+request_id=02b1bf5655c2a050bedbb6d6d7e6024a method=POST path=/api/v1/events/6f044d8b-dd12-4d52-b9d7-25a57ec1c8b1/publish status=200 request_time=0.112 upstream_time=0.113
+request_id=d60ddba4ef894d9bcf6566130d731475 method=POST path=/api/v1/auth/register status=201 request_time=0.110 upstream_time=0.110
+request_id=f8909c63e6d36ed6c74199df1d1d9a7b method=POST path=/api/v1/auth/login status=200 request_time=0.123 upstream_time=0.123
+request_id=2e61c0a8dbbffc885827b71d1227f149 method=POST path=/api/v1/orders status=201 request_time=0.122 upstream_time=0.122
+request_id=3055de61b3b908090f84582071954043 method=POST path=/api/v1/orders status=200 request_time=0.147 upstream_time=0.147
+request_id=bf71c812cc7d029359e6c208cdd20572 method=POST path=/api/v1/orders status=200 request_time=0.147 upstream_time=0.148
+request_id=8b52a179f20c7276ace82515c668dff9 method=POST path=/api/v1/orders status=200 request_time=0.176 upstream_time=0.176
+request_id=c66741b9082058afafc857ebd96ae9be method=POST path=/api/v1/orders status=200 request_time=0.189 upstream_time=0.189
+request_id=0f558e453a79d63e33b4d630fe27e829 method=POST path=/api/v1/orders status=200 request_time=0.201 upstream_time=0.200
+request_id=462353ba5d33df95b857a9822664f17b method=POST path=/api/v1/orders status=200 request_time=0.199 upstream_time=0.199
+request_id=9c00bfbb9e822f2b8b081210b628c606 method=POST path=/api/v1/orders status=200 request_time=0.218 upstream_time=0.218
+request_id=7e23feaaaf67a821d2bec46eaa308076 method=POST path=/api/v1/orders status=200 request_time=0.230 upstream_time=0.225
+request_id=12ad611fab44fa3af68b9f69e631e21a method=POST path=/api/v1/orders status=200 request_time=0.248 upstream_time=0.248
+request_id=05e98104e2b70f8653de9881416eb56e method=GET path=/api/v1/events/6f044d8b-dd12-4d52-b9d7-25a57ec1c8b1/inventory status=200 request_time=0.020 upstream_time=0.021
+request_id=09248fa95fcfa422e69419c2ca560909 method=POST path=/api/v1/orders status=201 request_time=0.045 upstream_time=0.044
+request_id=25240c49b8023c321d62b11f6786336e method=GET path=/api/v1/events/6f044d8b-dd12-4d52-b9d7-25a57ec1c8b1/inventory status=200 request_time=0.017 upstream_time=0.018
+request_id=17c876106e349cae455691c82a8deb69 method=GET path=/api/v1/events/6f044d8b-dd12-4d52-b9d7-25a57ec1c8b1/inventory status=200 request_time=0.016 upstream_time=0.016
+request_id=82af67e5bdd6dd6a41fba50452d1d074 method=POST path=/api/v1/orders status=201 request_time=0.085 upstream_time=0.085
+request_id=58a2a9eee832e16e908623b90c4ce9dd method=POST path=/api/v1/orders status=409 request_time=0.111 upstream_time=0.111
+request_id=41b4c769e6fa3a357b73ad145d527f42 method=POST path=/api/v1/orders status=409 request_time=0.123 upstream_time=0.123
+request_id=0f54edf50de4fa969688b8952da4bd4b method=POST path=/api/v1/orders status=409 request_time=0.116 upstream_time=0.116
+request_id=db405048fab91a3053e70905dadc0354 method=POST path=/api/v1/orders status=409 request_time=0.127 upstream_time=0.127
+request_id=384f7d65eb730c0fd37e0eee896db3b6 method=POST path=/api/v1/orders status=409 request_time=0.147 upstream_time=0.147
+request_id=a510ef15c4d5700165d6bf4cb494a870 method=POST path=/api/v1/orders status=409 request_time=0.151 upstream_time=0.151
+request_id=fb3f59683af66c9da7c9531b1dff6243 method=POST path=/api/v1/orders status=409 request_time=0.147 upstream_time=0.145
+request_id=9cce8b795d5446e7356d7349502f2e1c method=POST path=/api/v1/orders status=409 request_time=0.156 upstream_time=0.156
+request_id=ef50c8d940a2ccfd6bb87cad98c9ad5f method=POST path=/api/v1/orders status=409 request_time=0.168 upstream_time=0.168
+request_id=9d6a756505b4fe2e2bcb305efe7c42ba method=POST path=/api/v1/orders status=409 request_time=0.175 upstream_time=0.175
+request_id=9e0eb91d84de8b28b5cd5b1151e78aee method=POST path=/api/v1/orders status=409 request_time=0.180 upstream_time=0.179
+request_id=4ed0b0c9555a451c7fa05d5652b0bc18 method=GET path=/api/v1/events/6f044d8b-dd12-4d52-b9d7-25a57ec1c8b1/inventory status=200 request_time=0.022 upstream_time=0.022
+request_id=3d16fe87696eb8a1478807cb86b52123 method=GET path=/api/v1/internal/auth/introspect status=404 request_time=0.000 upstream_time=-
+request_id=1faf3fbd744d7e1e298af8bf07b082ce method=GET path=/api/v1/internal/sales/availability status=404 request_time=0.000 upstream_time=-
+request_id=e77b17dcea01d10ae75da0e5eb5d589f method=POST path=/api/v1/internal/sales/gates/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/commands status=404 request_time=0.000 upstream_time=-
+request_id=57f9bba79bdaf0d44b744d1a8eaa6e3d method=GET path=/api/v1/internal/auth/introspect status=404 request_time=0.000 upstream_time=-
+request_id=9f193693f8e9ac323b3cbb59f43e5bdb method=GET path=/api/v1/internal/auth/introspect status=404 request_time=0.000 upstream_time=-
+request_id=1a941f6e3c4f2db75fc2b7420c36a92d method=GET path=/api/v1/internal/auth/introspect status=404 request_time=0.000 upstream_time=-
+request_id=92d7ca4df9a3af856390ce595e0af508 method=GET path=/api/v1/internal/auth/introspect status=404 request_time=0.000 upstream_time=-
+request_id=f8bb6f7cfd232fdf99a81e6b1bba6a22 method=POST path=/api/v1/auth/login status=200 request_time=0.093 upstream_time=0.092
+request_id=a089b0e0ea9c667f0fd828a077b58ed1 method=POST path=/api/v1/auth/login status=200 request_time=0.089 upstream_time=0.089
+request_id=0f670cc844b14fdf21358c2db66a7b07 method=POST path=/api/v1/events status=201 request_time=0.018 upstream_time=0.018
+request_id=8146e969229757c7b78ee6080ef7c229 method=POST path=/api/v1/events/71bc42b3-192f-44be-8f97-4f2ed8449b7d/zones status=201 request_time=0.039 upstream_time=0.039
+request_id=3995dbdda6d7984344dd680f9f2d08ff method=POST path=/api/v1/events/71bc42b3-192f-44be-8f97-4f2ed8449b7d/publish status=200 request_time=0.076 upstream_time=0.076

@@ -1,0 +1,15 @@
+H5_PUBLISH_TRACE_ID=e6513dde8f4b3e4295b3a1bfa6efa60d
+H5_PURCHASE_TRACE_ID=20cb1d08fe58864c2a22363658f83c6b
+H5_RESTART_EVENT_ID=548bf88d-7bf4-43c8-b6b9-15a18e91245f
+H5_RESTART_ORDER_ID=562a52f5-ff40-4aee-8ff4-70ebd673875f
+H5_RESTART_TICKET_ID=b25be500-f491-4e46-b83d-0d3cfe8c6afe
+H5_RESTART_ZONE_ID=01e59f51-e0c2-4cd9-ba1b-b0f9fdf57bf0
+H5_RESTART_KEY=h5-225528a7-a29f-4762-bcd2-fe390a43d689
+PASS: Gateway H5 routes Identity, Events and Ticketing without Legacy
+PASS: administrator, owner and customer RBAC through Gateway
+PASS: administrator role change observed through Identity and Events
+PASS: revoked customer token gets 401 with a Bearer challenge from Ticketing
+PASS: inaccessible private endpoints and failed privilege escalation
+PASS: create draft, zone, publish, catalog, inventory, buy and ticket list
+PASS: repeat purchase replays one order, changed payload conflicts
+PASS: confirmed order blocks unpublish; logout invalidates customer token

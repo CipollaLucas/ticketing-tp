@@ -1,0 +1,81 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_purchase_holds_same_gate_lock_until_commit_before_close _________
+
+    def test_purchase_holds_same_gate_lock_until_commit_before_close():
+        assert DB_URL is not None
+        engine = create_engine(DB_URL, pool_size=5)
+        event, zone = setup_event(engine, capacity=2)
+        locked = Event()
+        release = Event()
+        close_pids: Queue[int] = Queue()
+    
+        def purchase_with_pause():
+            # A session-level proxy pauses after the real purchase UoW gate row
+            # has been acquired, before it releases its single DB transaction.
+            class PausedUnit(SqlAlchemyPurchaseUnitOfWork):
+                def allocate(self, customer_id, key, intent):
+                    result = super().allocate(customer_id, key, intent)
+                    locked.set()
+                    assert release.wait(timeout=10)
+                    return result
+    
+            with Session(engine) as db:
+                return purchase_tickets(
+                    PurchaseIntent(event, (TicketSelection(zone, 1),)),
+                    uuid4(),
+                    "before-close",
+                    PausedUnit(db),
+                )
+    
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                purchase_future = pool.submit(purchase_with_pause)
+                try:
+                    assert locked.wait(timeout=10)
+                    close_future = pool.submit(
+                        report_pid_then_run, engine, close_pids, lambda db: close_in(db, event)
+                    )
+                    # The purchase is paused before commit: the close must be
+                    # seen waiting on the gate row lock before it is released.
+>                   wait_until_waiting_on_lock(
+                        engine, reported_pid(close_pids), competitor=close_future
+                    )
+
+tests/test_purchase_postgres.py:178: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+engine = Engine(postgresql+psycopg://postgres:***@127.0.0.1:55491/postgres)
+pid = 210, timeout = 10.0, interval = 0.05
+competitor = <Future at 0x753cfc5891c0 state=finished returned GateState>
+
+    def wait_until_waiting_on_lock(
+        engine: Engine,
+        pid: int,
+        timeout: float = 10.0,
+        interval: float = 0.05,
+        competitor: Future[Any] | None = None,
+    ) -> None:
+        """Return once backend ``pid`` waits on a lock; raise AssertionError otherwise."""
+        deadline = monotonic() + timeout
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            while True:
+                waiting = conn.execute(
+                    text("SELECT 1 FROM pg_locks WHERE pid = :pid AND NOT granted LIMIT 1"),
+                    {"pid": pid},
+                ).first()
+                if waiting is not None:
+                    return
+                if competitor is not None and competitor.done():
+                    failure = competitor.exception()
+                    outcome = "returned" if failure is None else f"raised {failure!r}"
+>                   raise AssertionError(
+                        f"Competitor (backend PID {pid}) {outcome} without ever waiting on a "
+                        f"PostgreSQL lock while the holder was paused: {MISSING_GATE_LOCK}"
+                    )
+E                   AssertionError: Competitor (backend PID 210) returned without ever waiting on a PostgreSQL lock while the holder was paused: the sale-gate row lock (SELECT ... FROM sale_gates ... FOR UPDATE) is missing or is not held across the race
+
+tests/lock_wait.py:66: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_purchase_postgres.py::test_purchase_holds_same_gate_lock_until_commit_before_close
+1 failed in 0.52s

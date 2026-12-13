@@ -4,11 +4,12 @@ from typing import Annotated
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ticketing_service.http_audit import correlation_id
 from ticketing_service.persistence import OrderItemRow, SeatRow, TicketRow, ZoneRow, engine
 from ticketing_service.purchase_admission import PublicEventData, valid_service_url
 from ticketing_service.settings import settings
@@ -49,7 +50,8 @@ class PublishedEventVerifier:
         self.url = valid_service_url(settings.events_service_url)
         self.transport = transport
 
-    def require_published(self, event_id: UUID) -> None:
+    def require_published(self, event_id: UUID, request_id: str | None = None) -> None:
+        headers = {"X-Request-ID": request_id} if request_id else {}
         try:
             with httpx.Client(
                 timeout=settings.purchase_timeout_seconds,
@@ -57,7 +59,7 @@ class PublishedEventVerifier:
                 follow_redirects=False,
                 trust_env=False,
             ) as client:
-                response = client.get(self.url + f"/api/v1/events/{event_id}")
+                response = client.get(self.url + f"/api/v1/events/{event_id}", headers=headers)
         except httpx.RequestError as error:
             raise HTTPException(503, "Events unavailable", headers=NO_STORE) from error
         if response.status_code == 404:
@@ -133,10 +135,11 @@ def inventory_snapshot(db: Session, event_id: UUID) -> InventoryResponse:
 @router.get("/events/{event_id}/inventory", response_model=InventoryResponse)
 def public_inventory(
     event_id: UUID,
+    request: Request,
     response: Response,
     events: Annotated[PublishedEventVerifier, Depends(verifier)],
     db: Annotated[Session, Depends(inventory_session)],
 ):
     response.headers["Cache-Control"] = "no-store"
-    events.require_published(event_id)
+    events.require_published(event_id, correlation_id(request))
     return inventory_snapshot(db, event_id)

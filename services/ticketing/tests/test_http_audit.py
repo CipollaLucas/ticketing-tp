@@ -2,8 +2,10 @@
 import logging
 import re
 
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
+from ticketing_service.http_audit import correlation_id, install_http_audit
 from ticketing_service.main import app
 
 
@@ -40,3 +42,22 @@ def test_untrusted_request_id_replaced(caplog):
         f"request_id={correlation}" in record.message
         for record in caplog.records if record.name == "ticketing.http"
     )
+
+
+def test_handlers_see_the_logged_correlation_id():
+    probe = FastAPI()
+    install_http_audit(probe)
+
+    @probe.get("/probe")
+    def read_id(request: Request):
+        return {"request_id": correlation_id(request)}
+
+    with TestClient(probe) as client:
+        safe = client.get("/probe", headers={"X-Request-ID": "probe-123"})
+        unsafe = client.get("/probe", headers={"X-Request-ID": "not a safe id"})
+        missing = client.get("/probe")
+    assert safe.json()["request_id"] == "probe-123"
+    for response in (unsafe, missing):
+        generated = response.json()["request_id"]
+        assert re.fullmatch(r"[a-f0-9]{32}", generated)
+        assert generated == response.headers["x-request-id"]

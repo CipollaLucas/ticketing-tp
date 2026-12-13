@@ -1,0 +1,269 @@
+{
+  "version": 2,
+  "status": "complete",
+  "decision": "warn",
+  "approved": false,
+  "summary": "Follow-up of PR #115 at 478523c. H5-TKT-ZONE-401-NO-CHALLENGE is resolved: zone creation answers 401 with WWW-Authenticate: Bearer for a missing or Events-rejected bearer, keeps 403 without it, writes nothing, and three regression mutants are killed. Condition 3 is met: the decision record's row 1 now names only the HTML 504 as a known deviation and records the 403 fix, and the formal rows quote the re-review decisions accurately. The copied technical-review.md, critic.json and critic artifacts are byte-identical to the reviewer's files. All earlier resolutions re-verified: 128 Ticketing tests pass, the lock mutants still fail, CI run 47390873719 is 12/12 green. Open: F-004 (low, #114). Remaining conditions: #110 must merge before or with #115, and the OpenSpec archive (task 7.1) must land in #115 before merge, because README and the decision record already describe H5 as archived and the README archive link does not resolve at 478523c. Team-facing decision: ACCEPT BOUNDED H5 WITH CONDITIONS; production cutover NO-GO.",
+  "findings": [
+    {
+      "id": "H5-TKT-RACE-TESTS-NONDISCRIMINATING",
+      "category": "test-adequacy",
+      "severity": "medium",
+      "state": "resolved",
+      "location": "services/ticketing/tests/test_purchase_postgres.py:136-174,216-248; services/ticketing/tests/test_zone_publish_race_postgres.py:63-70; locks at services/ticketing/ticketing_service/purchase_persistence.py:51-59 and zone_configuration_http.py:173-181",
+      "trigger": "Delete .with_for_update() from the purchase gate read (purchase_persistence.py:56) or from the zone-creation gate read (zone_configuration_http.py:176) and run the Ticketing suite against PostgreSQL 16.",
+      "impact": "Expected: at least one test fails. Observed: all tests stay green. The race tests call release.set() right after starting the competitor and never check that it is waiting on the lock. The product code is correct today, but a regression would merge green: a no-sales close (unpublish) could commit while a purchase is in flight, leaving a confirmed order on a closed gate, and a zone could commit after sales opened.",
+      "evidence": [
+        "Purchase-lock mutant (work/mut-gate): test_purchase_postgres.py plus test_zone_publish_race_postgres.py passed 15 of 15 runs (8 passed each); full suite 117 passed.",
+        "Zone-lock mutant (work/mut-zone): zone race and zone HTTP tests passed 15 of 15 runs; full suite 117 passed.",
+        "work/repro/repro_locks.py on the real code: 'close BLOCKED >=3s behind purchase txn', then ConfirmedSalesExist, final gate=open orders=1; 'opener BLOCKED behind zone writer'.",
+        "work/repro/repro_locks.py on mut-gate: 'close FINISHED while purchase txn still open -> closed'; final gate=closed orders=1 -> INVARIANT VIOLATED.",
+        "work/repro/repro_locks.py on mut-zone: 'opener COMMITTED while zone writer txn still open'; zone committed afterwards (201).",
+        "Re-review 7bc4e17: tests/lock_wait.py publishes the competitor's pg_backend_pid() from the same Session/transaction that then runs the operation, polls pg_locks (pid = competitor AND NOT granted) every 50 ms for up to 10 s, and raises if the competitor future finishes or the deadline passes first; the three race tests call it before release.set().",
+        "Re-review: original lock-mutants.diff split and applied one mutant at a time to scratch copies (artifacts/mut-gate-applied.diff, mut-zone-applied.diff: exactly one .with_for_update() removed each), 10 runs per test per configuration (artifacts/mutant-runs-10x.txt): real 10/10 pass on all three tests; gate mutant fails test_purchase_holds_same_gate_lock_until_commit_before_close 10/10 and test_purchase_commits_first_no_sales_close_refuses_and_keeps_gate_open 10/10 and passes the zone test 10/10; zone mutant fails test_gate_open_wins_over_zone_creation_without_reset 10/10 and passes both purchase tests 10/10.",
+        "Re-review: all 30 mutant failures raised at tests/lock_wait.py:66 'Competitor (backend PID n) returned without ever waiting on a PostgreSQL lock while the holder was paused' (artifacts/mutant-failure-logs/), i.e. at the probe, before the holder is released.",
+        "Re-review lock diagnosis (artifacts/diag-locks.txt, instrumented copy of lock_wait.py): on the real code the competitor's only ungranted lock was ('transactionid', 'ShareLock') with pg_blocking_pids = [holder backend PID] in 9/9 runs; zones and orders have no FK to sale_gates (alembic 0002/0003), so no other lock can stand in for the gate row lock in these scenarios.",
+        "Re-review stress (artifacts/stress-real.txt): real code, 4 parallel workers x 10 runs of the three race tests with every one of 24 cores saturated by busy loops -> 40/40 runs (120 test executions) passed.",
+        "Re-review: tests/test_lock_wait_postgres.py (idle session times out; finished competitor raises 'returned without ever waiting') passes on PostgreSQL 16.15; CI ticketing job 145234415621 (run 47388276636) -> 126 passed, no skips.",
+        "Follow-up 478523c: race-test code and lock sites unchanged since 7bc4e17 (git diff 7bc4e17..478523c touches only DraftOwnerVerifier and the zone missing-bearer branch); re-run 5x each: real 3/3 passed every run; gate mutant 2 failed/1 passed every run; zone mutant 1 failed/2 passed every run (artifacts-478523c/race-mutants-5x.txt).",
+        "Follow-up 478523c: full Ticketing suite 128 passed, ruff/mypy clean (artifacts-478523c/full-suite.log); CI run 47390873719 on 478523c (merge 723d2c0 into ca40c92) success 12/12; ticketing job 145243567011 -> 128 passed."
+      ],
+      "origins": [
+        "services/ticketing/tests/test_purchase_postgres.py",
+        "services/ticketing/tests/test_zone_publish_race_postgres.py",
+        "PR #101",
+        "docs/H5-ZONE-GATE-RECONCILIATION.md",
+        "critic re-review 2026-12-04 at 7bc4e17 (PR #115)",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": "Resolved at 7bc4e17. The rewritten race tests now prove the competitor waits on a PostgreSQL lock held by the paused holder before releasing it; each fails deterministically under its own mutant (10/10, at the probe) and passes on the real code (10/10, plus 120/120 under CPU saturation). The final-state assertions are kept, so a mutant that waits on the lock but reads stale state first would still fail. Coordinator's 15x record (docs/evidencias/2026-12-04-h5-agent-rereview/lock-mutant-runs.txt) agrees with these independent runs. Re-verified at 478523c (see follow-up evidence)."
+    },
+    {
+      "id": "H5-TKT-AUTH-401-MAPPED-403",
+      "category": "contract",
+      "severity": "low",
+      "state": "resolved",
+      "location": "services/ticketing/ticketing_service/purchase_admission.py:98-99; purchase_http.py:119-120; customer_tickets_http.py:114-115",
+      "trigger": "Expired, revoked or logged-out bearer on POST /api/v1/orders, POST /api/v1/events/{id}/orders or GET /api/v1/me/tickets.",
+      "impact": "Expected: 401 with WWW-Authenticate: Bearer (docs/API-ETAPA-I.md:170; H5 spec 'preserves its published response contract'; Events does this at commands.py:100-104). Observed: 403 'Invalid or revoked Identity session' with no WWW-Authenticate. Contract clients treat an expired session as a missing permission.",
+      "evidence": [
+        "work/repro/repro_ticketing_http.py: Identity MockTransport returns 401 -> Ticketing responds 403 {'detail': 'Invalid or revoked Identity session'}, WWW-Authenticate: None.",
+        "tests/test_customer_tickets_http.py:138-144 asserts 403 for a revoked token; h5_gateway_smoke.py:263 accepts {401, 403}.",
+        "Re-review 7bc4e17: purchase_admission.py:102-103 raises PurchaseAdmissionUnauthenticated on Identity 401 (not a subclass of PurchaseAdmissionDenied); purchase_http.py:86,120 and customer_tickets_http.py:110,114 map missing bearer and Unauthenticated to 401 with UNAUTHENTICATED = {Cache-Control: no-store, WWW-Authenticate: Bearer}; Denied stays 403 with NO_STORE.",
+        "Re-review artifacts/repro_f002_f003.py (real app, real audit middleware, real PostgreSQL session; only outbound httpx transports mocked): Identity 401 -> 401 'Invalid or expired credentials' with WWW-Authenticate: Bearer on POST /api/v1/events/{id}/orders, POST /api/v1/orders and GET /api/v1/me/tickets; Identity customer-less role -> 403 'Customer role required' without WWW-Authenticate on all three; only Identity contacted; (orders, zone available, tickets) unchanged (0, 5, 89) -> (0, 5, 89) after the six rejections.",
+        "Re-review regression mutants (artifacts/f002-f003-mutants.txt): Identity 401 -> Denied: 2 failed; UNAUTHENTICATED without WWW-Authenticate: 4 failed; /me/tickets 401 -> 403: 1 failed (full Ticketing suite each time).",
+        "Re-review CI job 145234415165 (run 47388276636, h5-gateway-stage-i): 'PASS: revoked customer token gets 401 with a *** from Ticketing'; the smoke asserts 401 and WWW-Authenticate == 'Bearer' for GET /api/v1/me/tickets and POST /api/v1/orders after logout.",
+        "Follow-up 478523c: artifacts/repro_f002_f003.py re-run -> RESULT OK, 17 PASS (artifacts-478523c/repro-f002-f003.log).",
+        "Follow-up 478523c: full Ticketing suite 128 passed, ruff/mypy clean (artifacts-478523c/full-suite.log); CI run 47390873719 on 478523c (merge 723d2c0 into ca40c92) success 12/12; h5-gateway-stage-i job 145243566786 -> 'PASS: revoked customer token gets 401 with a *** from Ticketing'."
+      ],
+      "origins": [
+        "services/ticketing/ticketing_service/purchase_admission.py",
+        "docs/API-ETAPA-I.md",
+        "critic re-review 2026-12-04 at 7bc4e17 (PR #115)",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": "Resolved at 7bc4e17 for the three listed endpoints: rejected bearer -> 401 with WWW-Authenticate: Bearer and no write; authenticated non-customer -> 403. Verified by reproduction on the real app, unit/HTTP tests that fail under regression mutants, and the green H5 Gateway smoke in CI. The same contract gap on zone creation (not listed in F-002) is reported separately as H5-TKT-ZONE-401-NO-CHALLENGE. Re-verified at 478523c (see follow-up evidence)."
+    },
+    {
+      "id": "H5-TKT-REQUEST-ID-EVENTS-HOP",
+      "category": "observability",
+      "severity": "low",
+      "state": "resolved",
+      "location": "services/ticketing/ticketing_service/purchase_admission.py:110-121 (called from purchase_http.py:112); services/ticketing/ticketing_service/inventory_http.py:52-60",
+      "trigger": "Any purchase or inventory request through the Gateway.",
+      "impact": "Expected: the Gateway X-Request-ID is forwarded to Events (ADR-0005 'Propagar X-Request-ID entre servicios'; H5 spec audit scenario 'at each relevant service hop'). Observed: no header is sent, so Events logs a random ID and the Events admission check of a purchase cannot be correlated in the bitacora.",
+      "evidence": [
+        "work/repro/repro_ticketing_http.py: Identity hop X-Request-ID='trace0123456789'; Events hop X-Request-ID=None; public_event signature (event_id, now) has no request_id parameter.",
+        "scripts/verify_h5_correlation.py checks only the publish trace.",
+        "Re-review 7bc4e17: http_audit.py stores the sanitized (or generated) ID in request.state.request_id; correlation_id(request) is passed to admission.customer and admission.public_event (purchase_http.py:101,112), customer_tickets_http.py:112, inventory_http.py require_published and zone_configuration_http.py require_owner_draft.",
+        "Re-review artifacts/repro_f002_f003.py: purchase with X-Request-ID h5-purchase-trace -> Identity and Events hops both carry h5-purchase-trace; unsafe 'bad id; x=1' -> both hops and the response carry the same generated 32-hex ID; GET inventory and POST zones forward the ID to Events.",
+        "Re-review regression mutants (artifacts/f002-f003-mutants.txt): Events purchase hop without ID: 2 failed; middleware not storing the ID: 6 failed; inventory hop without ID: 1 failed; zone hop without ID: 1 failed.",
+        "Re-review CI job 145234415165: H5_PURCHASE_TRACE_ID=b5afa4406643a41cf9c8c7a67fab897c; scripts/verify_h5_correlation.py -> 'PASS: h3-events emits correlated purchase request and duration' plus the same for h5-gateway, h3-identity and h4-ticketing; the only route by which Events can log this Gateway-generated purchase ID is Ticketing's forwarded admission call.",
+        "Follow-up 478523c: repro_f002_f003.py -> purchase, inventory and zone hops still forward the sanitized ID (artifacts-478523c/repro-f002-f003.log).",
+        "Follow-up 478523c: full Ticketing suite 128 passed, ruff/mypy clean (artifacts-478523c/full-suite.log); CI run 47390873719 on 478523c (merge 723d2c0 into ca40c92) success 12/12; h5-gateway-stage-i job 145243566786 -> purchase correlation PASS in h5-gateway, h3-identity, h3-events and h4-ticketing."
+      ],
+      "origins": [
+        "services/ticketing/ticketing_service/purchase_admission.py",
+        "docs/ADR-0005-microservices-hexagonal.md",
+        "critic re-review 2026-12-04 at 7bc4e17 (PR #115)",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": "Resolved at 7bc4e17: the purchase correlation ID now reaches Identity and Events (and inventory/zone Events hops), sanitized; CI requires it with a duration in all four service logs. Re-verified at 478523c (see follow-up evidence)."
+    },
+    {
+      "id": "H5-ARCH-HEXAGONAL-PARTIAL",
+      "category": "architecture-conformance",
+      "severity": "low",
+      "state": "open",
+      "location": "services/ticketing/ticketing_service/zone_configuration_http.py:132-214; services/events/tests/test_architecture.py:8; services/ticketing/tests/test_architecture.py:10-16",
+      "trigger": "Zone configuration is a write use case (gate upsert, lock, state check, inventory insert, commit) implemented inside the inbound HTTP adapter with direct ORM access. The boundary tests check only a subset of the core modules.",
+      "impact": "The ADR-0005 'prohibiciones verificables' are not fully enforced: a framework import added to the Events publication/unpublish core or to Ticketing no_sales_close.py would not fail CI. The zone invariant can be tested only through SQL and HTTP. No runtime defect.",
+      "evidence": [
+        "Mutant with 'import sqlalchemy' in events_service/publication.py: tests/test_architecture.py -> 1 passed.",
+        "Mutant with 'import sqlalchemy' in ticketing_service/no_sales_close.py: tests/test_architecture.py -> 1 passed.",
+        "Re-review 7bc4e17: unchanged by design (h5-review-conditions design.md Non-Goals). services/ticketing/tests/test_architecture.py still checks only domain.py, application.py, inventory.py, purchase.py, purchase_application.py; services/events/tests/test_architecture.py checks domain.py, application.py, drafts.py; insert_zone remains in zone_configuration_http.py. Tracked as follow-up issue #114 (open).",
+        "Follow-up 478523c: still open by design; insert_zone remains in zone_configuration_http.py and both test_architecture.py module lists are unchanged; #114 open."
+      ],
+      "origins": [
+        "docs/ADR-0005-microservices-hexagonal.md",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": ""
+    },
+    {
+      "id": "H5-OPENSPEC-CHANGE-INVALID",
+      "category": "process-spec",
+      "severity": "low",
+      "state": "resolved",
+      "location": "openspec/changes/h5-gateway-stage-i-cutover/specs/gateway-stage-i/spec.md; .github/workflows/ci.yml:15-28",
+      "trigger": "npx --yes @fission-ai/openspec@2.1.1 validate h5-gateway-stage-i-cutover --strict",
+      "impact": "The H5 change fails strict validation and CI does not validate it. Archiving would not carry the H5 requirements into the main specs, which blocks the archive step the decision record asks for (assignment deliverable: 'Changes archivados con specs, design y tasks').",
+      "evidence": [
+        "Exit 1: 'No delta sections found' and 'Change must have at least one delta'; 5 warnings that the requirements are not carried into the main spec by archive.",
+        "The CI openspec job validates 14 named changes and h5-gateway-stage-i-cutover is not among them.",
+        "Re-review 7bc4e17 (includes #110 head ddaa1e1): openspec 2.3.0 'openspec validate --all --strict --no-interactive' -> Totals: 25 passed, 0 failed, including change/h5-gateway-stage-i-cutover and change/h5-review-conditions (artifacts/openspec-validate.txt).",
+        "Re-review CI job 145234415589 (run 47388276636, openspec): npx @fission-ai/openspec@2.1.1 validate --all --strict -> 25 passed, 0 failed, change/h5-gateway-stage-i-cutover listed.",
+        "PR #110 is still OPEN (mergedAt null, head ddaa1e1); the fix reaches main only when #110 (or #115, which contains it) merges.",
+        "Follow-up 478523c: openspec 2.3.0 validate --all --strict -> 25 passed, 0 failed (artifacts-478523c/openspec-validate.txt); CI openspec job 145243566477 -> 25 passed (strict) and 22 passed (archived). PR #110 still OPEN, not merged."
+      ],
+      "origins": [
+        "openspec/changes/h5-gateway-stage-i-cutover",
+        "critic re-review 2026-12-04 at 7bc4e17 (PR #115)",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": "Resolved in the reviewed revision (fix from #110, included in 7bc4e17): the H5 change validates strictly locally and in CI, and CI validates all changes. Merge order is recorded as an acceptance condition, not as an open defect. Re-verified at 478523c (see follow-up evidence)."
+    },
+    {
+      "id": "F-QA-01",
+      "category": "api-contract",
+      "severity": "low",
+      "state": "resolved",
+      "location": "services/ticketing/ticketing_service/purchase_admission.py:98-99; services/ticketing/ticketing_service/purchase_http.py:119-120; services/ticketing/ticketing_service/customer_tickets_http.py:114-115",
+      "trigger": "Authorization: Bearer forged.jwt.value (or a revoked/expired session) on POST /api/v1/orders or GET /api/v1/me/tickets through the H5 Gateway",
+      "impact": "Expected 401 per docs/API-ETAPA-I.md:170 (absent/invalid/expired bearer -> 401, client should re-authenticate) and as Identity/Events return for the same token; observed 403 'Invalid or revoked Identity session'. Clients following the Stage I contract show access-denied instead of prompting re-login on the customer purchase endpoints; inconsistent status semantics across services behind one Gateway. No data or security harm. The smoke accepts {401,403} (h5_gateway_smoke.py:263) and docs/H5-CUSTOMER-TICKETS.md:10 documents 403, contradicting API-ETAPA-I.md.",
+      "evidence": [
+        "qa-artifacts/forged-bearer-matrix.log: /auth/me 401, /owner/events 401, POST /events 401, GET /me/tickets 403, POST /orders 403",
+        "qa-artifacts/step16-boundary.log: 'FAIL forged bearer GET /me/tickets -> 403 expected [401]'",
+        "docs/API-ETAPA-I.md:170 '401 | Login invalido o Bearer ausente/invalido/vencido'",
+        "Re-review: same defect as H5-TKT-AUTH-401-MAPPED-403; see that finding's new evidence (artifacts/repro-f002-f003.log: forged/revoked bearer -> 401 with WWW-Authenticate: Bearer on /api/v1/orders, /api/v1/events/{id}/orders and /api/v1/me/tickets; docs/H5-CUSTOMER-TICKETS.md:10 now documents 401).",
+        "Follow-up 478523c: still resolved; see H5-TKT-AUTH-401-MAPPED-403 follow-up evidence."
+      ],
+      "origins": [
+        "qa boundary probe through H5 Gateway (qa-tools/boundary.py, qa-tools/forged.py)",
+        "critic re-review 2026-12-04 at 7bc4e17 (PR #115)",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": "Resolved at 7bc4e17 together with H5-TKT-AUTH-401-MAPPED-403. Re-verified at 478523c (see follow-up evidence)."
+    },
+    {
+      "id": "F-QA-02",
+      "category": "observability",
+      "severity": "low",
+      "state": "resolved",
+      "location": "services/ticketing/ticketing_service/purchase_http.py:112 (admission.public_event called without request id); services/ticketing/ticketing_service/purchase_admission.py:110 (public_event sends no X-Request-ID)",
+      "trigger": "POST /api/v1/orders through the Gateway (request id f7fb58dca257a6ff1b419255597edac6)",
+      "impact": "Expected all hops of one purchase under one request id in the bitacora; observed the id in Gateway, Identity and Ticketing but the Events admission lookup logged under fresh id b770d99956ab4093ad5f4b73d01c534a 4 ms earlier. The audit trail cannot join the Events hop of the core transaction to its request; diagnosing an 'Event is not available' rejection requires timestamp matching. Documented by the team in docs/H5-HTTP-AUDIT-OBSERVABILITY.md.",
+      "evidence": [
+        "qa-artifacts/purchase-correlation.log",
+        "qa-artifacts/correlation-records.log (publication correlation does work across 4 processes)",
+        "Re-review: same defect as H5-TKT-REQUEST-ID-EVENTS-HOP; see that finding's new evidence (artifacts/repro-f002-f003.log; CI job 145234415165 purchase correlation PASS in h3-events). docs/H5-HTTP-AUDIT-OBSERVABILITY.md updated.",
+        "Follow-up 478523c: still resolved; see H5-TKT-REQUEST-ID-EVENTS-HOP follow-up evidence."
+      ],
+      "origins": [
+        "qa log inspection of disposable h5-qa-review containers after boundary probes",
+        "critic re-review 2026-12-04 at 7bc4e17 (PR #115)",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": "Resolved at 7bc4e17 together with H5-TKT-REQUEST-ID-EVENTS-HOP. Re-verified at 478523c (see follow-up evidence)."
+    },
+    {
+      "id": "F-QA-03",
+      "category": "test-coverage",
+      "severity": "low",
+      "state": "resolved",
+      "location": "scripts/h5_react_browser_uat.py:126-128; services/ticketing/h5_gateway_smoke.py:103-110",
+      "trigger": "A regression in the React role form wiring (frontend/src/CoreWorkspace.tsx:290) or Gateway role-update path that leaves the role unchanged",
+      "impact": "Expected the H5 CI job to fail; observed that the browser UAT only asserts the 'Asignacion de rol' heading and the smoke performs a no-op customer->customer change, so both would still pass. Identity HTTP tests (test_identity_http.py:253) cover persistence, so the uncovered part is the UI/Gateway end-to-end administrator operation. The only UI evidence of a real role change is this QA run's extra check.",
+      "evidence": [
+        "scripts/h5_react_browser_uat.py:128 expect heading 'Asignacion de rol' only",
+        "services/ticketing/h5_gateway_smoke.py:103-110 role 'customer' -> 'customer'",
+        "qa-artifacts/step18-browser-admin-role.log: real UI change customer->event_owner verified via /auth/me (PASS)",
+        "Re-review 7bc4e17: h5_gateway_smoke.py registers a disposable account, checks 403 on /api/v1/owner/events, promotes it to event_owner as administrator, checks /api/v1/auth/me role event_owner and 200 on /api/v1/owner/events, restores customer and re-checks /auth/me and 403.",
+        "Re-review 7bc4e17: scripts/h5_react_browser_uat.py registers a disposable account, the administrator fills 'UUID de otro usuario', selects event_owner in 'Nuevo rol', clicks 'Cambiar rol', waits for 'Rol de <probe> actualizado a event_owner.', then logs in as the probe and asserts /api/v1/auth/me role == event_owner.",
+        "Re-review CI job 145234415165: 'PASS: administrator role change observed through Identity and Events' (smoke) and 'PASS: administrator changed a role in the UI and Identity reports the new role' (Chromium UAT).",
+        "Follow-up 478523c: full Ticketing suite 128 passed, ruff/mypy clean (artifacts-478523c/full-suite.log); CI run 47390873719 on 478523c (merge 723d2c0 into ca40c92) success 12/12; h5-gateway-stage-i job 145243566786 -> 'PASS: administrator role change observed through Identity and Events' and 'PASS: administrator changed a role in the UI and Identity reports the new role'."
+      ],
+      "origins": [
+        "qa test-adequacy review of CI journeys",
+        "critic re-review 2026-12-04 at 7bc4e17 (PR #115)",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": "Resolved at 7bc4e17: both CI journeys now perform and independently verify a real role change; a broken role form or role-update path would fail the /auth/me assertions. Re-verified at 478523c (see follow-up evidence)."
+    },
+    {
+      "id": "H5-TKT-ZONE-401-NO-CHALLENGE",
+      "category": "contract",
+      "severity": "low",
+      "state": "resolved",
+      "location": "services/ticketing/ticketing_service/zone_configuration_http.py:231 (missing bearer) and :106-107 (Events 401/403 re-raised with NO_STORE only); spec text openspec/changes/h5-review-conditions/specs/remote-identity/spec.md:4",
+      "trigger": "POST /api/v1/events/{event_id}/zones (a browser-facing Ticketing route behind the H5 Gateway) with no Authorization header, or with a bearer that Events rejects with 401.",
+      "impact": "Expected: 401 with WWW-Authenticate: Bearer, per docs/API-ETAPA-I.md:170 and the new MODIFIED requirement 'Ticketing's public endpoints SHALL answer 401 with a WWW-Authenticate: Bearer challenge when the bearer is missing or Identity rejects it'. Observed: 401 without WWW-Authenticate. Status code is right and the React client keys on status (coreApi.ts:43), so no user-visible or security harm; but archiving h5-review-conditions would record a SHALL that one Ticketing public endpoint does not meet. Pre-existing code; the mismatch is introduced by the broader spec wording in this change (its scenarios cover only purchase and ticket-list endpoints).",
+      "evidence": [
+        "artifacts/repro_zone_401.py on 7bc4e17: missing bearer -> 401 {'detail': 'Invalid or expired credentials'} WWW-Authenticate=None; Events answers 401 -> 401 {'detail': 'Access denied'} WWW-Authenticate=None (artifacts/repro-zone-401.log).",
+        "Identity (identity/adapters/http.py:73,79-80) and Events (events_service/commands.py:95,104,...) send WWW-Authenticate: Bearer on 401; Ticketing purchase/ticket routes now do too (purchase_http.py:36).",
+        "CI h5-gateway-stage-i OpenAPI check: 'PASS: POST /api/v1/events/{event_id}/zones owned by h4-ticketing' (one of the 12 React operations).",
+        "Follow-up 478523c (commit 3a4d480): zone_configuration_http.py adds UNAUTHENTICATED = {**NO_STORE, WWW-Authenticate: Bearer}; missing bearer (:235) and Events 401 (:108-109) now raise 401 'Invalid or expired credentials' with it; Events 403 (:110-111) stays 403 'Access denied' with NO_STORE.",
+        "Follow-up: artifacts/repro_zone_401.py on 478523c -> missing bearer 401 WWW-Authenticate='Bearer'; Events-rejected bearer 401 WWW-Authenticate='Bearer' (artifacts-478523c/repro-zone-401.log).",
+        "Follow-up: artifacts-478523c/repro_zone_403_nowrite.py (real PostgreSQL session) -> Events 401 -> 401 with challenge; Events 403 -> 403 without challenge; (zones, sale_gates) counts unchanged (12, 14) -> (12, 14).",
+        "Follow-up regression mutants, full Ticketing suite each (artifacts-478523c/zone-challenge-mutants.txt): missing-bearer 401 without challenge -> 1 failed; Events 401 without challenge -> 1 failed; Events 403 with challenge -> 1 failed (tests/test_zone_configuration_http.py).",
+        "Follow-up 478523c: full Ticketing suite 128 passed, ruff/mypy clean (artifacts-478523c/full-suite.log); CI run 47390873719 on 478523c (merge 723d2c0 into ca40c92) success 12/12."
+      ],
+      "origins": [
+        "critic re-review 2026-12-04 at 7bc4e17 (PR #115)",
+        "critic follow-up 2026-12-04 at 478523c (PR #115)"
+      ],
+      "resolution": "Resolved at 478523c by 3a4d480: POST /api/v1/events/{id}/zones now answers 401 with WWW-Authenticate: Bearer for a missing bearer and for a bearer Events rejects, and keeps 403 without a challenge for an authenticated non-owner; no write on either rejection. Verified by reproduction, three regression mutants killed by the new tests, and green CI run 47390873719. The remote-identity SHALL now holds for every bearer-protected public Ticketing route."
+    }
+  ],
+  "limitations": [
+    "README.md (two places) and docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md ('OpenSpec H5 archive: archived in #115 ...', checklist item) already state that h5-gateway-stage-i-cutover and microservices-hexagonal-migration are archived, but at 478523c both changes are still under openspec/changes/ and the README link openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/tasks.md does not resolve. The coordinator says the archive (task 7.1) follows in the same PR; recorded as a pre-merge condition, not as a product defect.",
+    "PR #110 is still OPEN (mergedAt null); condition 1 (merge #110 before or with #115, green CI on main) is pending.",
+    "Did not start the H5 compose stack; smoke, correlation, Chromium UAT and restart/restore steps for 478523c come from CI job 145243566786.",
+    "Events and Identity suites not re-run locally (no change there since 7bc4e17); their CI jobs in run 47390873719 are green.",
+    "Did not read or verify the QA re-review files copied into docs/evidencias/2026-12-04-h5-agent-rereview/ (qa.json, qa-review.md, qa-artifacts/) or the README's statements about QA.",
+    "The repository copy of critic-artifacts omits the CI job logs and issue bodies (reproducible via gh); every other artifact file is byte-identical.",
+    "Lock-probe robustness notes from the 7bc4e17 review (any ungranted lock accepted; theoretical 10 s budgets) still apply unchanged."
+  ],
+  "reviewed_revision": "478523cc713ba45a19acfd285b6dc598535c5752 (fix/h5-review-conditions, PR #115 head); git tree 4a58ff82f44aae5111a73312fa4180e534a0ce81; git archive snapshot matched 609/609 tracked blob hashes; sha256 of the git ls-tree blob listing = 96336488771a1b083f39c2efecdb7e8a0aabb0e7a4a7f99aa3f3481ede22713e; delta since previous review: 7bc4e17..478523c (3a4d480 code+tests, 478523c docs/evidence/tasks)",
+  "evidence": [
+    "git archive 7bc4e17 | tar -x; git hash-object over 519 tracked files -> 0 mismatches (before and after test runs)",
+    "uv venv --python 3.12 (3.12.13); uv pip install -e services/ticketing[dev] -> opentelemetry-api 1.45.3, fastapi 0.165.1, starlette 1.10.0, sqlalchemy 2.1.9, psycopg 3.3.9, pytest 9.2.0, ruff 0.17.6, mypy 1.20.2",
+    "docker run rerev-critic-pg postgres:16-alpine (sha256:721873c3...) -> PostgreSQL 16.15 on 127.0.0.1:55491; TEST_POSTGRES_URL=DATABASE_URL",
+    "services/ticketing: ruff check . -> All checks passed (exit 0); mypy ticketing_service -> no issues in 21 files (exit 0); pytest -q -rs -> 126 passed, no skips (artifacts/full-suite-real.log)",
+    "artifacts/run_mutants.sh N=10 -> real 10/10 pass x3 tests; gate mutant 0/10 on both purchase race tests, 10/10 on zone test; zone mutant 0/10 on zone test, 10/10 on both purchase tests (artifacts/mutant-runs-10x.txt); 30/30 failures at tests/lock_wait.py:66 'returned without ever waiting' (artifacts/mutant-failure-logs/)",
+    "instrumented lock_wait copy, 3 runs of both race files -> 8 passed each; competitor ungranted lock = transactionid ShareLock, pg_blocking_pids = holder PID (artifacts/diag-locks.txt)",
+    "artifacts/stress_real.sh: 24 CPU busy loops + 4 parallel workers x 10 runs of the 3 race tests on the real code -> 40/40 runs passed (artifacts/stress-real.txt)",
+    "python artifacts/repro_f002_f003.py (real app + PostgreSQL, mocked outbound transports) -> RESULT OK, 17 PASS: 401+WWW-Authenticate for rejected bearer and 403 without it for non-customer on 3 endpoints, no writes, correlation forwarded to Identity and Events (safe and unsafe IDs), inventory and zone hops (artifacts/repro-f002-f003.log)",
+    "7 regression mutants of the F-002/F-003 code, full Ticketing suite each -> 2, 4, 2, 6, 1, 1, 1 failures; none survived (artifacts/f002-f003-mutants.txt)",
+    "python artifacts/repro_zone_401.py -> POST /api/v1/events/{id}/zones: missing bearer 401 without WWW-Authenticate; Events-rejected bearer 401 'Access denied' without WWW-Authenticate (artifacts/repro-zone-401.log)",
+    "openspec validate --all --strict --no-interactive (CLI 2.3.0) from the snapshot -> Totals: 25 passed, 0 failed (artifacts/openspec-validate.txt)",
+    "gh run view 47388276636 -> pull_request on 7bc4e17, conclusion success, 12/12 jobs success (h5-gateway-stage-i, events, identity-contract, identity, h4-three-service-live, openspec, h3-identity-events-contract, db-backup-restore, ticketing, docker, backend, frontend)",
+    "gh api actions/jobs/145234415165/logs (h5-gateway-stage-i) -> checkout 5677bfa 'Merge 7bc4e17 into ca40c92'; smoke PASS lines incl. role change and revoked-token 401; H5_PURCHASE_TRACE_ID=b5afa4406643a41cf9c8c7a67fab897c; verify_h5_correlation PASS for publish and purchase in h5-gateway, h3-identity, h3-events, h4-ticketing; Chromium UAT 'administrator changed a role in the UI and Identity reports the new role' (artifacts/ci-h5-gateway-stage-i.log)",
+    "gh api actions/jobs/145234415621/logs (ticketing) -> ruff ok, mypy ok, 126 passed; opentelemetry-api 1.45.3 resolved (artifacts/ci-ticketing.log)",
+    "gh issue view 66/112/114 -> #66 comment records the moved runbook/rollback SHALL; #112 lists the conditions; #114 tracks F-004 (artifacts/issue-*.txt); gh pr view 110 -> OPEN, head ddaa1e1; gh pr view 115 -> OPEN draft, base main, head 7bc4e17",
+    "git diff ddaa1e1..7bc4e17 -- openspec/changes/h5-gateway-stage-i-cutover -> runbook clause removed from spec.md, deferral bullet added to tasks.md, two new scenarios (purchase correlation, administrator role change)",
+    "artifacts directory: /tmp/claude-1000/s/932520922685/scratchpad/rereview-critic/artifacts/; report: /tmp/claude-1000/s/932520922685/scratchpad/rereview-critic/technical-review.md",
+    "Follow-up: git archive 478523c | tar -x; git hash-object over 609 tracked files -> 0 mismatches",
+    "Follow-up: git diff 7bc4e17..478523c -- services/ -> only zone_configuration_http.py (+UNAUTHENTICATED, 401 challenge on missing bearer and Events 401, Events 403 unchanged) and tests/test_zone_configuration_http.py (+missing-bearer header assertion, +parametrized 401/403 verifier test) (artifacts-478523c/code-diff.txt)",
+    "Follow-up: uv venv 3.12 + install -e services/ticketing[dev] -> opentelemetry-api 1.45.3, fastapi 0.165.1; PostgreSQL 16.15 container rerev-critic-pg",
+    "Follow-up: ruff check . -> exit 0; mypy ticketing_service -> exit 0; pytest -q -rs -> 128 passed, no skips (artifacts-478523c/full-suite.log)",
+    "Follow-up: repro_zone_401.py -> both 401s carry WWW-Authenticate: Bearer; repro_zone_403_nowrite.py -> 401 with challenge, 403 without, no zone/gate rows written; repro_f002_f003.py -> RESULT OK 17 PASS",
+    "Follow-up: zone challenge mutants Z-a/Z-b/Z-c -> 1 failed each (artifacts-478523c/zone-challenge-mutants.txt); lock mutants 5x -> gate 2 failed, zone 1 failed every run, real 3 passed every run (artifacts-478523c/race-mutants-5x.txt)",
+    "Follow-up: openspec validate --all --strict (2.3.0) -> 25 passed, 0 failed",
+    "Follow-up: gh run watch 47390873719 -> success; 12/12 jobs success (frontend, openspec, db-backup-restore, docker, h5-gateway-stage-i, h4-three-service-live, backend, identity, ticketing, h3-identity-events-contract, events, identity-contract); ticketing job 128 passed; h5 job purchase correlation and role-change PASS lines (artifacts-478523c/ci-*.log)",
+    "Follow-up: cmp docs/evidencias/2026-12-04-h5-agent-rereview/{technical-review.md,critic.json} vs scratch originals -> identical (sha256 c3f5b91c..., 8f4583b6...); critic-artifacts/: 0 differing files, CI logs and issue bodies not copied",
+    "Follow-up: git diff 7bc4e17..478523c -- docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md -> row 1 names only the HTML 504 as known deviation and records the 403 fix; row 2 records the condition met (#66); technical row quotes ACCEPT BOUNDED H5 WITH CONDITIONS and the four conditions accurately; production cutover NO-GO kept",
+    "Follow-up: test -e openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/tasks.md at 478523c -> missing (README link broken until task 7.1); gh pr view 110 -> OPEN; gh pr view 115 -> OPEN draft, head 478523c",
+    "Follow-up report: /tmp/claude-1000/s/932520922685/scratchpad/rereview-critic/technical-review-478523c.md; artifacts: /tmp/claude-1000/s/932520922685/scratchpad/rereview-critic/artifacts-478523c/"
+  ]
+}

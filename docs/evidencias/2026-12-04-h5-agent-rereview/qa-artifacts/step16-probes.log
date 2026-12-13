@@ -1,0 +1,44 @@
+PASS F-QA-01 precondition: fresh customer token works before logout | observed: 200 | expected: 200
+PASS F-QA-01 precondition: logout revokes session | observed: 204 | expected: 204
+PASS F-QA-01 reference: Identity /auth/me with revoked token | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 invalid bearer POST /api/v1/orders | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 invalid bearer POST /api/v1/events/{id}/orders | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 invalid bearer GET /api/v1/me/tickets | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 revoked bearer POST /api/v1/orders | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 revoked bearer POST /api/v1/events/{id}/orders | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 revoked bearer GET /api/v1/me/tickets | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 absent bearer POST /api/v1/orders | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 absent bearer POST /api/v1/events/{id}/orders | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 absent bearer GET /api/v1/me/tickets | observed: [401, 'Bearer'] | expected: [401, 'Bearer']
+PASS F-QA-01 authenticated event_owner POST /api/v1/orders | observed: [403, None] | expected: [403, None]
+PASS F-QA-01 authenticated event_owner POST /api/v1/events/{id}/orders | observed: [403, None] | expected: [403, None]
+PASS F-QA-01 authenticated event_owner GET /api/v1/me/tickets | observed: [403, None] | expected: [403, None]
+PASS F-QA-01 authenticated administrator POST /api/v1/orders | observed: [403, None] | expected: [403, None]
+PASS F-QA-01 authenticated administrator POST /api/v1/events/{id}/orders | observed: [403, None] | expected: [403, None]
+PASS F-QA-01 authenticated administrator GET /api/v1/me/tickets | observed: [403, None] | expected: [403, None]
+PASS F-QA-01 no stock change from rejected/forbidden calls | observed: {'before': 5, 'after': 5} | expected: equal
+PASS F-QA-01 no order/ticket rows from rejected/forbidden calls | observed: {'before': {'orders': 2, 'tickets': 2, 'order_items': 2}, 'after': {'orders': 2, 'tickets': 2, 'order_items': 2}} | expected: equal
+PASS F-QA-01 sanity: valid customer buys via /orders and /events/{id}/orders | observed: [201, 201] | expected: [201, 201]
+PASS F-QA-02 gateway purchase (own X-Request-ID) -> 201 with returned id | observed: {'sent': 'qa-own-a15d46ece57c4690', 'status': 201, 'returned': 'b0d106a7546f2d9be1b2dc350e2b1da4'} | expected: 201, returned id != sent
+PASS F-QA-02 gateway purchase (none X-Request-ID) -> 201 with returned id | observed: {'sent': None, 'status': 201, 'returned': 'ee68f5d78170708cd49e15139799c60e'} | expected: 201, returned id != sent
+PASS F-QA-02 gateway purchase (unsafe X-Request-ID) -> 201 with returned id | observed: {'sent': 'qa unsafe id with spaces', 'status': 201, 'returned': 'a739b7c9029dfbdcc49c68a691a908b1'} | expected: 201, returned id != sent
+PASS F-QA-03 fresh account starts as customer | observed: [200, 'customer'] | expected: [200, 'customer']
+PASS F-QA-03 customer denied owner route | observed: 403 | expected: 403
+PASS F-QA-03 customer cannot change roles | observed: 403 | expected: 403
+PASS F-QA-03 administrator PATCH role -> event_owner | observed: [200, 'event_owner'] | expected: [200, 'event_owner']
+PASS F-QA-03 /auth/me reports event_owner (same session) | observed: [200, 'event_owner'] | expected: [200, 'event_owner']
+PASS F-QA-03 promoted account reaches owner-only /owner/events | observed: 200 | expected: 200
+PASS F-QA-03 promoted account (now non-customer) purchase -> 403 | observed: 403 | expected: 403
+PASS REG 10 parallel same-key purchases -> one order | observed: {'statuses': [200, 200, 200, 200, 200, 200, 200, 200, 200, 201], 'distinct_orders': 1, 'available_after': 2} | expected: one 201, rest 200/409, 1 order, stock 3->2
+PASS REG stock now 1 | observed: 1 | expected: 1
+PASS REG 12 parallel buyers for last unit -> exactly one 201, no 5xx, stock 0 | observed: {'statuses': [201, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409], 'available_after': 0} | expected: 1x201, 11x409, 0
+PASS REG DB sold quantity equals capacity (no oversell) | observed: 3 | expected: 3
+PASS REG gateway blocks GET /api/v1/internal/auth/introspect | observed: 404 | expected: 404/503
+PASS REG gateway blocks GET /api/v1/internal/sales/availability | observed: 404 | expected: 404/503
+PASS REG gateway blocks POST /api/v1/internal/sales/gates/a035053d-91b6-46d4-89a8-12f2d1fcc0b0/commands | observed: 404 | expected: 404/503
+PASS REG gateway blocks GET /api/v1/auth/../internal/auth/introspect | observed: 404 | expected: 404/503
+PASS REG gateway blocks GET /api/v1/auth/%2e%2e/internal/auth/introspect | observed: 404 | expected: 404/503
+PASS REG gateway blocks GET /api/v1//internal/auth/introspect | observed: 404 | expected: 404/503
+PASS REG gateway blocks GET /api/v1/%69nternal/auth/introspect | observed: 404 | expected: 404/503
+TOTAL 42 FAILED 0
+exit=0
