@@ -75,8 +75,6 @@ from recommendations_service.domain.embedding import (
 )
 from recommendations_service.domain.profile import Purchase, purchase_weights, weighted_centroid
 from recommendations_service.domain.ranking import (
-    MMR_POOL,
-    SCORE_DECIMALS,
     DenseSignal,
     Recommendation,
     Strategy,
@@ -506,9 +504,11 @@ class RecommendForCustomer:
         if not parts:
             return None, "ok"
         scores = {i: sum(values) / len(values) for i, values in parts.items()}
-        top = sorted(scores, key=lambda i: (-round(scores[i], SCORE_DECIMALS), i))[:MMR_POOL]
-        top_keys = [keys[i] for i in top]
-        loaded = _store_call(lambda: self._store.vectors(model, top_keys))
+        # The MMR pool is the top 30 by FUSED score, not by dense score: an event that enters
+        # through the lexical or popularity ranking needs its vector too, or MMR would mix dense
+        # and lexical similarity inside one request. So every candidate with a vector is loaded
+        # (at most 500 rows, one query).
+        loaded = _store_call(lambda: self._store.vectors(model, candidate_keys))
         vectors = {**history, **{k.event_id: list(v) for k, v in loaded.items()}}
         return DenseSignal(scores=scores, vectors=vectors), "ok"
 
