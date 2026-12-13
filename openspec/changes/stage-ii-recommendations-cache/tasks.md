@@ -77,13 +77,13 @@
 
 ## 7. Composition, demo data, smoke and CI (required)
 
-- [ ] 7.1 Add to `docker-compose.h5-gateway-preview.yml`:
+- [x] 7.1 Add to `docker-compose.h5-gateway-preview.yml`:
   - `h5-recommendations-db`, `h5-redis`, `h5-recommendations` and `h5-recommendations-smoke`;
   - the signals settings for `h4-ticketing`;
   - the Gateway's dependency on Recommendations;
   - the `H5_SIGNALS_TOKEN` secret.
 
-  Verify that `docker compose … config` resolves and that the stack comes up healthy with the H5 guide's commands, extended with the new services.
+  Verify that `docker compose … config` resolves and that the stack comes up healthy with the H5 guide's commands, extended with the new services. Evidence: [compose and bring-up](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md), [smoke service](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md), [guide commands on a fresh stack](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md). Caveat: the Gateway has no healthcheck of its own (it is `running`, the other nine services report `healthy`); nothing here uses Ollama.
 - [ ] 7.2 Add `docker-compose.h5-ollama.yml` (external model volume and `H5_OLLAMA_VOLUME`/`H5_OLLAMA_MOUNT_MODE`) and `docker-compose.h5-ollama-gpu.yml` (NVIDIA device reservation). Verify that `config` resolves with and without the GPU file, and that with `H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro` the `reindex` embeds every seeded event.
 - [x] 7.3 Write the synthetic demo dataset and its seed under `services/recommendations/demo/` (design D13), which creates and publishes events, zones and purchases through the Gateway only. Verify that the seed runs against the local stack and that each of the three customers gets a different top 3. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.3-demo-seed.md). Caveat: the semantic (Ollama) side of the per-persona top 3 is not measured; lexical + popularity only (see the evidence).
 - [ ] 7.4 Write `h5_recommendations_smoke.py`, which runs inside a container against the Gateway. It covers:
@@ -120,7 +120,7 @@
 
 ## 9. Evidence, reviews and delivery (required)
 
-- [ ] 9.1 Write the evidence README in English: the method, each run with its command, and the actual results (test counts, smoke and fault logs, the cache header transcript, the spike). State that the demo data is synthetic. Verify that `grep` finds no tokens, passwords or API keys in the folder.
+- [x] 9.1 Write the evidence README in English: the method, each run with its command, and the actual results (test counts, smoke and fault logs, the cache header transcript, the spike). State that the demo data is synthetic. Verify that `grep` finds no tokens, passwords or API keys in the folder. Evidence: [README](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/README.md). Caveat: the spike section is PENDING (task 2.1), and the PR and CI run links are filled in after the PR exists.
 - [ ] 9.2 Open the PR against `main`, stacked on #115, with the rollback plan and the evidence links. Verify that CI is green and record the run link.
 - [ ] 9.3 Run the orq-lite `critic` and `qa` reviews in two independent agents on the PR head. Each receives the code and the specs, not this change's conclusions. Record the reviewer, model and role as in `docs/evidencias/2026-12-04-h5-agent-review/`. Fix each finding, or file an issue for it after showing the draft to the user. Verify that both result files pass `orq-lite flow check-result`.
 - [x] 9.4 Write `docs/ETAPA-II-DEMO-GUIA.md` in Spanish: bring-up from scratch, the new secret, the optional Ollama overlays, the seed and warm-up, and a demo script for recommendations and for every cache layer. Verify by running its commands exactly as written on a fresh stack. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md). Caveat: everything that needs Ollama or a model (overlays, read-only mount, reindex with a model, recommendation-list HIT) is documented but not verified; the user's own `~/.h5-demo.env` step was emulated with process-only variables.
@@ -134,6 +134,17 @@
   - then implement a `ChatPort` with `gemma4:e4b` that may cite only retrieved event ids and has a validated fallback.
 
   Verify with its own spec scenarios and a local run.
+
+## Descoped / deferred
+
+Nothing below was dropped silently. Each item stays unticked above and is listed here with its reason.
+
+- **2.1 Embedding spike:** deferred. It needs the user's approval to mount the existing `ollama` Docker volume read-only (`H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro`) and then to run the real model. Until then the embedding adapter is verified against a fake and a throwaway stub server only, and the semantic ranking quality is not measured.
+- **7.2 (live `reindex` clause):** deferred for the same reason. `config` resolves with and without the GPU overlay; embedding every seeded event with the local model has not run.
+- **7.4 (with-Ollama run):** deferred for the same reason. The smoke passes without a model (48 checks) and with a stub provider (50 checks); the run with `H5_EXPECT_SEMANTIC=ok` against real Ollama must print `H5_RECOMMENDATIONS_HIT_OBSERVED=true` and is still owed.
+- **7.7 (green run and its link):** deferred until the branch is pushed and the PR is open. The CI jobs were only simulated locally (see the 7.7 evidence).
+- **9.2, 9.3:** deferred until the PR exists (the PR, its CI link and the orq-lite `critic` and `qa` reviews on the PR head).
+- **10.1 (hit-rate@5 evaluation) and 10.2 (conversational side panel):** could tier, not started. The required and should groups took the available time.
 
 ## Workflow follow-up
 
