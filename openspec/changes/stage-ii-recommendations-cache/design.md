@@ -157,7 +157,7 @@ Each request has a 3 s timeout and at most 64 texts. A failure or timeout makes 
 - documents: `title: {name} | text: {venue}. {description}`;
 - preference queries: `task: search result | query: {text}`.
 
-The adapter shipped before task 2.1. Task 2.1 ran on 2026-12-13 (evidence: `spike-embeddings.md`): `embeddinggemma:300m` returns 768 dimensions and ranks the related events above every unrelated one for three Spanish queries on synthetic data, on CPU and GPU, so the default stays. The alternative `embeddinggemma-2:270m` could not be run there (MLX runtime missing) and has 512 dimensions, which the `vector(768)` store would not accept without a migration. The pinned image `ollama/ollama:0.40.5` did not find `embeddinggemma:300m` in the shared `ollama` volume (`ollama/ollama:0.32.5` did), which is an open decision on the overlay's image pin. The `openai-compatible` adapter has been run against Ollama and stub endpoints, never against OpenAI. The chosen model id is configuration, so the check changes no spec.
+The adapter shipped before task 2.1. Task 2.1 ran on 2026-12-13 (evidence: `spike-embeddings.md`): `embeddinggemma:300m` returns 768 dimensions and ranks the related events above every unrelated one for three Spanish queries on synthetic data, on CPU and GPU, so the default stays. The alternative `embeddinggemma-2:270m` could not be run there (MLX runtime missing) and has 512 dimensions, which the `vector(768)` store would not accept without a migration. The originally pinned image `ollama/ollama:0.40.5` did not find `embeddinggemma:300m` in the shared `ollama` volume and `ollama/ollama:0.32.5` did, so the overlay's image is now `${H5_OLLAMA_IMAGE:-ollama/ollama:0.32.5}`. The `openai-compatible` adapter has been run against Ollama and stub endpoints, never against OpenAI. The chosen model id is configuration, so the check changes no spec.
 
 **Dimensions.** The store is `vector(768)` and the adapter sends no `dimensions` parameter. An OpenAI-compatible provider must return 768-dimensional vectors; otherwise the semantic signal is always `unavailable`.
 
@@ -271,7 +271,7 @@ The catalog and detail handlers serialize the response deterministically (sorted
 
   The Gateway now `depends_on` Recommendations. NGINX resolves its upstream hostnames when it starts, so the service must be part of the base H5 stack, not of an extra overlay. The existing `F=(…)` file list in the guide and in CI stays the same.
 - **The new secret** `H5_SIGNALS_TOKEN` is generated like `H4_SALES_TOKEN`. The guide appends it to an existing `~/.h5-demo.env` if it is missing.
-- **`docker-compose.h5-ollama.yml`** is optional and local only. It adds `h5-ollama` (`ollama/ollama:0.40.5`, `OLLAMA_NOPRUNE=1`) and points Recommendations at it.
+- **`docker-compose.h5-ollama.yml`** is optional and local only. It adds `h5-ollama` (`${H5_OLLAMA_IMAGE:-ollama/ollama:0.32.5}`, the version verified against the shared volume; `OLLAMA_NOPRUNE=1`) and points Recommendations at it.
   - The model volume is declared `external: true` with `name: ${H5_OLLAMA_VOLUME:-h5-ollama-models}`, so Compose never creates or removes it, `down -v` included.
   - The mount mode is `${H5_OLLAMA_MOUNT_MODE:-rw}`. On this machine it is `H5_OLLAMA_VOLUME=ollama` and `H5_OLLAMA_MOUNT_MODE=ro`, which reuses the downloaded models without writing to the other project's volume.
   - Teammates create `h5-ollama-models` and pull `embeddinggemma` into it (about 600 MB).

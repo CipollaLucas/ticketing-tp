@@ -6,11 +6,12 @@ Date: 2026-12-13. Branch `feat/stage-ii-recommendations-cache`. Compose project 
 **Result in one paragraph.** `embeddinggemma:300m` (768 dimensions) separates related from unrelated texts clearly in
 Spanish: for each of three queries the related events rank above every unrelated event, with a cosine margin of
 +0.236, +0.266 and +0.115. It runs on CPU (cold first call 1.7 s, warm 0.3 s per text) and on the RTX 2070 (warm
-0.3 s per text, but a 26 s cold start). The default stays `embeddinggemma:300m`. Three findings change what the
-task text assumed and are left for a decision (details below): the pinned image `ollama/ollama:0.40.5` cannot serve
-`embeddinggemma:300m` from the shared `ollama` volume (it reports the model as not found), the run was therefore
-done with `ollama/ollama:0.32.5` on the same volume, and `embeddinggemma-2:270m` could not be run at all on this
-machine (it needs the MLX runtime, which the Linux images do not ship) and has 512 dimensions, not 768.
+0.3 s per text, but a 26 s cold start). The default stays `embeddinggemma:300m`. Two findings differ from what the
+task text assumed (details below): the image `ollama/ollama:0.40.5` (the original pin) cannot serve `embeddinggemma:300m`
+from the shared `ollama` volume (it reports the model as not found), so the spike ran on `ollama/ollama:0.32.5` on the same
+volume, which is now the overlay's default (`${H5_OLLAMA_IMAGE:-ollama/ollama:0.32.5}`); and `embeddinggemma-2:270m` was
+attempted but could not be run on this machine (it needs the MLX runtime, which the Linux images do not ship) and has 512
+dimensions, not 768, so it is not a drop-in.
 
 ## Authorization and what was mounted
 
@@ -34,7 +35,7 @@ process (never written to a file or printed). `OLLAMA_NOPRUNE=1` comes from the 
 ```
 export H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro
 F=(-f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml -f docker-compose.h5-ollama.yml)
-dc up -d --no-deps --wait h5-ollama          # image ollama/ollama:0.40.5, as pinned by the overlay (CPU)
+dc up -d --no-deps --wait h5-ollama          # image ollama/ollama:0.40.5, the overlay's original pin (CPU)
 dc exec -T h5-ollama ollama list             # 17 models listed; embeddinggemma:300m is NOT among them
 ```
 
@@ -57,9 +58,10 @@ POST /v1/embeddings model=nomic-embed-text       -> 200, 768 dimensions (not use
 ```
 
 The local image `ollama/ollama:0.32.5` mounts the same volume read-only and lists and serves the model
-(`embeddinggemma:300m  85462619ee72  621 MB`). Because the repository must not change in this unit, the image was
+(`embeddinggemma:300m  85462619ee72  621 MB`). The spike ran before the overlay was fixed, so the image was
 swapped through a Compose override file kept **outside the repo** (`ollama-0325.yml`, only `image: ollama/ollama:0.32.5`),
-as one more `-f` after the overlay. Everything below ran on 0.32.5.
+as one more `-f` after the overlay. Everything below ran on 0.32.5. The overlay was changed afterwards to use that
+version by default, and the live stack was run again without any override (see `7.1-7.2-compose.md`).
 
 ```
 F=(... -f docker-compose.h5-ollama.yml -f <scratchpad>/ollama-0325.yml)                                  # CPU
@@ -182,18 +184,17 @@ evaluation (task 10.1) is still not done.
 
 **Keep `embeddinggemma:300m` as the default** (`EMBEDDING_MODEL=embeddinggemma:300m`, 768 dimensions): it works, it
 fits the schema and it ranks the related events first. `embeddinggemma-2:270m` is not recommended: it did not run
-here and has 512 dimensions. No code or configuration was changed by this unit.
+here and has 512 dimensions.
 
-## Left for a decision (not changed here)
+## What was decided afterwards
 
-1. **The pinned image cannot use this machine's shared volume.** `docker-compose.h5-ollama.yml` pins
-   `ollama/ollama:0.40.5`, which reports `embeddinggemma:300m` of the `ollama` volume as not found. With the overlay as
-   committed, `H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro` makes `reindex` fail (provider unavailable). It works
-   with `ollama/ollama:0.32.5` on the same read-only volume. Options: pin 0.32.5 in the overlay (a one-line change, after
-   checking that teammates can pull the model with it), or keep 0.40.5 and let each teammate pull into their own
-   `h5-ollama-models` volume (the path the overlay already documents; not tried here because pulling needs approval).
-2. **Task 2.1 as written** names 0.40.5 and both models; it was satisfied for `embeddinggemma:300m` only, on 0.32.5. The
-   task stays unticked in `tasks.md` until that wording is accepted or amended.
+1. **The image pin was fixed in this change.** `docker-compose.h5-ollama.yml` now has
+   `image: ${H5_OLLAMA_IMAGE:-ollama/ollama:0.32.5}` (0.32.5 is the version verified against the shared volume; 0.40.5 could not read its
+   model manifests). Teammates using their own volume and a pull use the same default; `H5_OLLAMA_IMAGE` overrides it. With the repository
+   files only, `reindex` then embedded 24 of 24 events and the semantic smoke passed (`7.1-7.2-compose.md`, `7.4-smoke.md`).
+2. **Task 2.1** was amended to what happened: `embeddinggemma-2:270m` was attempted and is not runnable here (MLX runtime missing; 512
+   dimensions, not a drop-in), and `embeddinggemma:300m` was measured on CPU and GPU. Caveats: synthetic data, a small sample (10 texts,
+   3 queries), and a GPU cold start of 26 s, above the adapter's 3 s timeout.
 
 ## Appendix: raw output of the two runs (`embeddinggemma:300m`, Ollama 0.32.5)
 
