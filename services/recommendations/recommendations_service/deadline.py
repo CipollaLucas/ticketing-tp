@@ -13,6 +13,10 @@ port. The route is a plain `def` that FastAPI runs in a worker thread, which own
 context; the deadline of one request therefore never leaks into another. Outside a request (the
 warm-up, the reindex CLI) none is set and `cap` returns the timeout untouched.
 
+A call that is optional but runs before a required one (the purchases, which precede the catalog)
+passes `reserve` to `cap`: it may use only what is left minus that reserve, so a hung Ticketing
+leaves the catalog call time to run and the answer degrades (200) instead of failing (503).
+
 Not covered: a PostgreSQL statement that never returns (the engine bounds the connect, not the
 query) and a peer that sends one byte per second (httpx's read timeout is per read, not total).
 """
@@ -41,12 +45,18 @@ def remaining() -> float | None:
     return None if at is None else max(0.0, at - monotonic())
 
 
-def cap(timeout: float) -> float | None:
+def cap(timeout: float, reserve: float = 0.0) -> float | None:
     """The timeout a call may use: `timeout` without a deadline, the smaller of it and what is
-    left with one, and None when the deadline has passed (the call must not be made)."""
+    left with one, and None when the deadline has passed (the call must not be made).
+
+    `reserve` is time that must stay free for a call that comes later and is required: the call
+    gets at most `left - reserve`, and None when that is not positive. An optional call that runs
+    BEFORE a required one passes it, so a hung optional dependency cannot starve the required one.
+    """
     left = remaining()
     if left is None:
         return timeout
-    if left <= 0:
+    usable = left - max(0.0, reserve)
+    if usable <= 0:
         return None
-    return min(timeout, left)
+    return min(timeout, usable)

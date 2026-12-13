@@ -25,6 +25,10 @@ SIGNALS_PATH = "/api/v1/internal/recommendation-signals"
 MAX_PURCHASES_LIMIT = 200
 MAX_DAYS = 365
 MAX_POPULARITY_LIMIT = 1000
+# The purchases are optional but are asked BEFORE the required catalog. Within a request deadline
+# they leave this much of it for the catalog call, so a hung Ticketing degrades the answer (200)
+# instead of leaving the catalog no time (503). Popularity comes after the catalog: no reserve.
+CATALOG_RESERVE_SECONDS = 1.0
 
 
 def _clamp(value: int, high: int) -> int:
@@ -38,7 +42,9 @@ class HttpPurchaseSignals:
         service_token: str,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         transport: httpx.BaseTransport | None = None,
+        catalog_reserve_seconds: float = CATALOG_RESERVE_SECONDS,
     ) -> None:
+        self._catalog_reserve = catalog_reserve_seconds
         self._base = base_url.rstrip("/") + SIGNALS_PATH
         self._service_token = service_token
         self._timeout = timeout_seconds
@@ -55,6 +61,7 @@ class HttpPurchaseSignals:
             f"{self._base}/customers/{safe_id}/purchases",
             {"limit": _clamp(limit, MAX_PURCHASES_LIMIT)},
             request_id,
+            reserve=self._catalog_reserve,
         )
         if rows is None:
             return PurchasesResult("unavailable")
@@ -81,7 +88,11 @@ class HttpPurchaseSignals:
         return PopularityResult("ok", dict(pair for pair in popular if pair is not None))
 
     def _rows(
-        self, url: str, params: dict[str, str | int], request_id: str | None
+        self,
+        url: str,
+        params: dict[str, str | int],
+        request_id: str | None,
+        reserve: float = 0.0,
     ) -> list[object] | None:
         """The JSON list the route answered, or None (already logged) for any failure."""
         if not self._service_token:
@@ -89,7 +100,7 @@ class HttpPurchaseSignals:
             return None
         headers = build_headers(request_id, {"X-Internal-Service-Token": self._service_token})
         with new_client(self._timeout, self._transport) as client:
-            reply = get(client, SERVICE, url, headers, params)
+            reply = get(client, SERVICE, url, headers, params, reserve)
         return self._list_body(reply)
 
     @staticmethod

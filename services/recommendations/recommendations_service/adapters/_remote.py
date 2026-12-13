@@ -54,15 +54,21 @@ def get(
     url: str,
     headers: dict[str, str],
     params: dict[str, str | int] | None = None,
+    reserve: float = 0.0,
 ) -> Reply:
     """GET with the client's timeout, capped by the request deadline when one is set (it is then
     not sent at all once the deadline has passed). Only the service name and a reason are logged.
+
+    `reserve` keeps that many seconds of the deadline free for a required call that follows
+    (see `deadline.cap`); only an optional call that precedes a required one passes it.
 
     A header that cannot be encoded (a non-ASCII service token) is reported, not raised: its
     error message would quote the credential, so it is dropped and nothing is sent.
     """
     configured = client.timeout.read
-    timeout = deadline.cap(configured if configured is not None else DEFAULT_TIMEOUT_SECONDS)
+    timeout = deadline.cap(
+        configured if configured is not None else DEFAULT_TIMEOUT_SECONDS, reserve
+    )
     if timeout is None:
         log_failure(service, "timeout")
         return Reply(reason="timeout")
