@@ -21,6 +21,7 @@ from fastapi import Request
 from sqlalchemy.engine import Engine
 
 from recommendations_service.adapters.chat_ollama import DisabledChat, OllamaChat
+from recommendations_service.adapters.chat_openai_compat import OpenAiCompatChat
 from recommendations_service.adapters.embedding import build_embedding_port
 from recommendations_service.adapters.events_http import HttpCatalog
 from recommendations_service.adapters.identity_http import HttpIdentity
@@ -143,7 +144,21 @@ def build_chat_port(settings: Settings) -> ChatPort:
             keep_alive=settings.chat_keep_alive,
             num_ctx=settings.chat_num_ctx,
         )
-    raise ValueError("CHAT_PROVIDER must be ollama or disabled")
+    if settings.chat_provider == "openai_compat":
+        api_key = settings.chat_api_key.get_secret_value()
+        chat_logger.info(
+            "chat provider=openai_compat model=%s base_url_host=%s api_key_set=%s",
+            settings.chat_model,
+            host,
+            "true" if api_key else "false",
+        )
+        return OpenAiCompatChat(
+            settings.chat_base_url,
+            settings.chat_model,
+            api_key=api_key,
+            json_schema=settings.chat_json_schema,
+        )
+    raise ValueError("CHAT_PROVIDER must be ollama, openai_compat or disabled")
 
 
 def build_services(settings: Settings) -> Services:
