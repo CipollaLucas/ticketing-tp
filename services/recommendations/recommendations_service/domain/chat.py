@@ -9,12 +9,13 @@ spike's real `gemma4:e4b` replies (U29, U30), and the tests replay those replies
 
 import json
 import re
-from collections.abc import Generator, Sequence
+from collections.abc import Collection, Generator, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, Protocol, runtime_checkable
 
 from recommendations_service.domain.catalog import EventInfo
+from recommendations_service.domain.lexical import tokenize
 
 # Why a call produced no complete reply. `disabled` is configuration; the rest are failures.
 ChatFailure = Literal["disabled", "timeout", "transport_error", "http_status", "malformed_response"]
@@ -168,6 +169,29 @@ def build_chat_request(
         max_tokens=max_tokens,
         deadline=deadline,
     )
+
+
+# --------------------------------------------------------------------------- retrieval query
+
+
+def catalog_vocabulary(events: Iterable[EventInfo]) -> frozenset[str]:
+    """Every token the lexical ranking reads from the events: name, venue and description with
+    accents folded and stopwords removed (plus its venue and organizer tokens, which no message
+    word can equal)."""
+    return frozenset(token for event in events for token in event.tokens)
+
+
+def chat_query(message: str, history: Sequence[str], vocabulary: Collection[str]) -> str:
+    """The retrieval query of a turn (decision 3, option (d)). Deterministic, no model call.
+
+    The message alone when one of its lexical tokens is in the catalog vocabulary (a new topic,
+    or a reference that names something of the catalog); otherwise the latest earlier customer
+    message followed by the message ("¿Cuándo es y dónde?", "Dame más"). `history` holds earlier
+    customer messages only, oldest first, so the latest is the last one.
+    """
+    if not history or any(token in vocabulary for token in tokenize(message)):
+        return message
+    return f"{history[-1]} {message}"
 
 
 def output_schema(refs: Sequence[str]) -> dict[str, object]:
