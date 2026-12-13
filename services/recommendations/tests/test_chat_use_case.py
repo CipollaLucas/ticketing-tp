@@ -17,11 +17,13 @@ from chat_upstream import Monotonic
 from fakes import CUSTOMER, ORGANIZER_TOKEN, REQUEST_ID, TOKEN, make_event, purchase
 
 from recommendations_service.application.chat import (
+    AnswerChat,
     ChatDone,
     ChatEvent,
     ChatReplace,
     ChatStart,
     ChatToken,
+    EventNotSent,
 )
 from recommendations_service.domain.chat import (
     FALLBACK_ANSWER,
@@ -482,6 +484,93 @@ def test_the_model_is_not_called_until_the_events_are_read(world: ChatWorld):
     chat = world.chat = FakeChat.answering(GROUNDED, ["E1"])
     started = start(world)
     assert started.outcome == "ok" and not chat.called
+
+
+# --- Text cut inside a character, and errors of the turn's own code (U35 review I1) -----------
+
+EMOJI = "\U0001f3b7"
+EMOJI_ANSWER = f"Te recomiendo 'Noche de jazz 1' con un cuarteto de saxo {EMOJI} este mes."
+LONE_HALF = "Te recomiendo 'Noche de jazz 1' con un cuarteto de saxo {} este mes."
+
+
+def emoji_cut(content: str) -> list[str]:
+    """The content in pieces, its emoji cut into its two UTF-16 halves, one per piece."""
+    i = content.index(EMOJI)
+    return [*chunks(content[:i]), "\ud83c", "\udfb7", *chunks(content[i + 1 :])]
+
+
+def test_an_emoji_cut_between_two_pieces_streams_and_validates_like_any_character(world):
+    world.chat = FakeChat(emoji_cut(reply(EMOJI_ANSWER, ["E1"])))
+
+    events = turn(world)
+
+    done = done_of(events)
+    assert (done.answer, done.degraded, len(done.events)) == (EMOJI_ANSWER, False, 1)
+    assert tokens(events) == EMOJI_ANSWER
+
+
+@pytest.mark.parametrize(
+    "half",
+    [chr(0xD83D), chr(0xDFB7), "\\ud83d", "\\udfb7"],  # chr(): a linter folds lone halves
+    ids=["raw high", "raw low", "escaped high", "escaped low"],
+)
+def test_a_lone_half_is_the_invalid_output_fallback_and_never_sent_raw(world, half):
+    # The final validation rejects a lone surrogate (design, implementation notes); the text sent
+    # before that shows U+FFFD in its place, never a half that UTF-8 cannot carry.
+    content = reply(LONE_HALF.format("X"), ["E1"]).replace("X", half)
+    world.chat = FakeChat(chunks(content))
+
+    events = turn(world)
+
+    assert_fallback(events, "invalid_output")
+    assert "\ufffd" in tokens(events)
+    for event in events:
+        if isinstance(event, (ChatToken, ChatReplace)):
+            event.text.encode("utf-8")
+
+
+def test_an_event_the_consumer_could_not_send_ends_the_turn_with_the_unavailable_fallback(caplog):
+    # The stream mode throws `EventNotSent` into the turn when it cannot build a frame.
+    caplog.set_level(logging.DEBUG)
+    world = ChatWorld(max_concurrent=1)
+    world.catalog.events = jazz_catalog()
+    chat = world.chat = FakeChat.answering(GROUNDED, ["E1"])
+    started = start(world)
+    assert started.events is not None
+
+    first = next(started.events)
+    assert isinstance(first, ChatToken)
+    rest = [started.events.throw(EventNotSent()), *started.events]
+
+    assert_fallback(rest, "unavailable")
+    assert chat.closed == 1  # the model's reply is closed before the fallback is sent
+    [line] = chat_lines(caplog)
+    assert "outcome=fallback reason=unavailable" in line
+    assert done_of(turn(world)).fallback_reason is None  # the slot was released
+
+
+def test_an_error_in_the_turn_itself_is_the_unavailable_fallback(world, caplog, monkeypatch):
+    # A bug in the turn's own code (here building the grounded `done`) is never a 5xx, a stream
+    # cut short or a turn logged as cancelled: it is logged by its type and the fallback answers.
+    caplog.set_level(logging.DEBUG)
+    world.chat = FakeChat.answering(GROUNDED, ["E1"])
+    real_done = AnswerChat._done
+    calls = []
+
+    def failing_once(self, *args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise RuntimeError(f"bug quoting {GROUNDED}")
+        return real_done(self, *args, **kwargs)
+
+    monkeypatch.setattr(AnswerChat, "_done", failing_once)
+
+    events = turn(world)
+
+    assert_fallback(events, "unavailable")
+    assert "chat error: RuntimeError" in caplog.text and GROUNDED not in caplog.text
+    [line] = [line for line in chat_lines(caplog) if line.startswith("chat request_id=")]
+    assert "outcome=fallback reason=unavailable" in line
 
 
 # --- The log line --------------------------------------------------------------------------------

@@ -237,6 +237,31 @@ def test_a_unicode_escape_split_across_deltas_is_decoded():
     assert answer_of(pieces) == json.loads(content)["answer"] == "Mañana hay jazz 😀."
 
 
+# A provider that counts UTF-16 code units can cut an emoji between two deltas; a broken one can
+# send a lone half. Either travels as an escape of the event's JSON (U35 review I1).
+SURROGATE_CONTENTS = ['{"answer": "jazz ', "\ud83c", "\udfb7", ' y \ud83d."}']
+
+
+def test_a_surrogate_escaped_in_a_delta_reaches_the_turn_as_text_and_never_raises():
+    # The turn rejoins the pair and rejects the lone half; the adapter only passes them on.
+    clock = Monotonic()
+    data = b"".join(b"data: " + json.dumps(chunk(c)).encode() + b"\n\n" for c in SURROGATE_CONTENTS)
+    pieces = run(served(data + sse(chunk(finish="stop"), "[DONE]")), clock)
+
+    assert [piece.text for piece in pieces[:-1]] == SURROGATE_CONTENTS
+    assert pieces[-1] == ChatPiece(stop="stop")
+
+
+def test_a_surrogate_written_as_utf8_bytes_is_a_malformed_response(all_logs):
+    # UTF-8 cannot encode a surrogate: the bytes ED A0 BD are not text.
+    clock = Monotonic()
+    bad = sse(chunk("\u2603")).replace("\u2603".encode(), b"\xed\xa0\xbd")
+    body = Body([sse(chunk("Hola")), bad, sse(chunk(" che."), "[DONE]")])
+    pieces = run(Upstream(streaming(body)), clock)
+
+    assert pieces == [ChatPiece("Hola"), ChatPiece(failure="malformed_response")]
+
+
 def test_a_real_reply_streams_as_its_content_pieces():
     clock = Monotonic()
     pieces = run(served(sse(*reply_events(G1_CHUNKS))), clock)

@@ -38,8 +38,10 @@ from fastapi.testclient import TestClient
 from starlette.types import Message
 
 import h5_recommendations_smoke as smoke
+from recommendations_service import http_chat_stream
 from recommendations_service.adapters.chat_ollama import DisabledChat, OllamaChat
 from recommendations_service.adapters.chat_openai_compat import OpenAiCompatChat
+from recommendations_service.application.chat import ChatToken
 from recommendations_service.domain.chat import (
     FALLBACK_ANSWER,
     NO_EVENTS_ANSWER,
@@ -372,7 +374,8 @@ def test_customer_leaves_during_a_stream(caplog):
     assert slot_is_free(world)
 
 
-def test_a_client_that_leaves_after_the_first_frame_stops_the_model_within_a_few_words():
+def test_a_client_that_leaves_after_the_first_frame_stops_the_model_within_a_few_words(caplog):
+    caplog.set_level(logging.DEBUG)
     world = ChatWorld(max_concurrent=1)
     world.catalog.events = jazz_catalog()
     chat = world.chat = FakeChat.answering(LONG_ANSWER, ["E1"])
@@ -382,6 +385,7 @@ def test_a_client_that_leaves_after_the_first_frame_stops_the_model_within_a_few
         assert next(response.iter_lines()) == "event: token"
 
     assert chat.closed == 1
+    assert "chat stream error" not in caplog.text  # a client that left is not an error
     # At most the frames the stream buffers, not the whole reply (about 10 pieces when measured).
     assert chat.served < len(chat.pieces) // 2
     [thread] = chat.threads
@@ -468,6 +472,7 @@ def test_a_server_side_disconnect_closes_the_turn_in_its_own_thread(spec_version
     [thread] = chat.threads
     assert chat.close_threads == [thread] and thread != threading.get_ident()
     assert any("outcome=cancelled" in line for line in chat_lines(caplog))
+    assert "chat stream error" not in caplog.text
     assert slot_is_free(world)
 
 
@@ -779,6 +784,143 @@ def test_a_port_whose_close_raises_when_the_client_leaves_is_never_an_error(capl
     assert chat.closed == 1
     assert len(chat.threads) == 1
     assert "chat provider error: RuntimeError" in caplog.text and "Rule 4" not in caplog.text
+    assert slot_is_free(world)
+
+
+# --- Text cut inside a character, and a frame that cannot be built (U35 review I1) -------------
+
+EMOJI = "\U0001f3b7"
+EMOJI_ANSWER = f"Te recomiendo 'Noche de jazz 1' con un cuarteto de saxo {EMOJI} este mes."
+LONE_HALF = "Te recomiendo 'Noche de jazz 1' con un cuarteto de saxo {} este mes."
+SNOWMAN = "\u2603"  # a placeholder whose UTF-8 bytes the wire case swaps for a surrogate's
+
+
+def emoji_cut(content: str) -> list[str]:
+    """The content in pieces, its emoji cut into its two UTF-16 halves, one per piece."""
+    i = content.index(EMOJI)
+    return [*chunks(content[:i]), "\ud83c", "\udfb7", *chunks(content[i + 1 :])]
+
+
+# name: (content pieces, whether the provider's wire carries a surrogate as UTF-8 bytes, outcome)
+SURROGATE_REPLIES: dict[str, tuple[list[str], bool, str | None]] = {
+    "pair split across two deltas": (emoji_cut(reply(EMOJI_ANSWER, ["E1"])), False, None),
+    "lone half escaped in the envelope": (
+        chunks(reply(LONE_HALF.format("\ud83d"), ["E1"])),
+        False,
+        "invalid_output",
+    ),
+    "lone half escaped in the model's JSON": (
+        chunks(reply(LONE_HALF.format("X"), ["E1"]).replace("X", "\\ud83d")),
+        False,
+        "invalid_output",
+    ),
+    "surrogate as UTF-8 bytes on the wire": (
+        chunks(reply(LONE_HALF.format(SNOWMAN), ["E1"])),
+        True,
+        "unavailable",
+    ),
+}
+
+
+def use_surrogate_reply(world: ChatWorld, provider: str, name: str) -> None:
+    pieces, as_bytes, _ = SURROGATE_REPLIES[name]
+    wire = use_provider(world, provider, pieces)
+    if as_bytes:  # ED A0 BD: the high half U+D83D as UTF-8 would write it, which is not UTF-8
+        wire.body.pieces = [
+            read.replace(SNOWMAN.encode(), b"\xed\xa0\xbd") for read in wire.body.pieces
+        ]
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+@pytest.mark.parametrize("name", list(SURROGATE_REPLIES))
+def test_a_surrogate_from_the_provider_never_cuts_the_stream_short(
+    world: ChatWorld, provider, name
+):
+    use_surrogate_reply(world, provider, name)
+    reason = SURROGATE_REPLIES[name][2]
+
+    result = stream(world.client())
+
+    assert result.done["fallback_reason"] == reason  # a stream always ends with done
+    for text in [*result.tokens, *result.replaces]:
+        assert not any("\ud800" <= ch <= "\udfff" for ch in text)
+    if reason is None:  # the emoji was rejoined: it streams like any character
+        assert result.events[-2:] != ["replace", "done"] and result.text == EMOJI_ANSWER
+    else:
+        assert result.replaces == [FALLBACK_ANSWER] and result.events[-2] == "replace"
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+@pytest.mark.parametrize("name", list(SURROGATE_REPLIES))
+def test_both_modes_give_the_same_outcome_for_a_surrogate_from_the_provider(
+    world: ChatWorld, provider, name
+):
+    use_surrogate_reply(world, provider, name)
+    streamed = stream(world.client())
+    use_surrogate_reply(world, provider, name)
+    response = world.client().post(
+        CHAT, json={"message": MESSAGE}, headers=headers(accept="application/json")
+    )
+
+    assert response.status_code == 200
+    whole = response.json()
+    assert {key: whole[key] for key in DONE_FIELDS - {"generated_at"}} == {
+        key: streamed.done[key] for key in DONE_FIELDS - {"generated_at"}
+    }
+    shown = streamed.replaces[-1] if streamed.replaces else streamed.text
+    assert whole["answer"] == shown
+
+
+def test_an_error_while_building_a_frame_is_logged_by_type_and_ends_with_the_fallback(
+    caplog, monkeypatch
+):
+    # Never taken for a client that left: the turn is told, and answers with its fallback.
+    caplog.set_level(logging.DEBUG)
+    world = ChatWorld(max_concurrent=1)
+    world.catalog.events = jazz_catalog()
+    chat = world.chat = FakeChat.answering(GROUNDED, ["E1"])
+    real_frame = http_chat_stream.sse_frame
+
+    def failing_on_tokens(event):
+        if not isinstance(event, ChatToken):
+            return real_frame(event)
+        raise RuntimeError(f"cannot encode {event.text}")  # its message quotes the answer
+
+    monkeypatch.setattr(http_chat_stream, "sse_frame", failing_on_tokens)
+
+    result = stream(world.client())
+
+    assert result.events == ["replace", "done"]
+    assert result.replaces == [FALLBACK_ANSWER]
+    assert result.done["degraded"] is True and result.done["fallback_reason"] == "unavailable"
+    assert "chat stream error: RuntimeError" in caplog.text
+    assert "Te recomiendo" not in caplog.text
+    [line] = chat_lines(caplog)
+    assert "outcome=fallback reason=unavailable" in line
+    [thread] = chat.threads
+    assert chat.close_threads == [thread] and chat.closed == 1
+    assert slot_is_free(world)
+
+
+def test_a_fallback_whose_frames_cannot_be_built_either_ends_the_stream_logged(caplog, monkeypatch):
+    # No second attempt: logged by type, the turn closed in its thread and logged, the slot free.
+    caplog.set_level(logging.DEBUG)
+    world = ChatWorld(max_concurrent=1)
+    world.catalog.events = jazz_catalog()
+    chat = world.chat = FakeChat.answering(GROUNDED, ["E1"])
+
+    def failing(event):
+        raise ValueError("cannot encode")
+
+    monkeypatch.setattr(http_chat_stream, "sse_frame", failing)
+
+    response = world.client().post(CHAT, json={"message": MESSAGE}, headers=headers())
+
+    assert response.status_code == 200 and response.text == ""
+    assert "chat stream error: ValueError" in caplog.text
+    [line] = chat_lines(caplog)
+    assert "outcome=fallback reason=unavailable" in line
+    assert chat.closed == 1 and len(chat.threads) == 1
     assert slot_is_free(world)
 
 

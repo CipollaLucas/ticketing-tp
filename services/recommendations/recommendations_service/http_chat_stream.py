@@ -31,9 +31,13 @@ bounded memory channel, and closes the generator itself, whatever ends the strea
   and releases the concurrency slot in the use case's `finally`, and returns. A read blocked
   inside the adapter ends at the latest at the whole-turn deadline, through its watchdog.
 The response waits for the worker (`abandon_on_cancel=False`), so when it ends the turn has been
-closed. Nothing here logs text: an unexpected error is logged by its type only.
+closed. Only those "response is gone" errors of the hand-off end the stream quietly. A frame that
+cannot be built is our own error, never taken for a client that left: it is logged by its type
+(never its text), and the worker throws `EventNotSent` into the turn, which ends with the
+`unavailable` fallback, so the stream still ends with `replace` and `done`.
 """
 
+import concurrent.futures
 import json
 import logging
 import threading
@@ -48,7 +52,12 @@ from anyio.streams.memory import MemoryObjectSendStream
 from starlette.responses import StreamingResponse
 from starlette.types import Send
 
-from recommendations_service.application.chat import ChatDone, ChatEvent, ChatReplace
+from recommendations_service.application.chat import (
+    ChatDone,
+    ChatEvent,
+    ChatReplace,
+    EventNotSent,
+)
 from recommendations_service.domain.catalog import EventInfo
 
 logger = logging.getLogger("recommendations.chat")
@@ -148,8 +157,16 @@ class ChatEventStream(StreamingResponse):
     async def stream_response(self, send: Send) -> None:
         to_client, from_worker = anyio.create_memory_object_stream[bytes](BUFFERED_FRAMES)
         stop = threading.Event()
+        # What a hand-off raises in the worker once the response is gone: its end of the channel
+        # closed, or the response's task cancelled (the event loop's own cancellation class).
+        gone = (
+            anyio.BrokenResourceError,
+            anyio.ClosedResourceError,
+            concurrent.futures.CancelledError,
+            anyio.get_cancelled_exc_class(),
+        )
         async with anyio.create_task_group() as worker:
-            worker.start_soon(self._own_turn, to_client, stop)
+            worker.start_soon(self._own_turn, to_client, stop, gone)
             try:
                 await send(
                     {
@@ -169,23 +186,44 @@ class ChatEventStream(StreamingResponse):
         await send({"type": "http.response.body", "body": b"", "more_body": False})
 
     async def _own_turn(
-        self, to_client: MemoryObjectSendStream[bytes], stop: threading.Event
+        self,
+        to_client: MemoryObjectSendStream[bytes],
+        stop: threading.Event,
+        gone: tuple[type[BaseException], ...],
     ) -> None:
         with to_client:  # closing it, once the worker returned, ends the response's loop
-            await anyio.to_thread.run_sync(self._drive, to_client, stop)
+            await anyio.to_thread.run_sync(self._drive, to_client, stop, gone)
 
-    def _drive(self, to_client: MemoryObjectSendStream[bytes], stop: threading.Event) -> None:
+    def _drive(
+        self,
+        to_client: MemoryObjectSendStream[bytes],
+        stop: threading.Event,
+        gone: tuple[type[BaseException], ...],
+    ) -> None:
         """Runs in one worker thread: starts the turn, hands each frame over, and closes the turn
         in this same thread when it ends or when the response is gone."""
         events = self._events
+        not_sent = False
         try:
-            for event in events:
-                if stop.is_set():
-                    return
+            event = next(events)
+            while not stop.is_set():
                 try:
-                    anyio.from_thread.run(to_client.send, sse_frame(event))
-                except Exception:  # noqa: BLE001 - the response is gone (closed, cancelled)
-                    return
+                    frame = sse_frame(event)
+                except Exception as error:
+                    if not_sent:
+                        raise  # the fallback's own frame: no second attempt
+                    # Our error, not a client that left: the turn answers with its fallback.
+                    logger.warning("chat stream error: %s", type(error).__name__)
+                    not_sent = True
+                    event = events.throw(EventNotSent())
+                    continue
+                try:
+                    anyio.from_thread.run(to_client.send, frame)
+                except gone:
+                    return  # the client left, or the response was cancelled
+                event = next(events)
+        except StopIteration:
+            pass  # the turn ended with `done`
         except Exception as error:  # noqa: BLE001 - the stream ends without `done`
             logger.warning("chat stream error: %s", type(error).__name__)
         finally:

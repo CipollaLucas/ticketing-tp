@@ -18,7 +18,9 @@ yields the events both response modes are built from:
 After the page come: the fixed "no encontré" / "no tengo más" answers without the model; the
 `disabled` provider; the concurrency cap (a non-blocking `BoundedSemaphore`, `busy`); then the call,
 the stream guard, the final validation and the fallback. Trouble with the chat model never raises
-out of here: a port that raises anyway is the `unavailable` fallback.
+out of here: a port that raises anyway is the `unavailable` fallback. So is an error of the turn's
+own code, and an event its consumer could not send (the consumer throws `EventNotSent` into the
+generator): the turn closes what it was doing and ends with the `unavailable` fallback.
 
 The generator drives the chat port's generator and closes it in its `finally`, so it must be
 consumed and closed in ONE thread (design implementation notes). One line per turn is logged on
@@ -54,6 +56,7 @@ from recommendations_service.domain.chat import (
     ChatPort,
     FallbackReason,
     StreamGuard,
+    SurrogateJoiner,
     build_chat_request,
     chat_query,
     fallback_reason,
@@ -97,6 +100,12 @@ class ChatDone:
 
 
 ChatEvent = ChatToken | ChatReplace | ChatDone
+
+
+class EventNotSent(Exception):
+    """Thrown into a turn's events by a consumer that could not send the event it was given (a
+    frame that cannot be built), never for a client that left: the turn then ends with the
+    `unavailable` fallback. The consumer logs why."""
 
 
 @dataclass(frozen=True)
@@ -244,10 +253,19 @@ class AnswerChat:
         stats = _Stats()
         try:
             with contextlib.closing(self._answer(turn, stats)) as events:
-                for event in events:
-                    if isinstance(event, ChatToken) and stats.first_text is None:
-                        stats.first_text = self._monotonic()
-                    yield event
+                try:
+                    for event in events:
+                        if isinstance(event, ChatToken) and stats.first_text is None:
+                            stats.first_text = self._monotonic()
+                        yield event
+                    return
+                except EventNotSent:
+                    pass  # the consumer logged why
+                except Exception as error:  # noqa: BLE001 - never a 5xx, never a stream cut short
+                    # Only the type: an exception message could quote the reply or the request.
+                    logger.warning("chat error: %s", type(error).__name__)
+            # The turn's own events are closed (the upstream, the slot); the fallback answers.
+            yield from self._fallback(turn, stats, "unavailable")
         finally:
             self._log_turn(turn, stats)
 
@@ -292,10 +310,16 @@ class AnswerChat:
             reply = _Released()
             raw: list[str] = []
             last = None
+            # The port's text enters here, once: what the stream sends and what the final
+            # validation reads are the same text (a surrogate pair cut between pieces rejoined).
+            joiner = SurrogateJoiner()
             pieces = self._chat.stream(request)
             for piece in pieces:
-                raw.append(piece.text)
-                released = reply.feed(piece.text)
+                text = joiner.feed(piece.text)
+                if piece.failure is not None or piece.stop is not None:
+                    text += joiner.end()
+                raw.append(text)
+                released = reply.feed(text)
                 if released:
                     yield ChatToken(released)
                 if reply.stopped:

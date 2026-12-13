@@ -40,6 +40,7 @@ from recommendations_service.domain.chat import (
     ChatPiece,
     ChatRequest,
     StreamGuard,
+    SurrogateJoiner,
     build_chat_request,
     fallback_reason,
     output_schema,
@@ -305,6 +306,71 @@ def test_the_extractor_replaces_lone_surrogates_so_the_text_stays_encodable():
     out = extractor.feed('{"answer": "a\\ud83d b\\ude00 c\\ud83d"}')
     assert out == "a� b� c�"
     out.encode("utf-8")
+
+
+# Raw surrogates: characters the provider's own envelope carried (`{"content": "\\ud83c"}` decodes
+# to one), as when a provider that counts UTF-16 code units cuts an emoji between two pieces. Next
+# to them, the same halves as escapes of the model's JSON, and pairs of one raw and one escaped half.
+RAW_SURROGATES = (
+    '{"answer": "a\ud83c\udfb7 b\ud83d c\ude00 d\ud83c\\udfb7 e\\ud83c\udfb7 f'
+    ' g\ud83c", "cited_event_ids": []}'
+)
+
+
+def test_the_extractor_decodes_a_raw_surrogate_like_an_escaped_one_on_every_split():
+    # A pair is joined (also across pieces), a lone half becomes U+FFFD: never a raw half out.
+    expected = "a\U0001f3b7 b\ufffd c\ufffd d\U0001f3b7 e\U0001f3b7 f g\ufffd"
+    for i in range(len(RAW_SURROGATES) + 1):
+        extractor = AnswerExtractor()
+        parts = [extractor.feed(RAW_SURROGATES[:i]), extractor.feed(RAW_SURROGATES[i:])]
+        assert ("".join(parts), extractor.done, extractor.error) == (expected, True, None), i
+        for part in parts:
+            part.encode("utf-8")
+
+
+def test_the_guard_never_releases_a_raw_surrogate():
+    words = "Te recomiendo la noche de jazz en vivo con un cuarteto de saxo"
+    content = json.dumps({"answer": f"{words} \ud83d y \ud83c\udfb7 fin."}, ensure_ascii=False)
+    extractor, guard = AnswerExtractor(), StreamGuard()
+    deltas = [extractor.feed(ch) for ch in content]
+    released = "".join(guard.feed(delta) for delta in deltas if delta) + guard.finish()
+    assert released == f"{words} \ufffd y \U0001f3b7 fin."
+    released.encode("utf-8")
+
+
+def test_the_joiner_rejoins_a_surrogate_pair_cut_between_two_pieces():
+    joiner = SurrogateJoiner()
+    assert joiner.feed("jazz \ud83c") == "jazz "  # the high half waits for the next piece
+    assert joiner.feed("\udfb7 en vivo") == "\U0001f3b7 en vivo"
+    assert joiner.end() == ""
+
+
+@pytest.mark.parametrize(
+    "pieces, expected",
+    [
+        (["sin nada raro: \u00f1 \U0001f600"], "sin nada raro: \u00f1 \U0001f600"),
+        (["a\ud83c\udfb7b"], "a\U0001f3b7b"),  # two halves next to each other in one piece
+        (["a\ud83c", "b"], "a\ud83cb"),  # a high half not followed by a low one stays lone
+        (["a\udfb7b"], "a\udfb7b"),  # a lone low half stays
+        (["a\ud83c"], "a\ud83c"),  # a high half when the reply ends
+        (["\ud83c", "\ud83c", "\udfb7"], "\ud83c\U0001f3b7"),
+        (["a\ud83c", "", "\udfb7"], "a\U0001f3b7"),  # an empty piece in between
+    ],
+)
+def test_the_joiner_leaves_a_lone_half_for_the_validation_to_reject(pieces, expected):
+    joiner = SurrogateJoiner()
+    assert "".join(joiner.feed(piece) for piece in pieces) + joiner.end() == expected
+
+
+def test_a_reply_whose_emoji_was_cut_between_pieces_validates_once_rejoined():
+    answer = "Te recomiendo 'Noche de jazz 1' con un cuarteto de saxo \U0001f3b7 este mes."
+    whole = json.dumps({"answer": answer, "cited_event_ids": ["E1"]}, ensure_ascii=False)
+    cut = whole.replace("\U0001f3b7", "\ud83c\udfb7")  # its two UTF-16 halves, as two characters
+    assert validate_reply(cut, ("E1",)).problem == "shape"  # not rejoined: a lone half twice
+    for i in range(len(cut) + 1):
+        joiner = SurrogateJoiner()
+        assert joiner.feed(cut[:i]) + joiner.feed(cut[i:]) + joiner.end() == whole, i
+    assert validate_reply(whole, ("E1",)).answer == answer
 
 
 def test_the_extractor_decodes_escaped_keys():
@@ -606,6 +672,7 @@ def test_text_that_is_not_one_json_object_is_rejected(raw):
         '{"answer": "Hay jazz."}',
         '{"cited_event_ids": []}',
         '{"answer": "Hay jazz \\ud83d.", "cited_event_ids": []}',
+        '{"answer": "Hay jazz \ud83d.", "cited_event_ids": []}',  # a raw lone half
     ],
 )
 def test_a_reply_of_the_wrong_shape_is_rejected(raw):

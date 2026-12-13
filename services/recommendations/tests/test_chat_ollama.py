@@ -166,6 +166,37 @@ def test_lines_and_characters_split_across_reads_are_reassembled():
     assert pieces[-1].stop == "stop"
 
 
+# A provider that counts UTF-16 code units can cut an emoji between two pieces; a broken one can
+# send a lone half. Either travels as an escape of the line's JSON (U35 review I1).
+SURROGATE_CONTENTS = ['{"answer": "jazz ', "\ud83c", "\udfb7", ' y \ud83d."}']
+
+
+def test_a_surrogate_escaped_in_a_line_reaches_the_turn_as_text_and_never_raises():
+    # The turn rejoins the pair and rejects the lone half; the adapter only passes them on.
+    clock = Monotonic()
+    data = [
+        json.dumps(
+            {"model": MODEL, "message": {"role": "assistant", "content": c}, "done": False}
+        ).encode()
+        + b"\n"
+        for c in SURROGATE_CONTENTS
+    ]
+    pieces = run(Upstream(streaming(Body([*data, line("", done=True)]))), clock)
+
+    assert [piece.text for piece in pieces[:-1]] == SURROGATE_CONTENTS
+    assert pieces[-1] == ChatPiece(stop="stop")
+
+
+def test_a_surrogate_written_as_utf8_bytes_is_a_malformed_response(all_logs):
+    # UTF-8 cannot encode a surrogate: the bytes ED A0 BD are not text.
+    clock = Monotonic()
+    bad = line("\u2603").replace("\u2603".encode(), b"\xed\xa0\xbd")
+    body = Body([line("Hola"), bad, line(" che."), line("", done=True)])
+    pieces = run(Upstream(streaming(body)), clock)
+
+    assert pieces == [ChatPiece("Hola"), ChatPiece(failure="malformed_response")]
+
+
 def test_thinking_is_never_yielded_nor_logged(all_logs):
     clock = Monotonic()
     body = [line("", thinking=REASONING[:20]), line("", thinking=REASONING[20:])]
@@ -246,7 +277,7 @@ def test_a_non_200_status_is_an_http_status_piece_and_its_body_is_never_logged(s
         b'["a list"]\n',
         b'{"message": "not an object", "done": false}\n',
         b'{"message": {"role": "assistant", "content": 5}, "done": false}\n',
-        b'{"message": {"content": "\\ud83d"\n',
+        b'{"message": {"content": "\\ud83d"\n',  # cut JSON; whole surrogate lines: below
     ],
 )
 def test_a_malformed_chunk_is_a_malformed_response_piece(bad, all_logs):

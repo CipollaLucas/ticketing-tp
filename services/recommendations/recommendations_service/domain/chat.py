@@ -226,12 +226,43 @@ _SIMPLE_ESCAPES = {
 }
 _HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 _REPLACEMENT = "�"
+_HIGH_FIRST, _HIGH_LAST, _LOW_LAST = "\ud800", "\udbff", "\udfff"
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+class SurrogateJoiner:
+    """The chat port's text as it enters the turn, before the extractor and the final validation
+    read it, so both see the same text in either response mode.
+
+    A provider that cuts its text by UTF-16 code units can send an emoji's two halves in two
+    pieces, each a lone surrogate once its envelope is decoded. The high half is held until the
+    next piece, and a pair is rejoined into its character, so it streams and validates like any
+    other. A lone half stays as it is: the extractor shows it as U+FFFD and the final validation
+    rejects it (`invalid_output`), as for one escaped in the model's JSON."""
+
+    def __init__(self) -> None:
+        self._high = ""
+
+    def feed(self, text: str) -> str:
+        text, self._high = self._high + text, ""
+        if text and _HIGH_FIRST <= text[-1] <= _HIGH_LAST:
+            text, self._high = text[:-1], text[-1]
+        if _SURROGATE.search(text) is None:
+            return text
+        # UTF-16 joins each high half followed by a low one; `surrogatepass` keeps a lone half.
+        return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")
+
+    def end(self) -> str:
+        """The high half still held when the reply ended: a lone one."""
+        high, self._high = self._high, ""
+        return high
 
 
 class _StringDecoder:
     """Decodes the body of one JSON string, one character at a time, after its opening quote:
-    every escape, `\\uXXXX` split across pieces, and UTF-16 surrogate pairs. A lone surrogate
-    becomes U+FFFD, so the text stays encodable. `bad` is set where `json.loads` would fail."""
+    every escape, `\\uXXXX` split across pieces, and UTF-16 surrogate pairs, escaped or raw (a
+    character the provider's envelope carried). A lone surrogate becomes U+FFFD, so the text
+    stays encodable. `bad` is set where `json.loads` would fail."""
 
     def __init__(self) -> None:
         self.closed = False
@@ -262,6 +293,9 @@ class _StringDecoder:
             return
         if ch == "\\":
             self._escape = True
+            return
+        if _HIGH_FIRST <= ch <= _LOW_LAST:
+            self._code_unit(ord(ch), out)  # a raw half: joined or replaced like an escaped one
             return
         self._flush_high(out)
         if ch == '"':

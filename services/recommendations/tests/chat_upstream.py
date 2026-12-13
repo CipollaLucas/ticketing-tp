@@ -139,6 +139,17 @@ def texts(pieces: Sequence[ChatPiece]) -> str:
 # --- The two providers' wire shapes ----------------------------------------------------------
 
 
+def provider_json(value: object) -> str:
+    """JSON as a provider writes it: UTF-8 text, except that a lone surrogate, which UTF-8 cannot
+    carry, travels as its `\\uXXXX` escape (the whole envelope is then written in ASCII)."""
+    text = json.dumps(value, ensure_ascii=False)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(value)
+    return text
+
+
 def ollama_lines(pieces: Sequence[str], *, thinking: str | None = None) -> bytes:
     """A native `/api/chat` stream in one read: one NDJSON line per content piece (the first two
     with a `thinking` field when given), then the `done` line."""
@@ -147,7 +158,7 @@ def ollama_lines(pieces: Sequence[str], *, thinking: str | None = None) -> bytes
         message = {"role": "assistant", "content": piece}
         if thinking is not None and index < 2:
             message["thinking"] = thinking
-        lines.append(json.dumps({"message": message, "done": False}, ensure_ascii=False))
+        lines.append(provider_json({"message": message, "done": False}))
     lines.append(json.dumps({"message": {"role": "assistant", "content": ""}, "done": True,
                              "done_reason": "stop"}))  # fmt: skip
     return ("\n".join(lines) + "\n").encode("utf-8")
@@ -158,7 +169,7 @@ def sse_chunk(content: str | None = None, *, finish: str | None = None, **delta:
     if content is not None:
         delta["content"] = content
     data = {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
-    return "data: " + json.dumps(data, ensure_ascii=False) + "\n\n"
+    return "data: " + provider_json(data) + "\n\n"
 
 
 def sse_body(pieces: Sequence[str], *, reasoning: str | None = None, done: bool = True) -> bytes:
