@@ -1,0 +1,6 @@
+batch=1 seconds=0.79 vectors=1 dims=768
+batch=1 seconds=0.40 vectors=1 dims=768
+batch=8 seconds=1.64 vectors=8 dims=768
+batch=24 seconds=4.44 vectors=24 dims=768
+batch=34 seconds=3.93 vectors=34 dims=768
+batch=64 seconds=6.93 vectors=64 dims=768

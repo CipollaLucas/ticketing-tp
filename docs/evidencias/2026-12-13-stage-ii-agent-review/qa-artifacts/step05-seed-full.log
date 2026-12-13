@@ -1,0 +1,45 @@
+user created: demo-org-aurora
+user created: demo-org-delta
+user created: demo-org-faro
+user created: demo-jazz
+user created: demo-escena
+user created: demo-futbol
+user created: demo-recien-llegado
+organizer promoted: demo-org-aurora
+event created: Noche de jazz con cuarteto
+event created: Big band de jazz de domingo
+event created: Trío de bossa nova y jazz
+event created: Blues y jazz en el club
+event created: Festival de jazz latino
+event created: Guitarras y jazz manouche
+event created: Tributo al rock nacional
+event created: Gran milonga de tango
+organizer promoted: demo-org-delta
+event created: Teatro: El último tren, un drama
+event created: Teatro clásico: La casa del lago
+event created: Teatro musical: Voces de barrio
+event created: Teatro experimental: Espejos
+event created: Noche de stand-up: risas sin filtro
+event created: Comedia de improvisación
+event created: Festival de humor y stand-up
+event created: Función de títeres para toda la familia
+organizer promoted: demo-org-faro
+event created: Fútbol: el clásico del barrio
+event created: Copa juvenil de fútbol
+event created: Fútbol femenino: semifinal del torneo
+event created: Fútbol: amistoso internacional
+event created: Fútbol del ascenso: fecha de local
+event created: Básquet: partido de la liga nacional
+event created: Circo familiar bajo la carpa
+event created: Conferencia de desarrollo de software
+purchase placed: demo-jazz x2 jazz-cuarteto
+purchase placed: demo-jazz x1 jazz-big-band
+purchase placed: demo-jazz x1 jazz-bossa-trio
+purchase placed: demo-escena x2 teatro-drama-tren
+purchase placed: demo-escena x1 teatro-musical-voces
+purchase placed: demo-escena x1 standup-sin-filtro
+purchase placed: demo-escena x1 comedia-impro
+purchase placed: demo-futbol x3 futbol-clasico-barrio
+purchase placed: demo-futbol x1 futbol-copa-juvenil
+purchase placed: demo-futbol x1 futbol-femenino-semifinal
+seed done: users created 7, existing 0; organizers promoted 3; events created 24, existing 0, completed 0; purchases placed 10, already recorded 0

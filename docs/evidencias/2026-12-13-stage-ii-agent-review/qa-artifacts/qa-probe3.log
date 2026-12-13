@@ -1,0 +1,32 @@
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+chdir: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+INFO created 6 QA events; the soon-starting one starts at 2026-12-13T16:33:04.546899+00:00
+== semantic ranking (model on)
+PASS [ER-S1] History drives semantic similarity: after buying a jazz concert, the blues festival (no shared word) ranks above the football match :: observed=purchase=201 semantic=ok pos_blues=3 pos_football=5
+PASS [ER-S2] Preferences drive similarity without history (semantic, no shared word): 'stand-up comedy' ranks the monologue night above the opera :: observed=semantic=ok pos_monologues=8 pos_opera=None strategy=hybrid
+== customer list cache (non-degraded)
+PASS [CA-11] Repeated request with nothing changed: first MISS then HIT, not degraded :: observed=MISS -> HIT degraded=False same_etag=True
+PASS [CA-9b] HIT revalidated with If-None-Match: 304 without a body :: observed=304 cache=HIT
+PASS [ER-T1] Precondition: the soon-starting event is in the cached list :: observed=in_list=True
+PASS [CA-10b] Redis TTLs per data type with the model on (list<=120 s, qemb<=24 h, catalog<=60 s, popularity<=300 s, event<=600 s) :: observed={'popularity': (1, 53, 53), 'qemb': (3, 86257, 86399), 'list': (3, 114, 119), 'catalog': (1, 51, 51)}
+PASS [CP-PRIV-3b] Redis holds no key or value containing the preference text (model on, list and query vector cached) :: observed=keys_scanned=10 hits=[]
+PASS [CA-12] Same preference text for two customers: the provider is asked to embed it once :: observed=embed calls: first customer +1, second customer +0
+PASS [CA-13] Request after a purchase: MISS and the bought event is excluded (non-degraded path) :: observed=before=HIT purchase=201 after=MISS excluded=True
+INFO after the purchase, next request: HIT
+PASS [CP-6] Preferences change after a cached response: next response is MISS, computed from the new preferences, then HIT :: observed=before=HIT after_save=MISS next=HIT monologues_pos=4
+INFO re-cached for the start test: MISS -> HIT, soon in list=False
+== embedding provider timeout
+FAIL [ER-D1] Embedding provider times out: 200, degraded, semantic unavailable, items from lexical and popularity :: observed=200 after 0.2s signals={'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'ok'}
+FAIL [CA-14] Degraded list is not cached: the repeat is MISS (never HIT) :: observed=HIT
+PASS [ER-D1b] After the provider returns, the semantic signal is ok again :: observed={'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'ok'}
+== started event with a cached list
+INFO waiting 95s for the event to start (list cached 1s ago, TTL 120 s)
+PASS [ER-B2b] Event already started: not recommended even though the previous list is still cached (miss on a started item) :: observed=cache=MISS soon_in_list=False list_age=95s
+== list expiry (120 s)
+PASS [CA-15] Request after the cached list expires (>120 s): MISS :: observed=MISS -> HIT -> after 122s MISS
+== Redis down vs empty cache (model on)
+PASS [CA-16] Cache server down: 200 BYPASS with the same items as computed with an empty cache :: observed=down=200/BYPASS empty=MISS same_items=True same_etag=True
+SUMMARY: 14/16 PASS, 2 FAIL
+  FAILED [ER-D1] Embedding provider times out: 200, degraded, semantic unavailable, items from lexical and popularity
+  FAILED [CA-14] Degraded list is not cached: the repeat is MISS (never HIT)

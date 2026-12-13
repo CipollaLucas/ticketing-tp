@@ -1,0 +1,15 @@
+faults exit=0
+PASS: state B: the 503 is not stored (no-store)
+  docker start h5-gateway-uat-h3-events-1
+  h5-gateway-uat-h3-events-1 is healthy
+  [events back] GET /api/v1/me/recommendations -> 200 X-Cache-Status=<absent> X-Recommendations-Cache=MISS Cache-Control=private, no-cache ETag="940032940f4c5bd767f6e4fa04eb14b6" Vary=Authorization body={"degraded": true, "items": 10, "signals": {"history": "ok", "lexical": "ok", "popularity": "ok", "preferences": "ok", "semantic": "disabled"}}
+PASS: after the restart recommendations answer 200 again
+  [events back] GET /api/v1/events?limit=46 -> 200 X-Cache-Status=REVALIDATED X-Recommendations-Cache=<absent> Cache-Control=public, max-age=10, s-maxage=30 ETag="d12b71123a3f09495712c1129d62ac6d" Vary=<absent>
+PASS: after the restart the Gateway no longer answers STALE
+
+== Restoring whatever was stopped ==
+PASS: everything stopped was restarted and is healthy
+
+PASS: all 26 Stage II fault-injection checks
+27
+[exit=1]

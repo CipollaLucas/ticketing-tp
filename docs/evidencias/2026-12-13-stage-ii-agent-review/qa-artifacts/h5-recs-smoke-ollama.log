@@ -1,0 +1,57 @@
+PASS: the demo dataset is seeded through the Gateway (seed done: users created 0, existing 7; organizers promoted 0; events created 0, existing 24, completed 0; purchases placed 0, already recorded 10)
+PASS: the private signals answer 404 through the Gateway without a credential: popularity
+PASS: the private signals answer 404 through the Gateway with a forged token: popularity
+PASS: the private signals answer 404 through the Gateway without a credential: purchases
+PASS: the private signals answer 404 through the Gateway with a forged token: purchases
+PASS: 401 with a Bearer challenge for recommendations without a token
+PASS: 401 for recommendations with a token Identity rejects
+PASS: 401 for preferences without a token
+PASS: 403 for recommendations of an account that is not a customer (event_owner)
+PASS: 403 for preferences of an account that is not a customer (event_owner)
+NOTE: waiting 61 s so the catalog copy expires
+H5_RECOMMENDATIONS_SEMANTIC_MODE=ok degraded=false
+PASS: the observed semantic mode (ok) matches the expected one (ok)
+PASS: a cold-start customer gets the popularity strategy
+PASS: every cold-start item is popular or starting soon
+PASS: a persona with purchases gets the hybrid strategy
+PASS: the personalized list differs from the cold-start list
+PASS: the persona list has items explained by its purchases
+PASS: the persona list excludes the events it already holds tickets for
+PASS: every recommended event is in the future and the list has at most 10 items
+PASS: recommendations are private: no-cache, an ETag and Vary: Authorization
+PASS: the Gateway correlation ID reaches the recommendation response
+H5_RECOMMENDATIONS_TRACE_ID=656d7b3bf5fb705ed9932ba8ae19bd08
+PASS: limit=50 is rejected with 422
+PASS: a fresh customer is a cold start and the first request is a MISS
+PASS: the list of the fresh customer is complete, as the pinned mode ok needs
+PASS: the repeated request reports HIT (complete list, cached; 1 request)
+PASS: a matching If-None-Match gets 304 without a body and keeps the ETag
+PASS: a non-matching If-None-Match gets the full 200
+PASS: a draft event is not in any recommendation response
+PASS: the customer buys a ticket for a recommended event
+PASS: the purchased event is excluded from the next recommendations
+PASS: a purchase invalidates the cached list: the next response is a MISS
+PASS: the purchased event is still excluded on the repeated request (HIT)
+PASS: the purchase created exactly one ticket
+PASS: preferences are saved with no-store
+PASS: a preference save forces a MISS
+PASS: the request after the MISS reports HIT (1 request)
+PASS: the purchased event stays excluded after the preference save
+NOTE: the purchase of the draft event answered 403 'Event is not available'
+PASS: a purchase of a draft event is rejected: 403 and its message
+PASS: the published detail is read through the Gateway: MISS, then HIT
+PASS: the Gateway still shows the unpublished event from its cache (HIT, 200)
+PASS: an authenticated read bypasses the cache and sees the truth (BYPASS, 404)
+NOTE: the purchase of the unpublished event answered 403 'Event is not available'
+PASS: the purchase of the unpublished event is rejected (403 and its message) although the cache still shows it
+PASS: no ticket was created by either rejected purchase
+PASS: the smoke event is not recommended (draft-state exclusion only)
+PASS: the anonymous public catalog is a MISS, then a HIT
+PASS: the public catalog carries the shared-cache policy and an ETag
+PASS: the catalog read with Authorization is a BYPASS
+PASS: the Authorization read neither stored nor replaced the shared copy
+PASS: a revoked session gets 401: no cached authorization is involved
+PASS: a complete response was served from the cache (HIT observed, as the pinned mode needs)
+H5_RECOMMENDATIONS_HIT_OBSERVED=true
+PASS: no /api/v1/me/* response was served from the Gateway cache (23 seen)
+PASS: all 50 Stage II recommendation and cache checks

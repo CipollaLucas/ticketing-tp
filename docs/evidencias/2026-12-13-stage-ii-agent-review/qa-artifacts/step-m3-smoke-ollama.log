@@ -1,0 +1,8 @@
+stage-II smoke (ollama) exit=0
+H5_RECOMMENDATIONS_SEMANTIC_MODE=ok degraded=false
+H5_RECOMMENDATIONS_TRACE_ID=656d7b3bf5fb705ed9932ba8ae19bd08
+H5_RECOMMENDATIONS_HIT_OBSERVED=true
+H5_RECOMMENDATIONS_HIT_OBSERVED=true
+PASS: no /api/v1/me/* response was served from the Gateway cache (23 seen)
+PASS: all 50 Stage II recommendation and cache checks
+[exit=0]

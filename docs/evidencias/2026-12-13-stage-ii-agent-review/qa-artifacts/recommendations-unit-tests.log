@@ -1,0 +1,17 @@
+SKIPPED [1] tests/test_pg_store.py:374: Disposable PostgreSQL not configured
+SKIPPED [1] tests/test_pg_store.py:384: Disposable PostgreSQL not configured
+SKIPPED [1] tests/test_pg_store.py:400: Disposable PostgreSQL not configured
+SKIPPED [1] tests/test_pg_store.py:411: Disposable PostgreSQL not configured
+SKIPPED [1] tests/test_pg_store.py:445: Disposable PostgreSQL not configured
+SKIPPED [1] tests/test_pg_store.py:458: Disposable PostgreSQL not configured
+SKIPPED [1] tests/test_pg_store.py:469: Disposable PostgreSQL not configured
+SKIPPED [1] tests/test_redis_cache_integration.py:53: TEST_REDIS_URL is not set
+SKIPPED [1] tests/test_redis_cache_integration.py:60: TEST_REDIS_URL is not set
+SKIPPED [1] tests/test_redis_cache_integration.py:66: TEST_REDIS_URL is not set
+SKIPPED [1] tests/test_redis_cache_integration.py:73: TEST_REDIS_URL is not set
+SKIPPED [1] tests/test_redis_cache_integration.py:82: TEST_REDIS_URL is not set
+SKIPPED [1] tests/test_redis_cache_integration.py:89: TEST_REDIS_URL is not set
+SKIPPED [1] tests/test_redis_cache_integration.py:97: TEST_REDIS_URL is not set
+665 passed, 32 skipped, 1 warning in 9.21s
+All checks passed!
+Success: no issues found in 32 source files

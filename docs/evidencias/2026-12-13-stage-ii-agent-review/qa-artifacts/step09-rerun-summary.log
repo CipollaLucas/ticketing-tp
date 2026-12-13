@@ -1,0 +1,18 @@
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+chdir: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+stage-I smoke exit=1
+           ^^^^^^^^^^^^^^^^^^
+AssertionError
+
+stage-II smoke exit=0
+H5_RECOMMENDATIONS_HIT_OBSERVED=false
+PASS: no /api/v1/me/* response was served from the Gateway cache (23 seen)
+PASS: all 48 Stage II recommendation and cache checks
+correlation exit=0
+PASS: h4-ticketing emits correlated recommendations request and duration
+PASS: H5 recommendation request correlated across five process logs
+faults exit=0
+PASS: all 26 Stage II fault-injection checks
+27
+[exit=0]

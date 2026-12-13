@@ -1,0 +1,181 @@
+{
+  "version": 2,
+  "status": "complete",
+  "decision": "warn",
+  "approved": false,
+  "summary": "ACCEPT WITH CONDITIONS. QA of PR #117 at 4182dd3 on a disposable H5 stack (no model, then the real model on CPU with the ollama volume read-only) and in real Chromium. The demo guide reproduces as written; Stage II smoke 48/48 without the model and 50/50 with it; fault script 26/26; five-log correlation PASS; CI browser UAT PASS; 68 of 71 delta-spec scenarios PASS under my own checks, 3 not run live (unit-level only). No overselling path, cached authorization, reachable internal route, preference text in logs/Redis or leaked secret was found. Four low findings remain open: Identity auth responses lack the no-store the caching-policy spec requires (F-QA-01); the recommendations section overflows the page at widths up to 980 px (F-QA-02); a preferences load failure is shown as a failed save (F-QA-03); catalog embedding is all-or-nothing under a fixed 3 s timeout shared by the warm-up, so a slow provider never recovers (F-QA-04). Production cutover stays NO-GO.",
+  "findings": [
+    {
+      "id": "F-QA-01",
+      "category": "api-contract",
+      "severity": "low",
+      "state": "open",
+      "location": "services/identity/identity/adapters/http.py:120-131 (/auth/me, /auth/logout set no Cache-Control; only login sets no-store at :116); requirement openspec/changes/stage-ii-recommendations-cache/specs/caching-policy/spec.md:57; claims docs/ADR-0015-caching-strategy.md:11,32 and design.md:200",
+      "trigger": "GET /api/v1/auth/me with a valid bearer through the H5 Gateway (same for POST /auth/register, POST /auth/logout, PATCH /admin/users/{id}/role, bad-password login 401 and /auth/me 401)",
+      "impact": "Expected Cache-Control: no-store ('... preference and authentication responses SHALL carry Cache-Control: no-store'); observed no Cache-Control header at all, while /auth/me returns id, username, display_name and role. The spec and ADR-0015 policy table ('auth | no-store (unchanged)') claim a state the code does not have; a browser may store the personal /auth/me body in its private cache. Shared-cache harm is unlikely (Authorization present, Gateway does not cache /auth/). No smoke, fault or contract check asserts Identity headers.",
+      "evidence": [
+        "qa-artifacts/qa-auth-headers.log: 'GET /auth/me 200 cache-control= None', 'POST /auth/register 201 cache-control= None', 'POST /auth/logout 204 cache-control= None', 'POST /auth/login 200 cache-control= no-store'",
+        "qa-artifacts/qa-probe1.log: 'FAIL [CA-7-auth/me] ... observed=x-cache-status=None,None cache-control=None'",
+        "openspec/changes/stage-ii-recommendations-cache/specs/caching-policy/spec.md:57 'Inventory, purchase, ticket, preference and authentication responses SHALL carry Cache-Control: no-store.'"
+      ],
+      "origins": [
+        "qa api probe qa_probe1.py CA-7",
+        "qa header matrix qa_auth_headers.py"
+      ],
+      "resolution": ""
+    },
+    {
+      "id": "F-QA-02",
+      "category": "ui-layout",
+      "severity": "low",
+      "state": "open",
+      "location": "frontend/src/App.css:43 '@media(max-width:980px){.recommendations-section{grid-template-columns:1fr}}' (desktop rule :25 uses minmax(0,2fr); .reco-list li{flex:0 0 230px} at :29)",
+      "trigger": "Logged-in customer opens Explorar at an 800 px desktop viewport or a 390 px mobile viewport (Chromium)",
+      "impact": "Expected the one-column layout to fit the viewport with the carousel scrolling inside its list (as at 1000 px); observed 1fr = minmax(auto,1fr) grows to the min-content width of the non-wrapping list (~2456 px): at 800 px scrollWidth 2494 and the preferences panel ends at x=2492 (textarea and save button off screen); at 390 px mobile scrollWidth 2474. Anonymous catalog at 390 px does not overflow, so the regression comes from this change. Customers on phones/tablets/narrow windows get sideways page scrolling; no function lost.",
+      "evidence": [
+        "qa-artifacts/qa-overflow2.log: '800 desktop {\"innerWidth\": 800, \"scrollWidth\": 2494, ... \"prefsRight\": 2492}', '1000 desktop {... \"scrollWidth\": 1000 ...}'",
+        "qa-artifacts/qa-overflow.log: 'customer-catalog {\"scrollWidth\": 2474 ...}', 'anonymous-catalog {\"scrollWidth\": 390, \"innerWidth\": 390 ...}'",
+        "qa-artifacts/qa-browser.log: 'FAIL [BR-16] Mobile 390px ... page_horizontal_overflow=True'",
+        "qa-artifacts/qa-browser/br16-section-800.png, qa-browser/br16-section-390-mobile.png, qa-browser/br16-section-1000.png"
+      ],
+      "origins": [
+        "qa exploratory browser qa_browser.py BR-16",
+        "qa layout probe qa_overflow.py, qa_overflow2.py"
+      ],
+      "resolution": ""
+    },
+    {
+      "id": "F-QA-03",
+      "category": "ui-state",
+      "severity": "low",
+      "state": "open",
+      "location": "frontend/src/PreferencesPanel.tsx:40-45 (loadStoredPreferences maps every non-404/503 load failure to the save 'failed' action); :87 renders 'No se guardaron tus preferencias: ${state.error}'",
+      "trigger": "Real: h5-recommendations container stopped, the H5 Gateway answers 504 to GET /api/v1/me/preferences and /me/recommendations. Synthetic: GET /me/preferences answers 500.",
+      "impact": "Expected a load failure to be reported as a load failure (the section reports its state truthfully; the panel reports success or the validation error of a save); observed 'No se guardaron tus preferencias: Error HTTP 504' before the customer saved anything, with an enabled empty textarea, so a save after recovery silently replaces stored preferences the customer never saw. The carousel beside it correctly shows its error state with Reintentar. A real outage gives 504, which the 404/503 hiding rule does not cover. Unit tests and the CI browser UAT cover load 404/503 and save errors only.",
+      "evidence": [
+        "qa-artifacts/qa-browser.log: 'PASS [BR-8] REAL ... gateway_statuses=[(\\'/api/v1/me/preferences\\', 504), (\\'/api/v1/me/recommendations\\', 504)] ... preferences_status=\\'No se guardaron tus preferencias: Error HTTP 504\\' catalog_cards=20'",
+        "qa-artifacts/qa-browser.log: 'FAIL [BR-15] SYNTHETIC: 500 on load ... preferences_status=\\'No se guardaron tus preferencias: x\\''",
+        "qa-artifacts/qa-browser/br8-real-recommendations-down.png, qa-browser/br15-load-error-500.png"
+      ],
+      "origins": [
+        "qa exploratory browser qa_browser.py BR-8 (real outage) and BR-15 (synthetic 500)"
+      ],
+      "resolution": ""
+    },
+    {
+      "id": "F-QA-04",
+      "category": "robustness",
+      "severity": "low",
+      "state": "open",
+      "location": "services/recommendations/recommendations_service/adapters/embedding.py:21,72-80 (DEFAULT_TIMEOUT_SECONDS=3.0 over the whole batch request; timeout -> _failed('timeout')); application/embedding_sync.py:72-79 (batches of up to 64, first failed batch stops); settings.py:27; reindex.py:92 builds the same adapter via build_embedding_port (adapters/embedding.py:146 passes settings.embedding_timeout_seconds); docs/ETAPA-II-DEMO-GUIA.md sections 5.2 and 10",
+      "trigger": "Ollama overlay on CPU (ollama volume read-only), catalog of 34 published events (24 seeded + 10 QA), host under foreign CPU load (another session's u29-ollama container, load 12-16); run python -m recommendations_service.reindex, then personalized GET /api/v1/me/recommendations",
+      "impact": "Expected the warm-up to embed the catalog and later requests to use the semantic signal; observed both reindex runs 'events seen: 34, already stored: 0, embedded: 0, failed: 34' (timeout, exit 1), and every personalized request then took ~3.1 s and was degraded with semantic=unavailable (4/4), never self-healing because each request retries the same 34-text batch. Direct batch of 34 took 3.93 s, 64 took 6.93 s. With EMBEDDING_TIMEOUT_SECONDS=60 on reindex only, 34 were embedded in 6.7 s and all later checks passed with the default 3 s. The guide's remedy (run reindex first) shares the request-path timeout. The degraded contract (200, marked degraded) holds. Observed under foreign CPU contention; idle-host behavior at this size not measured.",
+      "evidence": [
+        "qa-artifacts/step-m1-ollama-up.log: 'ollama /root/.ollama RW=false', 'reindex: the embedding provider failed: timeout', 'reindex: events seen: 34, already stored: 0, embedded: 0, failed: 34', 'reindex exit=1', 'reindex#2 exit=1'",
+        "qa-artifacts/embed-latency-cpu-contended.log: 'batch=34 seconds=3.93 vectors=34 dims=768', 'batch=64 seconds=6.93 vectors=64 dims=768'",
+        "qa-artifacts/qa-latency-cpu-contended.log: 'demo-jazz #1: 200 3.20s degraded=True semantic=unavailable cache=MISS' (4 of 4 personalized requests)",
+        "qa-artifacts/step-m2-reindex.log: 'reindex: events seen: 34, already stored: 0, embedded: 34, failed: 0', 'real 0m6,682s', 'reindex (60 s timeout override) exit=0', 'embeddinggemma:300m|34|768|768'"
+      ],
+      "origins": [
+        "qa model-on run (guide section 10, CPU overlay)",
+        "qa latency probes embed_latency.py, qa_latency.py"
+      ],
+      "resolution": ""
+    }
+  ],
+  "limitations": [
+    "Spec scenarios not run live (unit-level evidence only, author's tests within the 665 passing): external embedding provider request body contents, near-duplicate events (MMR), weakly relevant event does not displace a strong one (MMR)",
+    "Not run: Legacy (the 'runs against Legacy' route-unavailable scenario was exercised with synthetic 404/503), demo mode, GPU overlay beyond 'config -q', OpenAI provider, the 32 PostgreSQL/Redis integration tests (skipped without URLs), Identity/Events/Ticketing unit suites",
+    "CI was read with gh (run 49130394805 on 4182dd3, 13/13 jobs pass), not re-run",
+    "Model phase ran while a foreign container (u29-ollama, not touched) used ~12 CPU cores; latency figures are under contention; whether F-QA-04 occurs on an idle host was not measured",
+    "Browser: Playwright 1.62.0 / Chromium 151.0.7922.34 headless shell (CI pins 1.56), Linux only; Vite on 127.0.0.1:5183 instead of 5173; no screen-reader or accessibility audit beyond keyboard and focus",
+    "Harness errors corrected and re-run (not product defects): qa_probe3 ER-D1/CA-14 wrong expectation (customer needed no provider call) re-run as qa_probe4 ER-D1c/CA-14b; qa_probe3 ER-B2b vacuous, re-run as ER-B2c; qa_browser.py stopped at a re-login step after BR-8, preference checks re-run in qa_browser_prefs.py",
+    "Shared scratchpad: another process deleted the first snapshot mid-run at 13:13; re-extracted and re-verified (760 blobs, 0 mismatches), image IDs of rebuilt images equal to the running ones, gateway conf identical, and snapshot-dependent steps re-run",
+    "Stage I smoke is single-use per stack (assert mine['total'] == 1); its re-run failed, the first run passed; pre-existing Stage I behavior, outside Stage II scope",
+    "Exact data preconditions not built for: purchased events 'yesterday/last month' and orders outside the 90-day window (ordering and fields verified), 'every upcoming event has sales' and 'no event has sales' (reasons verified per item); 'stores nothing'/'reads no orders' not inspected in the database",
+    "Not defects, noted: English server validation messages inside the Spanish UI (pre-existing pattern); the Ticketing audit line of a recommendation hop carries the customer UUID in the path (pseudonymous id, not a secret); after a page reload the React session is lost (Stage I, memory-only session)",
+    "Secrets were generated inside one driver process and never written; ~/.h5-demo.env was not read or written; a final scan found none of the five values in any artifact or container log"
+  ],
+  "reviewed_revision": "4182dd3c9ca1e373adca81cf579d5ea0978b70a6 (PR #117 head feat/stage-ii-recommendations-cache; tree 860d407f529f0562e85a2e4f9a4a794cc1201542); git archive snapshot, 760 blobs verified, 0 mismatches; sha256 of git ls-tree -r listing 8794202e87a5da99787ef654efe764ac8d49ddcfa1935d1f1e31e85407e8ab02 (qa-artifacts/lstree.txt)",
+  "evidence": [
+    "snapshot: git archive 4182dd3 -> scratch dir; verify_snap.py 760 blobs, 0 mismatches; lstree sha256 8794202e87a5da99787ef654efe764ac8d49ddcfa1935d1f1e31e85407e8ab02 (qa-artifacts/lstree.txt)",
+    "build: dc build h3-identity h3-events h4-ticketing h5-recommendations h5-recommendations-smoke h5-gateway-smoke -> exit 0 (qa-artifacts/step04-build.log); rebuild from re-verified snapshot gives identical image IDs and gateway conf sha 2815d0c03d0d0de2 (qa-artifacts/step04b-provenance.log)",
+    "guide section 4 bring-up -> 10 containers Healthy, {\"status\":\"ok\",\"mode\":\"three-service-preview\"}, 0001_recommendations (head) (qa-artifacts/step04-up.log)",
+    "guide section 5 seed x2 + reindex without model -> 'users created 7 ... events created 24 ... purchases placed 10', repeat idempotent, reindex 'provider is disabled' exit 1 as documented (qa-artifacts/step05-seed-reindex.log)",
+    "guide sections 6-8.5 run literally (qa-artifacts/guide/sections-6-8.sh) -> outputs match the guide apart from ETags: purchase 201 and exclusion, no-store preferences, 304, MISS/HIT/BYPASS, STALE then REVALIDATED, Redis-down BYPASS with the same ETag as the later MISS, internal routes 404 x4 (qa-artifacts/step06-08-guide.log)",
+    "Stage I smoke exit 0, 8 PASS lines (qa-artifacts/h5-smoke.log); Stage II smoke exit 0 'PASS: all 48 Stage II recommendation and cache checks', HIT_OBSERVED=false (qa-artifacts/h5-recs-smoke.log)",
+    "verify_h5_correlation.py -> 'PASS: H5 recommendation request correlated across five process logs' (qa-artifacts/step09-smoke-correlation.log)",
+    "verify_stage_ii_faults.py -> 'PASS: all 26 Stage II fault-injection checks' (qa-artifacts/step09-faults.log)",
+    "re-run from re-verified snapshot: Stage II smoke 48/48, correlation PASS, faults 26/26; Stage I smoke not idempotent (qa-artifacts/step09-rerun-summary.log)",
+    "qa_probe1.py (no model) -> 76/77 PASS, FAIL CA-7-auth/me (qa-artifacts/qa-probe1.log, qa_probe1-1797177917.json)",
+    "qa_auth_headers.py -> only POST /auth/login sends no-store (qa-artifacts/qa-auth-headers.log)",
+    "qa_probe2.py (time-based and faults) -> 13/13 PASS: unpublished gone after 92 s, started event gone, Identity paused 503 after 2.0 s, Ticketing paused degraded 200, signals flag off 404 and degraded 200, rollback restored (qa-artifacts/qa-probe2.log)",
+    "frontend: npm install --no-audit --no-fund --no-package-lock; vitest 67/67 pass (9 files); tsc -b exit 0; eslint exit 0 (qa-artifacts/vitest.log, tsc.log, eslint.log)",
+    "CI browser UAT scripts/h5_react_browser_uat.py (H5_UAT_BASE=http://127.0.0.1:5183) -> exit 0, all PASS lines including carousel, keyboard, focus ring, Vary, ETag revalidation after save, 501-char block, owner/admin no carousel, session expiry on load and save (qa-artifacts/step10-browser-uat.log, h5-browser/*.png)",
+    "qa_browser.py -> 10 PASS, 2 FAIL (BR-16 F-QA-02, BR-15 F-QA-03); qa_browser_prefs.py -> 8/8 PASS; qa_overflow*.py (qa-artifacts/qa-browser.log, qa-browser-prefs.log, qa-overflow.log, qa-overflow2.log, qa-browser/*.png)",
+    "recommendations image: pytest '665 passed, 32 skipped'; ruff 'All checks passed!'; mypy 'no issues found in 32 source files' (qa-artifacts/recommendations-unit-tests.log)",
+    "scripts: h5_gateway_contract_check.py PASS; unittest discover 'Ran 110 tests ... OK' (qa-artifacts/scripts-unit-tests.log)",
+    "Ollama overlay CPU, ollama volume RW=false, config -q OK with and without the GPU file (config only); reindex x2 embedded 0 failed 34 timeout (qa-artifacts/step-m1-ollama-up.log); embed latency under contention (qa-artifacts/embed-latency-cpu-contended.log, qa-latency-cpu-contended.log)",
+    "reindex with EMBEDDING_TIMEOUT_SECONDS=60 -> embedded 34 in 6.7 s; second run with default embedded 0; 34 vectors of 768 dims (qa-artifacts/step-m2-reindex.log)",
+    "model-on smoke H5_EXPECT_SEMANTIC=ok -> 'PASS: all 50 ...', semantic ok, HIT_OBSERVED=true; trace 656d7b3bf5fb705ed9932ba8ae19bd08 in five logs (qa-artifacts/step-m3-smoke-ollama.log, h5-recs-smoke-ollama.log, step-m3-correlation-ollama.log)",
+    "qa_probe3.py (model on) -> 14/16 PASS (2 FAIL are a harness expectation error, re-tested) ; qa_probe4.py -> 5/5 PASS incl. ER-D1c provider timeout 200 after 3.1 s degraded semantic=unavailable, CA-14b degraded not cached, ER-B2c started event leaves a cached list (qa-artifacts/qa-probe3.log, qa-probe4.log)",
+    "qa_browser_model.py -> BR-M1 PASS non-degraded, no notice, API order (qa-artifacts/qa-browser-model.log, qa-browser/brm1-carousel-model-on.png)",
+    "secret scan: 5 generated secrets in 0 files and 0 container log lines (qa-artifacts/secret-scan.log)",
+    "guide section 11: dc down --remove-orphans with the same F -> 0 containers and 0 networks; external ollama volume kept (qa-artifacts/step11-down.log); Vite and driver stopped by PID; ports 8091 and 5183 free",
+    "spec tally: 71 scenarios across 7 delta specs -> 68 PASS, 3 not run live; 1 SHALL clause FAIL (F-QA-01); per-scenario table in qa-review.md",
+    "CI read via gh: run 49130394805 on 4182dd3, 13/13 jobs pass; PR #117 open, head 4182dd3"
+  ],
+  "visual": {
+    "requested": "browser",
+    "executed": "browser",
+    "reason": "recommendations-web scenarios are interactive React UI criteria; exercised with Playwright 1.62.0 / Chromium 151.0.7922.34 headless shell against Vite on 127.0.0.1:5183 proxied to the disposable H5 Gateway 127.0.0.1:8091 (CI pins Playwright 1.56; 1.62 used because only its Chromium build was installed, nothing downloaded)",
+    "url": "http://127.0.0.1:5183/#catalog",
+    "required": [
+      "customer with recommendations: carousel shows the API items in the API order with name, venue, date and reason",
+      "keyboard navigation: arrows move between cards and Enter opens the event detail",
+      "not a customer: anonymous, owner and administrator see no carousel and send no recommendation calls",
+      "degraded response: items shown with a brief notice",
+      "route not available (404/503): section hidden, catalog keeps working",
+      "session expired: banner shows the expired-session message",
+      "save preferences: confirmation and one carousel reload; 500-character limit enforced",
+      "validation error on save: error shown, text kept, no success claimed"
+    ],
+    "checked": [
+      "customer with recommendations: carousel shows the API items in the API order with name, venue, date and reason",
+      "keyboard navigation: arrows move between cards and Enter opens the event detail",
+      "not a customer: anonymous, owner and administrator see no carousel and send no recommendation calls",
+      "degraded response: items shown with a brief notice",
+      "route not available (404/503): section hidden, catalog keeps working",
+      "session expired: banner shows the expired-session message",
+      "save preferences: confirmation and one carousel reload; 500-character limit enforced",
+      "validation error on save: error shown, text kept, no success claimed",
+      "narrow viewports 390 px and 800 px: page overflow found (F-QA-02)",
+      "real Recommendations outage (Gateway 504): carousel error with retry; preferences panel misreports a failed save (F-QA-03)",
+      "model on: non-degraded carousel without notice (BR-M1)",
+      "HTML-looking preference text rendered as text, no execution; no uncaught JS errors"
+    ],
+    "pending": [],
+    "artifacts": [
+      "qa-artifacts/h5-browser/carousel.png",
+      "qa-artifacts/h5-browser/carousel-focus-ring.png",
+      "qa-artifacts/h5-browser/preferences-saved.png",
+      "qa-artifacts/h5-browser/session-expired.png",
+      "qa-artifacts/h5-browser/owner-published.png",
+      "qa-artifacts/h5-browser/administrator.png",
+      "qa-artifacts/h5-browser/customer-ticket.png",
+      "qa-artifacts/qa-browser/br1-carousel-degraded.png",
+      "qa-artifacts/qa-browser/br3-enter-opens-detail.png",
+      "qa-artifacts/qa-browser/br6-hidden-404.png",
+      "qa-artifacts/qa-browser/br6-hidden-503.png",
+      "qa-artifacts/qa-browser/br8-real-recommendations-down.png",
+      "qa-artifacts/qa-browser/br11-after-reload.png",
+      "qa-artifacts/qa-browser/br12-real-422.png",
+      "qa-artifacts/qa-browser/br15-load-error-500.png",
+      "qa-artifacts/qa-browser/br16-section-800.png",
+      "qa-artifacts/qa-browser/br16-section-390-mobile.png",
+      "qa-artifacts/qa-browser/br16-section-1000.png",
+      "qa-artifacts/qa-browser/br17-saved-and-reloaded.png",
+      "qa-artifacts/qa-browser/brm1-carousel-model-on.png"
+    ]
+  }
+}

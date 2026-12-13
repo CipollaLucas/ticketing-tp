@@ -1,0 +1,312 @@
+Compose can now delegate builds to bake for better performance.
+ To do so, set COMPOSE_BAKE=true.
+#0 building with "default" instance using docker driver
+
+#1 [h3-events internal] load build definition from Dockerfile
+#1 transferring dockerfile: 525B done
+#1 DONE 0.0s
+
+#2 [h4-ticketing internal] load build definition from Dockerfile
+#2 transferring dockerfile: 513B done
+#2 DONE 0.0s
+
+#3 [h3-identity internal] load build definition from Dockerfile
+#3 transferring dockerfile: 313B done
+#3 DONE 0.0s
+
+#4 [h3-identity internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 1.1s
+
+#5 [h3-identity internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#6 [h4-ticketing internal] load .dockerignore
+#6 transferring context: 2B done
+#6 DONE 0.0s
+
+#7 [h3-events internal] load .dockerignore
+#7 transferring context: 2B done
+#7 DONE 0.0s
+
+#8 [h3-events 1/8] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#8 DONE 0.0s
+
+#9 [h3-identity internal] load build context
+#9 transferring context: 1.51kB done
+#9 DONE 0.0s
+
+#10 [h4-ticketing internal] load build context
+#10 transferring context: 3.08kB done
+#10 DONE 0.0s
+
+#11 [h3-events internal] load build context
+#11 transferring context: 2.84kB done
+#11 DONE 0.0s
+
+#12 [h3-identity 3/8] COPY pyproject.toml .
+#12 CACHED
+
+#13 [h3-identity 4/8] COPY identity ./identity
+#13 CACHED
+
+#14 [h3-identity 5/8] RUN pip install --no-cache-dir -e '.[dev]'
+#14 CACHED
+
+#15 [h3-identity 6/8] COPY alembic.ini .
+#15 CACHED
+
+#16 [h3-identity 7/8] COPY alembic ./alembic
+#16 CACHED
+
+#17 [h3-identity 8/8] COPY tests ./tests
+#17 CACHED
+
+#18 [h3-events 10/12] COPY h4_live_smoke.py ./h4_live_smoke.py
+#18 CACHED
+
+#19 [h3-events  7/12] COPY alembic ./alembic
+#19 CACHED
+
+#20 [h3-events  5/12] RUN pip install --no-cache-dir -e '.[dev]'
+#20 CACHED
+
+#21 [h3-events  9/12] COPY h3_contract_smoke.py ./h3_contract_smoke.py
+#21 CACHED
+
+#22 [h3-events  6/12] COPY alembic.ini .
+#22 CACHED
+
+#23 [h3-events  4/12] COPY events_service ./events_service
+#23 CACHED
+
+#24 [h3-events  8/12] COPY tests ./tests
+#24 CACHED
+
+#25 [h3-events 11/12] COPY h4_fault_proxy.py ./h4_fault_proxy.py
+#25 CACHED
+
+#26 [h3-events  3/12] COPY pyproject.toml .
+#26 CACHED
+
+#27 [h3-events 12/12] COPY h4_fault_recovery_smoke.py ./h4_fault_recovery_smoke.py
+#27 CACHED
+
+#28 [h4-ticketing  7/11] COPY alembic ./alembic
+#28 CACHED
+
+#29 [h4-ticketing 2/8] WORKDIR /app
+#29 CACHED
+
+#30 [h4-ticketing 10/11] COPY h4_concurrent_http_smoke.py ./h4_concurrent_http_smoke.py
+#30 CACHED
+
+#31 [h4-ticketing  5/11] RUN pip install --no-cache-dir -e '.[dev]'
+#31 CACHED
+
+#32 [h4-ticketing  4/11] COPY ticketing_service ./ticketing_service
+#32 CACHED
+
+#33 [h4-ticketing  8/11] COPY tests ./tests
+#33 CACHED
+
+#34 [h4-ticketing  6/11] COPY alembic.ini .
+#34 CACHED
+
+#35 [h4-ticketing  3/11] COPY pyproject.toml .
+#35 CACHED
+
+#36 [h4-ticketing  9/11] COPY h4_confirmed_order_smoke.py ./h4_confirmed_order_smoke.py
+#36 CACHED
+
+#37 [h4-ticketing 11/11] COPY h5_gateway_smoke.py ./h5_gateway_smoke.py
+#37 CACHED
+
+#38 [h3-identity] exporting to image
+#38 exporting layers done
+#38 writing image sha256:b6a9f0284ec36c071a5c554f133cb0a194207af8f0d5b8b8e182ed2b4ff56dc4 done
+#38 naming to docker.io/library/h5-gateway-uat-h3-identity done
+#38 DONE 0.0s
+
+#39 [h4-ticketing] exporting to image
+#39 exporting layers done
+#39 writing image sha256:5a07794aa075bc17ffa852d366ec79893c981a9aa98c02cae5c55a09b81eca21 done
+#39 naming to docker.io/library/h5-gateway-uat-h4-ticketing done
+#39 DONE 0.0s
+
+#40 [h3-events] exporting to image
+#40 exporting layers done
+#40 writing image sha256:0ec46a6f291173d6bc675989af48a7e9797be85583df624d9bb1d2634c7bd58d done
+#40 naming to docker.io/library/h5-gateway-uat-h3-events done
+#40 DONE 0.0s
+
+#41 [h3-identity] resolving provenance for metadata file
+#41 DONE 0.0s
+
+#42 [h4-ticketing] resolving provenance for metadata file
+#42 DONE 0.0s
+
+#43 [h3-events] resolving provenance for metadata file
+#43 DONE 0.0s
+
+#44 [h5-recommendations internal] load build definition from Dockerfile
+#44 transferring dockerfile: 504B done
+#44 DONE 0.0s
+
+#4 [h5-recommendations internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 1.4s
+
+#45 [h5-recommendations internal] load .dockerignore
+#45 transferring context: 2B done
+#45 DONE 0.0s
+
+#8 [h5-recommendations  1/10] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#8 DONE 0.0s
+
+#46 [h5-recommendations internal] load build context
+#46 transferring context: 3.80kB done
+#46 DONE 0.0s
+
+#47 [h5-recommendations  8/10] COPY tests ./tests
+#47 CACHED
+
+#48 [h5-recommendations  7/10] COPY alembic ./alembic
+#48 CACHED
+
+#29 [h5-recommendations  2/10] WORKDIR /app
+#29 CACHED
+
+#49 [h5-recommendations  9/10] COPY demo ./demo
+#49 CACHED
+
+#50 [h5-recommendations  4/10] COPY recommendations_service ./recommendations_service
+#50 CACHED
+
+#51 [h5-recommendations  6/10] COPY alembic.ini .
+#51 CACHED
+
+#52 [h5-recommendations  3/10] COPY pyproject.toml .
+#52 CACHED
+
+#53 [h5-recommendations  5/10] RUN pip install --no-cache-dir -e '.[dev]'
+#53 CACHED
+
+#54 [h5-recommendations 10/10] COPY h5_recommendations_smoke.py .
+#54 CACHED
+
+#55 [h5-recommendations] exporting to image
+#55 exporting layers done
+#55 writing image sha256:1b73a4220be250d7343f9024bdd3b806f5ebaab39e39017c8249c67644124638 done
+#55 naming to docker.io/library/h5-gateway-uat-h5-recommendations done
+#55 DONE 0.0s
+
+#56 [h5-recommendations] resolving provenance for metadata file
+#56 DONE 0.0s
+
+#57 [h5-gateway-smoke internal] load build definition from Dockerfile
+#57 transferring dockerfile: 513B done
+#57 DONE 0.0s
+
+#58 [h5-recommendations-smoke internal] load build definition from Dockerfile
+#58 transferring dockerfile: 504B done
+#58 DONE 0.0s
+
+#4 [h5-recommendations-smoke internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 1.6s
+
+#59 [h5-recommendations-smoke internal] load .dockerignore
+#59 transferring context: 2B done
+#59 DONE 0.0s
+
+#60 [h5-gateway-smoke internal] load .dockerignore
+#60 transferring context: 2B done
+#60 DONE 0.0s
+
+#8 [h5-gateway-smoke  1/10] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#8 DONE 0.0s
+
+#61 [h5-recommendations-smoke internal] load build context
+#61 transferring context: 3.80kB done
+#61 DONE 0.0s
+
+#62 [h5-gateway-smoke internal] load build context
+#62 transferring context: 3.08kB done
+#62 DONE 0.0s
+
+#63 [h5-recommendations-smoke  7/10] COPY alembic ./alembic
+#63 CACHED
+
+#64 [h5-recommendations-smoke  5/10] RUN pip install --no-cache-dir -e '.[dev]'
+#64 CACHED
+
+#65 [h5-recommendations-smoke  4/10] COPY recommendations_service ./recommendations_service
+#65 CACHED
+
+#66 [h5-recommendations-smoke  3/10] COPY pyproject.toml .
+#66 CACHED
+
+#67 [h5-recommendations-smoke  6/10] COPY alembic.ini .
+#67 CACHED
+
+#68 [h5-recommendations-smoke  8/10] COPY tests ./tests
+#68 CACHED
+
+#69 [h5-recommendations-smoke  9/10] COPY demo ./demo
+#69 CACHED
+
+#70 [h5-recommendations-smoke 10/10] COPY h5_recommendations_smoke.py .
+#70 CACHED
+
+#71 [h5-gateway-smoke  7/11] COPY alembic ./alembic
+#71 CACHED
+
+#72 [h5-gateway-smoke 10/11] COPY h4_concurrent_http_smoke.py ./h4_concurrent_http_smoke.py
+#72 CACHED
+
+#73 [h5-gateway-smoke  8/11] COPY tests ./tests
+#73 CACHED
+
+#74 [h5-gateway-smoke  6/11] COPY alembic.ini .
+#74 CACHED
+
+#75 [h5-gateway-smoke  3/11] COPY pyproject.toml .
+#75 CACHED
+
+#76 [h5-gateway-smoke  5/11] RUN pip install --no-cache-dir -e '.[dev]'
+#76 CACHED
+
+#29 [h5-gateway-smoke  2/10] WORKDIR /app
+#29 CACHED
+
+#77 [h5-gateway-smoke  9/11] COPY h4_confirmed_order_smoke.py ./h4_confirmed_order_smoke.py
+#77 CACHED
+
+#78 [h5-gateway-smoke  4/11] COPY ticketing_service ./ticketing_service
+#78 CACHED
+
+#79 [h5-gateway-smoke 11/11] COPY h5_gateway_smoke.py ./h5_gateway_smoke.py
+#79 CACHED
+
+#80 [h5-recommendations-smoke] exporting to image
+#80 exporting layers done
+#80 writing image sha256:1ce9a7ec82c3977ed8ac0cd2346d573f9445659ed30f279291dcb0e1b153a7c8 done
+#80 naming to docker.io/library/h5-gateway-uat-h5-recommendations-smoke done
+#80 DONE 0.0s
+
+#81 [h5-gateway-smoke] exporting to image
+#81 exporting layers done
+#81 writing image sha256:b262ad0bb72df812465f9232e756ae7bd0d8a8ce0d33460d60114d9f078e638f done
+#81 naming to docker.io/library/h5-gateway-uat-h5-gateway-smoke done
+#81 DONE 0.0s
+
+#82 [h5-recommendations-smoke] resolving provenance for metadata file
+#82 DONE 0.0s
+
+#83 [h5-gateway-smoke] resolving provenance for metadata file
+#83 DONE 0.0s
+ h3-events  Built
+ h3-identity  Built
+ h4-ticketing  Built
+ h5-gateway-smoke  Built
+ h5-recommendations  Built
+ h5-recommendations-smoke  Built

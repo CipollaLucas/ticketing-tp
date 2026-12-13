@@ -1,0 +1,114 @@
+[
+ {
+  "id": "ER-S1",
+  "scenario": "History drives semantic similarity: after buying a jazz concert, the blues festival (no shared word) ranks above the football match",
+  "ok": true,
+  "observed": "purchase=201 semantic=ok pos_blues=3 pos_football=5",
+  "expected": ""
+ },
+ {
+  "id": "ER-S2",
+  "scenario": "Preferences drive similarity without history (semantic, no shared word): 'stand-up comedy' ranks the monologue night above the opera",
+  "ok": true,
+  "observed": "semantic=ok pos_monologues=8 pos_opera=None strategy=hybrid",
+  "expected": ""
+ },
+ {
+  "id": "CA-11",
+  "scenario": "Repeated request with nothing changed: first MISS then HIT, not degraded",
+  "ok": true,
+  "observed": "MISS -> HIT degraded=False same_etag=True",
+  "expected": ""
+ },
+ {
+  "id": "CA-9b",
+  "scenario": "HIT revalidated with If-None-Match: 304 without a body",
+  "ok": true,
+  "observed": "304 cache=HIT",
+  "expected": ""
+ },
+ {
+  "id": "ER-T1",
+  "scenario": "Precondition: the soon-starting event is in the cached list",
+  "ok": true,
+  "observed": "in_list=True",
+  "expected": ""
+ },
+ {
+  "id": "CA-10b",
+  "scenario": "Redis TTLs per data type with the model on (list<=120 s, qemb<=24 h, catalog<=60 s, popularity<=300 s, event<=600 s)",
+  "ok": true,
+  "observed": "{'popularity': (1, 53, 53), 'qemb': (3, 86257, 86399), 'list': (3, 114, 119), 'catalog': (1, 51, 51)}",
+  "expected": ""
+ },
+ {
+  "id": "CP-PRIV-3b",
+  "scenario": "Redis holds no key or value containing the preference text (model on, list and query vector cached)",
+  "ok": true,
+  "observed": "keys_scanned=10 hits=[]",
+  "expected": ""
+ },
+ {
+  "id": "CA-12",
+  "scenario": "Same preference text for two customers: the provider is asked to embed it once",
+  "ok": true,
+  "observed": "embed calls: first customer +1, second customer +0",
+  "expected": ""
+ },
+ {
+  "id": "CA-13",
+  "scenario": "Request after a purchase: MISS and the bought event is excluded (non-degraded path)",
+  "ok": true,
+  "observed": "before=HIT purchase=201 after=MISS excluded=True",
+  "expected": ""
+ },
+ {
+  "id": "CP-6",
+  "scenario": "Preferences change after a cached response: next response is MISS, computed from the new preferences, then HIT",
+  "ok": true,
+  "observed": "before=HIT after_save=MISS next=HIT monologues_pos=4",
+  "expected": ""
+ },
+ {
+  "id": "ER-D1",
+  "scenario": "Embedding provider times out: 200, degraded, semantic unavailable, items from lexical and popularity",
+  "ok": false,
+  "observed": "200 after 0.2s signals={'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'ok'}",
+  "expected": ""
+ },
+ {
+  "id": "CA-14",
+  "scenario": "Degraded list is not cached: the repeat is MISS (never HIT)",
+  "ok": false,
+  "observed": "HIT",
+  "expected": ""
+ },
+ {
+  "id": "ER-D1b",
+  "scenario": "After the provider returns, the semantic signal is ok again",
+  "ok": true,
+  "observed": "{'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'ok'}",
+  "expected": ""
+ },
+ {
+  "id": "ER-B2b",
+  "scenario": "Event already started: not recommended even though the previous list is still cached (miss on a started item)",
+  "ok": true,
+  "observed": "cache=MISS soon_in_list=False list_age=95s",
+  "expected": ""
+ },
+ {
+  "id": "CA-15",
+  "scenario": "Request after the cached list expires (>120 s): MISS",
+  "ok": true,
+  "observed": "MISS -> HIT -> after 122s MISS",
+  "expected": ""
+ },
+ {
+  "id": "CA-16",
+  "scenario": "Cache server down: 200 BYPASS with the same items as computed with an empty cache",
+  "ok": true,
+  "observed": "down=200/BYPASS empty=MISS same_items=True same_etag=True",
+  "expected": ""
+ }
+]

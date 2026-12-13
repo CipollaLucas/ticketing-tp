@@ -1,0 +1,25 @@
+stage-I smoke exit=0
+PASS: create draft, zone, publish, catalog, inventory, buy and ticket list
+PASS: repeat purchase replays one order, changed payload conflicts
+PASS: confirmed order blocks unpublish; logout invalidates customer token
+stage-II smoke exit=0
+H5_RECOMMENDATIONS_HIT_OBSERVED=false
+PASS: no /api/v1/me/* response was served from the Gateway cache (23 seen)
+PASS: all 48 Stage II recommendation and cache checks
+PASS: h5-gateway emits correlated publish request and duration
+PASS: h3-identity emits correlated publish request and duration
+PASS: h3-events emits correlated publish request and duration
+PASS: h4-ticketing emits correlated publish request and duration
+PASS: h5-gateway emits correlated purchase request and duration
+PASS: h3-identity emits correlated purchase request and duration
+PASS: h3-events emits correlated purchase request and duration
+PASS: h4-ticketing emits correlated purchase request and duration
+PASS: H5 publication and purchase correlated across four process logs
+PASS: h5-gateway emits correlated recommendations request and duration
+PASS: h5-recommendations emits correlated recommendations request and duration
+PASS: h3-identity emits correlated recommendations request and duration
+PASS: h3-events emits correlated recommendations request and duration
+PASS: h4-ticketing emits correlated recommendations request and duration
+PASS: H5 recommendation request correlated across five process logs
+correlation exit=0
+[exit=0]

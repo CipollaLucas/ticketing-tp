@@ -1,0 +1,10 @@
+H5_PUBLISH_TRACE_ID=b10b07a3c13cf7b426c3a24bb4de14d0
+H5_PURCHASE_TRACE_ID=29286c9d591b6863b50b8c2dc06a094a
+Traceback (most recent call last):
+  File "/app/h5_gateway_smoke.py", line 341, in <module>
+    main()
+  File "/app/h5_gateway_smoke.py", line 302, in main
+    assert mine["total"] == 1
+           ^^^^^^^^^^^^^^^^^^
+AssertionError
+

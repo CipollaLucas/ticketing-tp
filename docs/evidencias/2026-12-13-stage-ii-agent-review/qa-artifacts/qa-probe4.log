@@ -1,0 +1,13 @@
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+chdir: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+== started event while the list is cached (dedicated customer, never buys it)
+PASS [ER-T2] Precondition: the soon-starting event is in a cached (HIT) list :: observed=MISS -> HIT pos=0 semantic=ok
+PASS [ER-B2c] Event already started: not recommended even though the previous list is still cached (list age < 120 s) :: observed=cache=MISS soon_in_list=False list_age=90s
+== provider timeout when an embedding is needed
+PASS [ER-D1c] Embedding provider times out (new preference text needs a query vector): 200, degraded, semantic unavailable, lexical/popularity items :: observed=200 after 3.1s signals={'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'unavailable'} items=10
+PASS [CA-14b] Degraded list is not cached: the repeat is MISS, never HIT :: observed=MISS degraded=True
+INFO provider paused, customer with purchases only (all vectors stored): 200 after 0.2s semantic=ok (no provider call needed)
+PASS [ER-D1d] After the provider returns, the same customer gets semantic ok and is cached again :: observed={'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'ok'} cache=MISS
+SUMMARY: 5/5 PASS, 0 FAIL
+[exit=0]

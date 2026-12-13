@@ -1,0 +1,7 @@
+demo-jazz #1: 200 3.20s degraded=True semantic=unavailable cache=MISS
+demo-jazz #2: 200 3.10s degraded=True semantic=unavailable cache=MISS
+demo-escena #1: 200 3.07s degraded=True semantic=unavailable cache=MISS
+demo-escena #2: 200 3.08s degraded=True semantic=unavailable cache=MISS
+demo-recien-llegado #1: 200 0.05s degraded=False semantic=ok cache=MISS
+demo-recien-llegado #2: 200 0.04s degraded=False semantic=ok cache=HIT
+[exit=0]

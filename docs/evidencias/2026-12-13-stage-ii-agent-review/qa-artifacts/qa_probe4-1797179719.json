@@ -1,0 +1,37 @@
+[
+ {
+  "id": "ER-T2",
+  "scenario": "Precondition: the soon-starting event is in a cached (HIT) list",
+  "ok": true,
+  "observed": "MISS -> HIT pos=0 semantic=ok",
+  "expected": ""
+ },
+ {
+  "id": "ER-B2c",
+  "scenario": "Event already started: not recommended even though the previous list is still cached (list age < 120 s)",
+  "ok": true,
+  "observed": "cache=MISS soon_in_list=False list_age=90s",
+  "expected": ""
+ },
+ {
+  "id": "ER-D1c",
+  "scenario": "Embedding provider times out (new preference text needs a query vector): 200, degraded, semantic unavailable, lexical/popularity items",
+  "ok": true,
+  "observed": "200 after 3.1s signals={'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'unavailable'} items=10",
+  "expected": ""
+ },
+ {
+  "id": "CA-14b",
+  "scenario": "Degraded list is not cached: the repeat is MISS, never HIT",
+  "ok": true,
+  "observed": "MISS degraded=True",
+  "expected": ""
+ },
+ {
+  "id": "ER-D1d",
+  "scenario": "After the provider returns, the same customer gets semantic ok and is cached again",
+  "ok": true,
+  "observed": "{'history': 'ok', 'lexical': 'ok', 'popularity': 'ok', 'preferences': 'ok', 'semantic': 'ok'} cache=MISS",
+  "expected": ""
+ }
+]

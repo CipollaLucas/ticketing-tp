@@ -1,0 +1,10 @@
+reindex: events seen: 34, already stored: 0, embedded: 34, failed: 0
+
+real	0m6,682s
+user	0m0,077s
+sys	0m0,071s
+reindex (60 s timeout override) exit=0
+reindex: events seen: 34, already stored: 34, embedded: 0, failed: 0
+reindex#2 (default timeout) exit=0
+embeddinggemma:300m|34|768|768
+[exit=0]
