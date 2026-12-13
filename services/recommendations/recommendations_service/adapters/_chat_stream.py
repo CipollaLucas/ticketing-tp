@@ -113,6 +113,11 @@ class _Watchdog:
             self._cancelled = True
         self._timer.cancel()
 
+    def stopped(self, timeout: float) -> bool:
+        """Whether the timer thread ended within `timeout` seconds: after that it can never act."""
+        self._timer.join(timeout)
+        return not self._timer.is_alive()
+
 
 def stream_chat(
     *,

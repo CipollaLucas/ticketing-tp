@@ -4,12 +4,14 @@ httpx fixes the read timeout when the request is sent, so a provider that sends 
 goes silent would hold a read until that timeout: up to about twice the chat timeout. The
 adapters arm a watchdog that shuts the socket down at the deadline. These tests run both adapters
 against a local HTTP server (no model, no network beyond 127.0.0.1) and assert only an upper
-bound on the elapsed time, so a loaded runner cannot make them flake.
+bound on the elapsed time, so a loaded runner can only slow them down, not make them pass.
 
-The silent-upstream case sends its one chunk shortly before the deadline: sent at once, the read
-timeout (the time left when the request was sent) would end the call near the deadline anyway, and
-the test could not tell the watchdog from its absence. Without the watchdog that case ends at about
-DEADLINE + FIRST_CHUNK_AT (2.8 s), above UPPER_BOUND; with it, at about DEADLINE (1.5 s).
+The silent-upstream case sends its one chunk CHUNK_MARGIN before the client's deadline, at a time
+fixed on the shared monotonic clock, so a slow client setup cannot push it past the deadline.
+Sent at once, the read timeout (the time left when the request was sent) would end the call near
+the deadline anyway, and the test could not tell the watchdog from its absence. Without the
+watchdog that case ends one read timeout after the chunk, at about 2 * DEADLINE - CHUNK_MARGIN
+(4.0 s), above UPPER_BOUND (3.3 s); with it, at about DEADLINE (2.5 s).
 """
 
 import json
@@ -30,9 +32,9 @@ from recommendations_service.adapters.chat_openai_compat import OpenAiCompatChat
 from recommendations_service.domain.chat import ChatPiece, ChatPort, ChatRequest, build_chat_request
 
 MODEL = "gemma4:e4b"
-DEADLINE = 1.5
-FIRST_CHUNK_AT = 1.3
-UPPER_BOUND = 2.3
+DEADLINE = 2.5
+CHUNK_MARGIN = 1.0  # the chunk is sent this long before the deadline
+UPPER_BOUND = DEADLINE + 0.8
 SILENCE = 10.0
 
 OLLAMA_FIRST = (
@@ -65,13 +67,13 @@ SSE_LAST = (
 
 class LocalProvider:
     """One-connection HTTP/1.1 server: it reads the request, answers 200 with a chunked body,
-    waits `delay` seconds, sends `chunks`, and then either ends the body or stays silent until
-    released."""
+    sends `chunks` at the monotonic time `send_at` (at once when None), and then either ends the
+    body or stays silent until released."""
 
-    def __init__(self, chunks: list[bytes], *, end: bool, delay: float = 0.0) -> None:
+    def __init__(self, chunks: list[bytes], *, end: bool, send_at: float | None = None) -> None:
         self._chunks = chunks
         self._end = end
-        self._delay = delay
+        self._send_at = send_at
         self._release = threading.Event()
         self._listener = socket.create_server(("127.0.0.1", 0))
         self.port = self._listener.getsockname()[1]
@@ -92,7 +94,8 @@ class LocalProvider:
             conn.sendall(
                 b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n"
             )
-            if self._release.wait(self._delay):
+            wait = 0.0 if self._send_at is None else max(0.0, self._send_at - time.monotonic())
+            if self._release.wait(wait):
                 return
             for chunk in self._chunks:
                 conn.sendall(b"%x\r\n%s\r\n" % (len(chunk), chunk))
@@ -140,27 +143,25 @@ def armed(monkeypatch: pytest.MonkeyPatch) -> list[_Watchdog]:
 
 def finished(watchdogs: list[_Watchdog]) -> bool:
     """Each watchdog's timer thread ended (given a second), so it can no longer act."""
-    for watchdog in watchdogs:
-        watchdog._timer.join(timeout=1.0)
-    return all(not watchdog._timer.is_alive() for watchdog in watchdogs)
+    return all(watchdog.stopped(1.0) for watchdog in watchdogs)
 
 
 @pytest.mark.parametrize("provider", list(ADAPTERS))
 def test_a_silent_upstream_ends_in_timeout_at_the_deadline(provider, armed):
     build, first, _ = ADAPTERS[provider]
-    server = LocalProvider([first], end=False, delay=FIRST_CHUNK_AT)
+    started = time.monotonic()
+    request = real_request()
+    server = LocalProvider([first], end=False, send_at=request.deadline - CHUNK_MARGIN)
     try:
-        started = time.monotonic()
-        pieces = list(build(f"http://127.0.0.1:{server.port}").stream(real_request()))
+        pieces = list(build(f"http://127.0.0.1:{server.port}").stream(request))
         elapsed = time.monotonic() - started
     finally:
         server.close()
 
-    assert pieces[0] == ChatPiece('{"answer": "Hola')
+    assert pieces[0] == ChatPiece('{"answer": "Hola')  # the read was woken mid-reply
     assert pieces[-1] == ChatPiece(failure="timeout")
-    assert elapsed < UPPER_BOUND  # without the watchdog: about DEADLINE + FIRST_CHUNK_AT
+    assert elapsed < UPPER_BOUND  # without the watchdog: about 2 * DEADLINE - CHUNK_MARGIN
     assert len(armed) == 1 and armed[0].fired is True
-    assert armed[0]._timer.name == WATCHDOG_THREAD_NAME
     assert finished(armed)
 
 
@@ -227,6 +228,15 @@ def test_the_watchdog_shuts_the_socket_down_when_it_fires():
 
     assert watchdog.fired is True
     assert sock.shutdowns == [socket.SHUT_RDWR]
+
+
+def test_the_watchdog_waits_in_a_named_daemon_thread():
+    watchdog = _Watchdog(FakeResponse(None), 60.0)
+    waiting = [t for t in threading.enumerate() if t.name == WATCHDOG_THREAD_NAME]
+    watchdog.cancel()
+
+    assert len(waiting) >= 1 and all(thread.daemon for thread in waiting)
+    assert watchdog.stopped(1.0) and watchdog.fired is False
 
 
 def test_a_cancelled_watchdog_never_touches_the_socket():
