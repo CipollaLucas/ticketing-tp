@@ -113,9 +113,9 @@
 
 ## 8. React carousel and preferences (should)
 
-- [ ] 8.1 Write `frontend/src/recommendationsApi.ts`, which validates the response shape and maps 401, 404, 503 and degraded responses. Verify with Vitest.
-- [ ] 8.2 Write `RecommendationsCarousel.tsx`: loading, empty, degraded and error states; hidden on 404 or 503; the expired-session message on 401; arrow keys and Enter; nothing rendered or called for non-customers. Verify with Vitest for every `recommendations-web` scenario of the carousel.
-- [ ] 8.3 Write `PreferencesPanel.tsx`: a field of at most 500 characters; a 422 keeps the text and shows the error; the carousel reloads after a successful save. Verify with Vitest.
+- [x] 8.1 Write `frontend/src/recommendationsApi.ts`, which validates the response shape and maps 401, 404, 503 and degraded responses. Verify with Vitest. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/8.1-8.3-react.md). Caveat: tested without a DOM (no new dependency); mount effects, DOM focus, the browser ETag revalidation and the session-expired banner are left to the 8.4 browser UAT.
+- [x] 8.2 Write `RecommendationsCarousel.tsx`: loading, empty, degraded and error states; hidden on 404 or 503; the expired-session message on 401; arrow keys and Enter; nothing rendered or called for non-customers. Verify with Vitest for every `recommendations-web` scenario of the carousel. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/8.1-8.3-react.md). Caveat: tested without a DOM (no new dependency); mount effects, DOM focus, the browser ETag revalidation and the session-expired banner are left to the 8.4 browser UAT.
+- [x] 8.3 Write `PreferencesPanel.tsx`: a field of at most 500 characters; a 422 keeps the text and shows the error; the carousel reloads after a successful save. Verify with Vitest. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/8.1-8.3-react.md). Caveat: tested without a DOM (no new dependency); mount effects, DOM focus, the browser ETag revalidation and the session-expired banner are left to the 8.4 browser UAT.
 - [ ] 8.4 Add the Recommendations OpenAPI to `scripts/verify_h5_frontend_openapi.py`, and extend `scripts/h5_react_browser_uat.py` so that a seeded customer sees the carousel and saves preferences. Verify locally or in CI, and save a screenshot to the evidence folder.
 
 ## 9. Evidence, reviews and delivery (required)
