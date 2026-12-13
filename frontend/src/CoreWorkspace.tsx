@@ -3,8 +3,8 @@ import { fetchEvents, formatEventDate, type PublicEvent } from './eventApi';
 import {
   changeRole, createEvent, createZone, displayPrice, getInventory,
   login, logout, me, myTickets, ownerEvents, publishEvent, purchase, register,
-  type EventItem, type Identity, type Inventory, type Order, type PurchaseBody,
-  type Role, type Ticket,
+  type EventItem, type Inventory, type Order, type PurchaseBody,
+  type Role, type Session, type Ticket,
 } from './coreApi';
 
 type Tab = 'buy' | 'manage' | 'roles' | 'tickets';
@@ -13,9 +13,15 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
 }
 
-export default function CoreWorkspace() {
-  const [token, setToken] = useState('');
-  const [identity, setIdentity] = useState<Identity | null>(null);
+type Props = {
+  /** The session lives in the application, so that the catalog can show the recommendations. */
+  session: Session | null;
+  onSessionChange: (session: Session | null) => void;
+};
+
+export default function CoreWorkspace({ session, onSessionChange }: Props) {
+  const token = session?.token ?? '';
+  const identity = session?.identity ?? null;
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -93,8 +99,7 @@ export default function CoreWorkspace() {
       if (mode === 'register') await register(username, password, displayName);
       const credential = await login(username, password);
       const user = await me(credential);
-      setToken(credential);
-      setIdentity(user);
+      onSessionChange({ token: credential, identity: user });
       setPassword('');
       setTab(user.role === 'event_owner' ? 'manage' : user.role === 'administrator' ? 'roles' : 'buy');
       setMessage(`Sesión iniciada como ${user.display_name} (${user.role}).`);
@@ -105,7 +110,7 @@ export default function CoreWorkspace() {
     await run(async () => {
       try { if (token) await logout(token); }
       finally {
-        setToken(''); setIdentity(null); setTickets([]); setResult(null);
+        onSessionChange(null); setTickets([]); setResult(null);
         setIdempotencyKey(crypto.randomUUID());
       }
     });

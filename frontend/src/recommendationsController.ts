@@ -83,7 +83,7 @@ export function createRecommendationsController(options: Options): Recommendatio
     getState: () => state,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     load,
-    dispose() { generation++; inflight?.abort(); inflight = null; listeners.clear(); },
+    dispose() { generation++; inflight?.abort(); inflight = null; },
   };
 }
 

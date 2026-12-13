@@ -1,6 +1,7 @@
 /** Stage I API client. Tokens only live in React memory, never in storage. */
 export type Role = 'customer' | 'event_owner' | 'administrator';
 export type Identity = { id: string; username: string; display_name: string; role: Role };
+export type Session = { token: string; identity: Identity };
 export type EventItem = { id: string; name: string; description: string; venue: string; start_at: string; end_at: string; status: 'draft' | 'published' };
 export type Zone = { id: string; name: string; mode: 'general' | 'numbered'; price_minor: number; currency: string; capacity: number | null; available: number; seats: { id: string; label: string; available: boolean }[] };
 export type Inventory = { event_id: string; zones: Zone[] };
