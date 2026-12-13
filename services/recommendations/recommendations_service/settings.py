@@ -1,7 +1,14 @@
+from typing import Literal
+
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Read from the environment once, at import. A value that fails validation (an unknown
+    `CHAT_PROVIDER`, a chat timeout above 30 s) stops the app before it serves: the error names
+    the setting and never echoes a secret (the secrets have no validation rule to fail)."""
+
     database_url: str = (
         "postgresql+psycopg://recommendations:local-recommendations-only"
         "@recommendations-db:5432/recommendations"
@@ -42,6 +49,35 @@ class Settings(BaseSettings):
     # every batch would time out and nothing would be stored. It applies to the reindex command
     # only; a user request keeps `embedding_timeout_seconds`.
     embedding_reindex_timeout_seconds: float = 60.0
+    # Chat (design D14). Off by default: the chat route then answers 404 before the bearer.
+    chat_enabled: bool = False
+    # `ollama` (Ollama's native API), `openai_compat` or `disabled` (CI, the preview overlay).
+    chat_provider: Literal["ollama", "openai_compat", "disabled"] = "ollama"
+    # `ollama`: the server root; the adapter adds `/api/chat`. `openai_compat`: the API root with
+    # its version prefix (`http://h5-ollama:11434/v1`); the adapter adds `/chat/completions`.
+    chat_base_url: str = "http://h5-ollama:11434"
+    chat_model: str = "gemma4:e4b"
+    # `openai_compat` only. A secret: sent only as `Authorization: Bearer`, never logged, masked in
+    # any repr; the start log says only whether it is set.
+    chat_api_key: SecretStr = SecretStr("")
+    # `openai_compat` only: send the strict `response_format` schema. Off for a provider without
+    # `json_schema` support; the server-side checks then are the only guard.
+    chat_json_schema: bool = True
+    # Whole-turn deadline, checked per chunk. At most 30 s, so the service always decides before
+    # the Gateway's 35 s chat read timeout (GPU: 10; CPU-only machines: 30).
+    chat_timeout_seconds: float = Field(default=10.0, gt=0, le=30)
+    # Output cap: `num_predict` on Ollama, `max_tokens` on an OpenAI-compatible API. At least 1,
+    # because Ollama reads a negative `num_predict` as "no cap".
+    chat_max_tokens: int = Field(default=256, ge=1)
+    chat_max_concurrent: int = Field(default=2, ge=1)
+    # The size of the page of events the model sees.
+    chat_page_size: int = Field(default=5, ge=1, le=10)
+    # Messages per customer per fixed window.
+    chat_rate_limit: int = Field(default=20, ge=1)
+    chat_rate_window_seconds: int = Field(default=600, ge=1)
+    # `ollama` only. The same `num_ctx` in every call and in the warm-up: a change reloads the model.
+    chat_keep_alive: str = "30m"
+    chat_num_ctx: int = Field(default=4096, ge=1)
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

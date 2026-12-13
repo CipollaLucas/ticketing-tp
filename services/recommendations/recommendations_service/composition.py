@@ -3,19 +3,24 @@
 Nothing here connects: the SQLAlchemy engine opens connections on first use, the Redis client
 too, and the HTTP adapters open one per call. So building the services needs no database, no
 cache and no network, and `/health` stays dependency free (`/ready` is the check that probes). A misconfiguration (an unknown embedding
-provider) raises `ValueError` here, which stops the app at startup.
+provider, a chat base URL that is not http(s)) raises `ValueError` here, which stops the app at
+startup; settings out of range already stopped it when `Settings` was read.
 
 Tests replace `get_services` through `app.dependency_overrides`.
 """
 
+import logging
 import threading
 from dataclasses import dataclass, field
 from typing import Literal
+from urllib.parse import urlsplit
 
+import httpx
 import sqlalchemy as sa
 from fastapi import Request
 from sqlalchemy.engine import Engine
 
+from recommendations_service.adapters.chat_ollama import DisabledChat, OllamaChat
 from recommendations_service.adapters.embedding import build_embedding_port
 from recommendations_service.adapters.events_http import HttpCatalog
 from recommendations_service.adapters.identity_http import HttpIdentity
@@ -30,9 +35,17 @@ from recommendations_service.adapters.ticketing_http import HttpPurchaseSignals
 from recommendations_service.application.ports import CachePort
 from recommendations_service.application.preferences import ReadPreferences, SavePreferences
 from recommendations_service.application.recommend import RecommendForCustomer
+from recommendations_service.domain.chat import ChatPort
 from recommendations_service.settings import Settings
 
 _build_lock = threading.Lock()
+
+# The chat lines (the start line here, one line per turn later) are operational records, emitted
+# at INFO like the audit line of `http_audit`. They never hold a message, an answer or a key.
+chat_logger = logging.getLogger("recommendations.chat")
+chat_logger.setLevel(logging.INFO)
+if not chat_logger.handlers:
+    chat_logger.addHandler(logging.StreamHandler())
 
 
 @dataclass(frozen=True)
@@ -48,6 +61,7 @@ class Services:
     save_preferences: SavePreferences
     cache: CachePort = field(default_factory=NullCache)
     engine: Engine | None = None
+    chat: ChatPort = field(default_factory=DisabledChat)
 
     @property
     def distributed_cache(self) -> bool:
@@ -94,6 +108,44 @@ def build_catalog(settings: Settings) -> HttpCatalog:
     return HttpCatalog(settings.events_service_url, settings.upstream_timeout_seconds)
 
 
+def _base_url_host(url: str) -> str:
+    """The host of `CHAT_BASE_URL`, for the start log. Anything but an http(s) URL with a host
+    stops the app; the error never repeats the URL, which may hold credentials."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        _ = parts.port  # raises on a port that is not a number
+        httpx.URL(url)
+    except (ValueError, httpx.InvalidURL):
+        host = None
+    else:
+        if parts.scheme not in ("http", "https"):
+            host = None
+    if not host:
+        raise ValueError("CHAT_BASE_URL must be an http(s) URL with a host")
+    return host
+
+
+def build_chat_port(settings: Settings) -> ChatPort:
+    """The chat provider of design D14. Nothing connects here. The start line names the provider,
+    the model and the base URL's host, never the URL itself or a key."""
+    if settings.chat_provider == "disabled":
+        chat_logger.info("chat provider=disabled")
+        return DisabledChat()
+    host = _base_url_host(settings.chat_base_url)
+    if settings.chat_provider == "ollama":
+        chat_logger.info(
+            "chat provider=ollama model=%s base_url_host=%s", settings.chat_model, host
+        )
+        return OllamaChat(
+            settings.chat_base_url,
+            settings.chat_model,
+            keep_alive=settings.chat_keep_alive,
+            num_ctx=settings.chat_num_ctx,
+        )
+    raise ValueError("CHAT_PROVIDER must be ollama or disabled")
+
+
 def build_services(settings: Settings) -> Services:
     engine = build_engine(settings)
     preferences = PgPreferencesStore(engine)
@@ -105,6 +157,7 @@ def build_services(settings: Settings) -> Services:
     try:
         embeddings = build_embedding_port(settings)
         cache = build_cache(settings)
+        chat = build_chat_port(settings)
     except ValueError:
         engine.dispose()
         raise
@@ -127,6 +180,7 @@ def build_services(settings: Settings) -> Services:
         save_preferences=SavePreferences(identity=identity, store=preferences, cache=cache),
         cache=cache,
         engine=engine,
+        chat=chat,
     )
 
 

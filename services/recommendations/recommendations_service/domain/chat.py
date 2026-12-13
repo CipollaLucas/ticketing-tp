@@ -8,7 +8,7 @@ spike's real `gemma4:e4b` replies (U29, U30), and the tests replay those replies
 
 import json
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, Protocol, runtime_checkable
@@ -98,9 +98,10 @@ class ChatPiece:
 class ChatPort(Protocol):
     enabled: bool  # False for the disabled provider: the use case does not call it
 
-    def stream(self, request: ChatRequest) -> Iterator[ChatPiece]:
+    def stream(self, request: ChatRequest) -> Generator[ChatPiece, None, None]:
         """Never raises. Yields content pieces, then one last piece with `stop` or `failure`.
-        Closing the iterator closes the upstream connection (client gone, guard stop)."""
+        Closing the generator (`close()`) closes the upstream connection (client gone, guard
+        stop), which is why it is typed as a generator and not a plain iterator."""
         ...
 
 
