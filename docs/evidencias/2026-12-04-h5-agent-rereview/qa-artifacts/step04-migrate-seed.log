@@ -1,0 +1,8 @@
+== alembic h3-identity
+== alembic h3-events
+== alembic h4-ticketing
+== h3_contract_seed
+PASS: two disposable H3 Identity test accounts seeded
+== h5_admin_seed
+PASS: H5-only disposable administrator created
+exit=0

@@ -1,0 +1,12 @@
+== mutant m401
+diff --color -r /tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/src/services/ticketing/ticketing_service/purchase_admission.py /tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/mutants/m401/ticketing_service/purchase_admission.py
+103c103
+<             raise PurchaseAdmissionUnauthenticated("Invalid or expired credentials")
+---
+>             raise PurchaseAdmissionDenied("Invalid or revoked Identity session")
+== mutant mcorr
+diff --color -r /tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/src/services/ticketing/ticketing_service/purchase_http.py /tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/mutants/mcorr/ticketing_service/purchase_http.py
+112c112
+<             admission.public_event(event_id, datetime.now(UTC), correlation_id(request))
+---
+>             admission.public_event(event_id, datetime.now(UTC))

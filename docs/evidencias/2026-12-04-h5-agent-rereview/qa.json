@@ -1,0 +1,137 @@
+{
+ "version": 2,
+ "status": "complete",
+ "decision": "approve",
+ "approved": true,
+ "summary": "ACCEPT BOUNDED H5 (QA). Revision 7bc4e17 (PR #115). All CI-equivalent h5-gateway-stage-i steps passed locally under project h5-qa-rereview (static contract, build, 3 DBs, migrations+seeds, services+Gateway without Legacy, OpenAPI ownership 12 ops, nginx -t, smoke, purchase+publish correlation verifier, Chromium UAT incl. real UI role change, restart, persistence/idempotency, 3-DB offline restore, abort guard 6 tests, abort dry-run), matching green CI run 47388276636 (12/12 jobs). 42/42 re-review probes and 10/10 Events-outage probes passed. F-QA-01 resolved (rejected bearer -> 401 + Bearer on the 3 Ticketing endpoints, 403 only for authenticated non-customers, no stock/order change). F-QA-02 resolved (purchase ID in Gateway, Identity, Events and Ticketing logs with durations; unsafe IDs replaced). F-QA-03 resolved (real role change verified via Identity and owner route in smoke, UAT and QA probe). No new defects. Regressions held: 12-way last-unit race 1x201/11x409 stock 0; 10 same-key requests -> 1 order; internal routes 404; Events down -> 503, replay 200, retry after recovery 201. All five scope dispositions CONFIRMED. Production cutover remains NO-GO.",
+ "findings": [
+  {
+   "id": "F-QA-01",
+   "category": "api-contract",
+   "severity": "low",
+   "state": "resolved",
+   "location": "services/ticketing/ticketing_service/purchase_admission.py:98-99; services/ticketing/ticketing_service/purchase_http.py:119-120; services/ticketing/ticketing_service/customer_tickets_http.py:114-115",
+   "trigger": "Authorization: Bearer forged.jwt.value (or a revoked/expired session) on POST /api/v1/orders or GET /api/v1/me/tickets through the H5 Gateway",
+   "impact": "Expected 401 per docs/API-ETAPA-I.md:170 (absent/invalid/expired bearer -> 401, client should re-authenticate) and as Identity/Events return for the same token; observed 403 'Invalid or revoked Identity session'. Clients following the Stage I contract show access-denied instead of prompting re-login on the customer purchase endpoints; inconsistent status semantics across services behind one Gateway. No data or security harm. The smoke accepts {401,403} (h5_gateway_smoke.py:263) and docs/H5-CUSTOMER-TICKETS.md:10 documents 403, contradicting API-ETAPA-I.md.",
+   "evidence": [
+    "qa-artifacts/forged-bearer-matrix.log: /auth/me 401, /owner/events 401, POST /events 401, GET /me/tickets 403, POST /orders 403",
+    "qa-artifacts/step16-boundary.log: 'FAIL forged bearer GET /me/tickets -> 403 expected [401]'",
+    "docs/API-ETAPA-I.md:170 '401 | Login invalido o Bearer ausente/invalido/vencido'",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step16-probes.log + boundary-results.json facts.fqa01_matrix (re-review 7bc4e17): invalid bearer 'forged.jwt.value', revoked (logged-out fresh customer) and absent bearer on POST /api/v1/orders, POST /api/v1/events/{id}/orders, GET /api/v1/me/tickets -> 9/9 HTTP 401, WWW-Authenticate: Bearer, Cache-Control: no-store, detail 'Invalid or expired credentials'",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step16-probes.log: event_owner and administrator tokens on the same 3 endpoints -> 6/6 HTTP 403 'Customer role required', no WWW-Authenticate",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step16-probes.log: stock before/after 5/5; DB orders/tickets/order_items 2/2/2 before and after the 15 rejected calls; valid customer then gets 201 on both purchase routes",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/h5-smoke.log: smoke now asserts revoked token -> 401 + 'WWW-Authenticate: Bearer' on /me/tickets and /orders (PASS line 'revoked customer token gets 401 with a Bearer challenge from Ticketing')",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/mutants.diff + mutants-run.log: mapping Identity 401 back to PurchaseAdmissionDenied makes tests/test_purchase_admission.py fail (2 failed); unmutated changed-area tests 59 passed (unit-changed-areas.log)",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/src/docs/H5-CUSTOMER-TICKETS.md:10 now documents 401 + Bearer for rejected tokens, 403 for non-customer"
+   ],
+   "origins": [
+    "qa boundary probe through H5 Gateway (qa-tools/boundary.py, qa-tools/forged.py)",
+    "qa re-review of 7bc4e17 (PR #115) through disposable h5-qa-rereview Gateway, 2026-12-04"
+   ],
+   "resolution": "Resolved at 7bc4e17: through the H5 Gateway, invalid, revoked and absent bearers get 401 with 'WWW-Authenticate: Bearer' on all three Ticketing endpoints; authenticated event_owner/administrator get 403; no stock, order or ticket change. CI smoke asserts the 401 + challenge and a unit mutant reverting the mapping is caught."
+  },
+  {
+   "id": "F-QA-02",
+   "category": "observability",
+   "severity": "low",
+   "state": "resolved",
+   "location": "services/ticketing/ticketing_service/purchase_http.py:112 (admission.public_event called without request id); services/ticketing/ticketing_service/purchase_admission.py:110 (public_event sends no X-Request-ID)",
+   "trigger": "POST /api/v1/orders through the Gateway (request id f7fb58dca257a6ff1b419255597edac6)",
+   "impact": "Expected all hops of one purchase under one request id in the bitacora; observed the id in Gateway, Identity and Ticketing but the Events admission lookup logged under fresh id b770d99956ab4093ad5f4b73d01c534a 4 ms earlier. The audit trail cannot join the Events hop of the core transaction to its request; diagnosing an 'Event is not available' rejection requires timestamp matching. Documented by the team in docs/H5-HTTP-AUDIT-OBSERVABILITY.md.",
+   "evidence": [
+    "qa-artifacts/purchase-correlation.log",
+    "qa-artifacts/correlation-records.log (publication correlation does work across 4 processes)",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/smoke-purchase-correlation.log + step09-correlation.log: CI smoke purchase 20cb1d08fe58864c2a22363658f83c6b recorded in h5-gateway (request_time=0.046), h3-identity introspect (duration_ms=2.75), h3-events GET /api/v1/events/{id} (duration_ms=2.26), h4-ticketing POST /api/v1/orders (duration_ms=44.84); verifier exit 0 with purchase trace",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/purchase-correlation.log: gateway purchases with own X-Request-ID 'qa-own-a15d46ece57c4690', without one, and with unsafe 'qa unsafe id with spaces' -> returned IDs b0d106a7..., ee68f5d7..., a739b7c9... each found in all four logs with durations; the client-sent values appear in 0 log lines (NGINX replaces X-Request-ID with $request_id)",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/direct-ticketing-correlation.log: direct calls to Ticketing inside the disposable network: safe ID 'qadirect2976ceb4fda2' forwarded to Identity and Events (purchase) and to Events (inventory); unsafe 'qa direct unsafe id' replaced by generated 2d274b08893042b490ad4fc80a0641a8, which Identity and Events log; raw unsafe value in 0 log lines",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/mutants-run.log: dropping the correlation ID from the purchase Events hop fails tests/test_purchase_http.py (2 failed)"
+   ],
+   "origins": [
+    "qa log inspection of disposable h5-qa-review containers after boundary probes",
+    "qa re-review of 7bc4e17 (PR #115) through disposable h5-qa-rereview Gateway, 2026-12-04"
+   ],
+   "resolution": "Resolved at 7bc4e17: Ticketing forwards the sanitized correlation ID on both the Identity and the Events hop of a purchase (and on the inventory Events check). Every gateway purchase observed was joined across Gateway, Identity, Events and Ticketing with durations; unsafe incoming IDs are replaced, not forwarded. CI verifier now requires the purchase trace in all four logs."
+  },
+  {
+   "id": "F-QA-03",
+   "category": "test-coverage",
+   "severity": "low",
+   "state": "resolved",
+   "location": "scripts/h5_react_browser_uat.py:126-128; services/ticketing/h5_gateway_smoke.py:103-110",
+   "trigger": "A regression in the React role form wiring (frontend/src/CoreWorkspace.tsx:290) or Gateway role-update path that leaves the role unchanged",
+   "impact": "Expected the H5 CI job to fail; observed that the browser UAT only asserts the 'Asignacion de rol' heading and the smoke performs a no-op customer->customer change, so both would still pass. Identity HTTP tests (test_identity_http.py:253) cover persistence, so the uncovered part is the UI/Gateway end-to-end administrator operation. The only UI evidence of a real role change is this QA run's extra check.",
+   "evidence": [
+    "scripts/h5_react_browser_uat.py:128 expect heading 'Asignacion de rol' only",
+    "services/ticketing/h5_gateway_smoke.py:103-110 role 'customer' -> 'customer'",
+    "qa-artifacts/step18-browser-admin-role.log: real UI change customer->event_owner verified via /auth/me (PASS)",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/h5-smoke.log: smoke registers a probe account, admin PATCH customer->event_owner, /auth/me reports event_owner, /owner/events 200, restore to customer, /owner/events 403 (PASS 'administrator role change observed through Identity and Events')",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step10-browser-uat.log + h5-browser/administrator.png: Chromium UI administrator changes h5uirole173822800025 to event_owner; banner 'Rol de h5uirole173822800025 actualizado a event_owner.'; UAT asserts probe /auth/me role event_owner (PASS); Identity log shows PATCH /api/v1/admin/users/f4707500-.../role status=200",
+    "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step16-probes.log: QA extra check: fresh account customer, /owner/events 403, customer PATCH 403, admin PATCH -> 200 event_owner, same session /auth/me event_owner, /owner/events 200, purchase now 403"
+   ],
+   "origins": [
+    "qa test-adequacy review of CI journeys",
+    "qa re-review of 7bc4e17 (PR #115) through disposable h5-qa-rereview Gateway, 2026-12-04"
+   ],
+   "resolution": "Resolved at 7bc4e17: both CI journeys now perform and verify a real role change (smoke: promote, verify via Identity and owner route, restore; Chromium UAT: UI form change confirmed by the banner and by the probe's /auth/me). A regression that left the role unchanged would fail the asserted role and owner-route checks."
+  }
+ ],
+ "limitations": [
+  "Expired (time-elapsed) tokens not exercised; only invalid (forged) and revoked (logout) tokens; Identity maps all to 401 per its introspection",
+  "Client-supplied X-Request-ID never reaches services through the Gateway (NGINX sets $request_id), so Ticketing's sanitizer was exercised by direct in-network calls to 127.0.0.1:8003 inside the disposable h4-ticketing container",
+  "Technical-review item F-001 (lock-race tests) is outside this QA scope: the PostgreSQL race tests were not run locally; relied on green CI run 47388276636 (ticketing job) for them",
+  "h4-three-service-live job (lost-ACK fault proxy, purchase-vs-unpublish race) not re-run locally; relied on CI run 47388276636",
+  "Error/response body parity only spot-checked: the Gateway still answers an HTML 504 (then 502 while restarting) for Events routes during an Events outage; recorded as known deviation under the deferred schema-parity row",
+  "No numbered-seat purchases, no multi-item orders, no load beyond 12 parallel requests, single host; commit-boundary crash/TCP disconnect, real Legacy cutover/backfill/rollback not tested (deferred by the register)",
+  "Browser checks only on Playwright 1.56.0 Chromium (reused venv/browsers from the previous QA run); no other browsers or accessibility review",
+  "Deviations from CI: compose project h5-qa-rereview; four scripts run from copies (3 with project name, 1 with BASE port 5183; qa-artifacts/script-deviations.diff); Vite on 127.0.0.1:5183 with --strictPort; host scripts under Python 3.12.13; restart step run from qa-tools/restart.sh (CI step body with project h5-qa-rereview and RUNNER_TEMP=qa-artifacts)"
+ ],
+ "reviewed_revision": "7bc4e17a32a7d4396995f694697ad8c4aaf7958f (fix/h5-review-conditions, PR #115 draft head; tree 215c10494e51489303d5658d6150f556775aba05); snapshot by git archive, 519/519 files blob-identical via git hash-object; sha256(git archive 7bc4e17)=39ff6b6ae61d2c86ae04ab4785ddcd556aa052c57cb3e291f131559d1ff075bb; untracked additions only outside product code: src/qa-scripts/ (4 script copies), frontend/node_modules and package-lock.json from npm install",
+ "evidence": [
+  "step 1 python3.12 scripts/h5_gateway_contract_check.py -> exit 0 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step01-static-contract.log)",
+  "step 2 docker compose -p h5-qa-rereview -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml build h3-identity h3-events h4-ticketing h5-gateway-smoke -> exit 0 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step02-build.summary; bulky log omitted)",
+  "step 3 ... up -d --wait h3-identity-db h3-events-db h4-ticketing-db -> exit 0 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step03-dbs.log)",
+  "step 4 alembic upgrade head x3 + identity.h3_contract_seed + identity.h5_admin_seed -> exit 0 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step04-migrate-seed.log)",
+  "step 5 ... up -d --wait h3-identity h3-events h4-ticketing h5-gateway -> exit 0; 7 services, no Legacy (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step05-services.log)",
+  "step 6 h5_gateway_contract_check.py + qa-scripts/verify_h5_frontend_openapi.py -> exit 0/0, 12 operations (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step06-openapi.log)",
+  "step 7 exec -T h5-gateway nginx -t -> exit 0 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step07-nginx-t.log)",
+  "step 8 run --rm --no-deps h5-gateway-smoke -> exit 0, 8 PASS lines incl. real role change and revoked-token 401 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/h5-smoke.log)",
+  "step 9 scripts/verify_h5_correlation.py h5-qa-rereview h5-smoke.log -> exit 0, publish and purchase across 4 logs (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step09-correlation.log, smoke-purchase-correlation.log)",
+  "step 10 qa-scripts/h5_react_browser_uat.py (BASE 5183) -> exit 0, 3 PASS lines; screenshots /tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/h5-browser/owner-published.png, customer-ticket.png, administrator.png (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step10-browser-uat.log)",
+  "step 11 restart apps + recreate gateway + readiness -> exit 0 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step11-restart.log)",
+  "step 12 scripts/verify_h5_restart.py -> exit 0 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step12-restart-verify.log)",
+  "step 13 qa-scripts/verify_h5_three_db_restore.py -> exit 0, 3 offline restores PASS (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step13-restore.log)",
+  "step 14 unittest test_h5_abort_guard.py -> exit 0, 6 tests OK (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step14-abort-guard-unittest.log)",
+  "step 15 qa-scripts/verify_h5_abort_dry_run.py -> exit 0 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step15-abort-dry-run.log)",
+  "step 16 python3.12 -I qa-tools/probes.py -> exit 0, 42 cases, 0 failed (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step16-probes.log, boundary-results.json)",
+  "step 16b direct in-network Ticketing correlation probe (qa-tools/direct_inside.py) (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/direct-ticketing-correlation.log, purchase-correlation.log)",
+  "step 17 qa-tools/events_down.py -> exit 0, 10 cases: Events stopped -> new purchase 503 'Events unavailable', no rows written, replay 200 same order, /me/tickets 200; after start: retry same key 201, replay 200, +1 order, stock 5->3 (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step17-events-outage.log, events-outage-results.json)",
+  "step 18 pytest (in h4-ticketing image) on 6 changed-area test files -> 59 passed; mutants m401 and mcorr -> 2 failed each (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/unit-changed-areas.log, mutants.diff, mutants-run.log)",
+  "step 19 Vite stopped; docker compose -p h5-qa-rereview ... down -v -> exit 0; 4 project images removed; no labelled containers/networks/volumes left; ports 8091 and 5183 free; user stacks untouched (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/step19-cleanup.log)",
+  "log scan: only 5xx were intentional (smoke route-not-extracted 503 x2, outage 503, Events 504/502 while stopped/restarting); 0 tracebacks (/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/log-5xx-scan.txt)",
+  "CI: gh run view 47388276636 (headSha 7bc4e17) -> 12/12 jobs success incl. h5-gateway-stage-i, h4-three-service-live, ticketing, openspec",
+  "Scope dispositions: H5 delta no longer contains the 'tested runbook ... safe rollback' SHALL (diff ca40c925..7bc4e17), keeps 'cutover disabled by default'; issue #66 open; all five rows CONFIRMED",
+  "orq-lite flow check-result schema:review-result@2 qa.json -> valid"
+ ],
+ "visual": {
+  "requested": "browser",
+  "executed": "browser",
+  "reason": "The three role journeys are interactive React UI criteria; exercised with Playwright 1.56.0 Chromium headless against Vite on 127.0.0.1:5183 (CI uses 5173, occupied by the user's Legacy frontend) proxied to the disposable H5 Gateway on 127.0.0.1:8091.",
+  "url": "http://127.0.0.1:5183/#workspace",
+  "required": [
+   "event owner journey: create draft, add zone, publish",
+   "customer journey: browse catalog, simulated purchase, my tickets",
+   "administrator journey: real role change in the UI confirmed through Identity"
+  ],
+  "checked": [
+   "event owner journey: create draft, add zone, publish",
+   "customer journey: browse catalog, simulated purchase, my tickets",
+   "administrator journey: real role change in the UI confirmed through Identity"
+  ],
+  "pending": [],
+  "artifacts": [
+   "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/h5-browser/owner-published.png",
+   "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/h5-browser/customer-ticket.png",
+   "/tmp/claude-1000/s/932520922685/scratchpad/rereview-qa/qa-artifacts/h5-browser/administrator.png"
+  ]
+ }
+}

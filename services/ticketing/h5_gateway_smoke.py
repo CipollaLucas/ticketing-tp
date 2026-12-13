@@ -100,14 +100,57 @@ def main() -> None:
         assert gateway.patch(
             role_path, json={"role": "event_owner"}, headers=customer_auth,
         ).status_code == 403
-        unchanged = checked(
-            gateway.patch(
-                role_path, json={"role": "customer"}, headers=admin_auth,
+        # A real role change on a disposable account; the seeded customer buys later.
+        probe_name = f"h5role{uuid4().hex[:12]}"
+        probe_password = f"H5-role-{uuid4().hex}"
+        probe = checked(
+            gateway.post(
+                "/api/v1/auth/register",
+                json={
+                    "username": probe_name,
+                    "password": probe_password,
+                    "display_name": "H5 role probe",
+                },
+            ),
+            201,
+            "Role probe registration",
+        )
+        assert probe["role"] == "customer"
+        probe_token = checked(
+            gateway.post(
+                "/api/v1/auth/login",
+                json={"username": probe_name, "password": probe_password},
             ),
             200,
-            "Administrator manages customer role",
+            "Role probe login",
+        )["access_token"]
+        probe_auth = {"Authorization": f"Bearer {probe_token}"}
+        probe_role_path = f"/api/v1/admin/users/{probe['id']}/role"
+        assert gateway.get("/api/v1/owner/events", headers=probe_auth).status_code == 403
+        promoted = checked(
+            gateway.patch(probe_role_path, json={"role": "event_owner"}, headers=admin_auth),
+            200,
+            "Administrator promotes role probe",
         )
-        assert unchanged["role"] == "customer"
+        assert promoted["role"] == "event_owner"
+        assert checked(
+            gateway.get("/api/v1/auth/me", headers=probe_auth), 200, "Promoted probe identity",
+        )["role"] == "event_owner"
+        checked(
+            gateway.get("/api/v1/owner/events", headers=probe_auth),
+            200,
+            "Promoted probe reaches owner route",
+        )
+        restored = checked(
+            gateway.patch(probe_role_path, json={"role": "customer"}, headers=admin_auth),
+            200,
+            "Administrator restores role probe",
+        )
+        assert restored["role"] == "customer"
+        assert checked(
+            gateway.get("/api/v1/auth/me", headers=probe_auth), 200, "Restored probe identity",
+        )["role"] == "customer"
+        assert gateway.get("/api/v1/owner/events", headers=probe_auth).status_code == 403
         checked(gateway.get("/api/v1/auth/me", headers=customer_auth), 200, "Identity me")
         assert gateway.get("/api/v1/me/tickets").status_code == 401
         assert gateway.post("/api/v1/events", json={}).status_code == 422
@@ -218,6 +261,12 @@ def main() -> None:
             "/api/v1/orders", headers=purchase_auth, json=purchase_body,
         )
         order = checked(first_response, 201, "React purchase")
+        purchase_trace = first_response.headers.get("X-Request-ID", "")
+        assert len(purchase_trace) == 32 and all(
+            digit in "0123456789abcdef" for digit in purchase_trace
+        ), "Expected NGINX-generated X-Request-ID on the purchase"
+        # CI correlates the purchase across Gateway, Identity, Events and Ticketing.
+        print(f"H5_PURCHASE_TRACE_ID={purchase_trace}", flush=True)
         assert first_response.headers["idempotent-replayed"] == "false"
         assert order["status"] == "confirmed"
         assert order["event_id"] == event_id
@@ -260,7 +309,16 @@ def main() -> None:
 
         logged_out = gateway.post("/api/v1/auth/logout", headers=customer_auth)
         assert logged_out.status_code == 204
-        assert gateway.get("/api/v1/me/tickets", headers=customer_auth).status_code in {401, 403}
+        revoked = gateway.get("/api/v1/me/tickets", headers=customer_auth)
+        assert revoked.status_code == 401, revoked.status_code
+        assert revoked.headers.get("WWW-Authenticate") == "Bearer"
+        revoked_purchase = gateway.post(
+            "/api/v1/orders",
+            headers=customer_auth | {"Idempotency-Key": f"h5-revoked-{uuid4()}"},
+            json=purchase_body,
+        )
+        assert revoked_purchase.status_code == 401, revoked_purchase.status_code
+        assert revoked_purchase.headers.get("WWW-Authenticate") == "Bearer"
 
         # Only disposable identifiers; this output feeds the restart regression.
         print(f"H5_RESTART_EVENT_ID={event_id}", flush=True)
@@ -271,6 +329,8 @@ def main() -> None:
 
     print("PASS: Gateway H5 routes Identity, Events and Ticketing without Legacy")
     print("PASS: administrator, owner and customer RBAC through Gateway")
+    print("PASS: administrator role change observed through Identity and Events")
+    print("PASS: revoked customer token gets 401 with a Bearer challenge from Ticketing")
     print("PASS: inaccessible private endpoints and failed privilege escalation")
     print("PASS: create draft, zone, publish, catalog, inventory, buy and ticket list")
     print("PASS: repeat purchase replays one order, changed payload conflicts")

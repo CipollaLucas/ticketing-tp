@@ -1,0 +1,7 @@
+M-a identity401->Denied: 2 failed, 124 passed, 1 warning in 3.07s
+M-b no WWW-Authenticate: 4 failed, 122 passed, 1 warning in 3.11s
+M-c events hop w/o request id: 2 failed, 124 passed, 1 warning in 2.98s
+M-d middleware does not store id: 6 failed, 120 passed, 1 warning in 3.07s
+M-e inventory hop w/o request id: 1 failed, 125 passed, 1 warning in 2.94s
+M-f zone hop w/o request id: 1 failed, 125 passed, 1 warning in 2.97s
+M-g tickets 401->403: 1 failed, 125 passed, 1 warning in 3.10s

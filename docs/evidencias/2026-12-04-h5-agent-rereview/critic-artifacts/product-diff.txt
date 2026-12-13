@@ -1,0 +1,251 @@
+diff --git a/services/ticketing/ticketing_service/customer_tickets_http.py b/services/ticketing/ticketing_service/customer_tickets_http.py
+index 6b20bfa..2c5e890 100644
+--- a/services/ticketing/ticketing_service/customer_tickets_http.py
++++ b/services/ticketing/ticketing_service/customer_tickets_http.py
+@@ -14,13 +14,15 @@ from pydantic import BaseModel
+ from sqlalchemy import func, select
+ from sqlalchemy.orm import Session
+ 
++from ticketing_service.http_audit import correlation_id
+ from ticketing_service.persistence import OrderItemRow, OrderRow, TicketRow
+ from ticketing_service.purchase_admission import (
+     HttpPurchaseAdmission,
+     PurchaseAdmissionDenied,
++    PurchaseAdmissionUnauthenticated,
+     PurchaseAdmissionUnavailable,
+ )
+-from ticketing_service.purchase_http import session_scope
++from ticketing_service.purchase_http import UNAUTHENTICATED, session_scope
+ from ticketing_service.settings import settings
+ 
+ router = APIRouter(prefix="/api/v1", tags=["Customer tickets"])
+@@ -105,12 +107,11 @@ def my_tickets(
+ ) -> CustomerTicketPage:
+     response.headers["Cache-Control"] = "no-store"
+     if credentials is None:
+-        raise HTTPException(401, "Invalid or expired credentials", headers=NO_STORE)
++        raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
+     try:
+-        customer = admission.customer(
+-            credentials.credentials,
+-            request.headers.get("X-Request-ID"),
+-        )
++        customer = admission.customer(credentials.credentials, correlation_id(request))
++    except PurchaseAdmissionUnauthenticated as error:
++        raise HTTPException(401, str(error), headers=UNAUTHENTICATED) from error
+     except PurchaseAdmissionDenied as error:
+         raise HTTPException(403, str(error), headers=NO_STORE) from error
+     except PurchaseAdmissionUnavailable as error:
+diff --git a/services/ticketing/ticketing_service/http_audit.py b/services/ticketing/ticketing_service/http_audit.py
+index 594954d..82958fb 100644
+--- a/services/ticketing/ticketing_service/http_audit.py
++++ b/services/ticketing/ticketing_service/http_audit.py
+@@ -13,12 +13,20 @@ if not logger.handlers:
+ _SAFE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
+ 
+ 
++def correlation_id(request: Request) -> str | None:
++    """Return the correlation ID the audit middleware logged for this request."""
++    value = getattr(request.state, "request_id", None)
++    return value if isinstance(value, str) else None
++
++
+ def install_http_audit(app: FastAPI) -> None:
+     @app.middleware("http")
+     async def audit(request: Request, call_next):
+         started = perf_counter()
+         raw_id = request.headers.get("X-Request-ID", "")
+         request_id = raw_id if _SAFE_ID.fullmatch(raw_id) else uuid4().hex
++        # Handlers forward this sanitized ID to Identity and Events.
++        request.state.request_id = request_id
+         status = 500
+         try:
+             response = await call_next(request)
+diff --git a/services/ticketing/ticketing_service/inventory_http.py b/services/ticketing/ticketing_service/inventory_http.py
+index 190c59a..da1fd72 100644
+--- a/services/ticketing/ticketing_service/inventory_http.py
++++ b/services/ticketing/ticketing_service/inventory_http.py
+@@ -4,11 +4,12 @@ from typing import Annotated
+ from uuid import UUID
+ 
+ import httpx
+-from fastapi import APIRouter, Depends, HTTPException, Response
++from fastapi import APIRouter, Depends, HTTPException, Request, Response
+ from pydantic import BaseModel
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
++from ticketing_service.http_audit import correlation_id
+ from ticketing_service.persistence import OrderItemRow, SeatRow, TicketRow, ZoneRow, engine
+ from ticketing_service.purchase_admission import PublicEventData, valid_service_url
+ from ticketing_service.settings import settings
+@@ -49,7 +50,8 @@ class PublishedEventVerifier:
+         self.url = valid_service_url(settings.events_service_url)
+         self.transport = transport
+ 
+-    def require_published(self, event_id: UUID) -> None:
++    def require_published(self, event_id: UUID, request_id: str | None = None) -> None:
++        headers = {"X-Request-ID": request_id} if request_id else {}
+         try:
+             with httpx.Client(
+                 timeout=settings.purchase_timeout_seconds,
+@@ -57,7 +59,7 @@ class PublishedEventVerifier:
+                 follow_redirects=False,
+                 trust_env=False,
+             ) as client:
+-                response = client.get(self.url + f"/api/v1/events/{event_id}")
++                response = client.get(self.url + f"/api/v1/events/{event_id}", headers=headers)
+         except httpx.RequestError as error:
+             raise HTTPException(503, "Events unavailable", headers=NO_STORE) from error
+         if response.status_code == 404:
+@@ -133,10 +135,11 @@ def inventory_snapshot(db: Session, event_id: UUID) -> InventoryResponse:
+ @router.get("/events/{event_id}/inventory", response_model=InventoryResponse)
+ def public_inventory(
+     event_id: UUID,
++    request: Request,
+     response: Response,
+     events: Annotated[PublishedEventVerifier, Depends(verifier)],
+     db: Annotated[Session, Depends(inventory_session)],
+ ):
+     response.headers["Cache-Control"] = "no-store"
+-    events.require_published(event_id)
++    events.require_published(event_id, correlation_id(request))
+     return inventory_snapshot(db, event_id)
+diff --git a/services/ticketing/ticketing_service/purchase_admission.py b/services/ticketing/ticketing_service/purchase_admission.py
+index 3348837..6cd74fb 100644
+--- a/services/ticketing/ticketing_service/purchase_admission.py
++++ b/services/ticketing/ticketing_service/purchase_admission.py
+@@ -17,8 +17,12 @@ class PurchaseAdmissionUnavailable(Exception):
+     """A remote authority could not safely confirm admission."""
+ 
+ 
++class PurchaseAdmissionUnauthenticated(Exception):
++    """Identity rejected the bearer: invalid, expired or revoked."""
++
++
+ class PurchaseAdmissionDenied(Exception):
+-    """Identity denied the bearer or its role is not a customer."""
++    """An authenticated account lacks the customer role, or the event is ineligible."""
+ 
+ 
+ @dataclass(frozen=True)
+@@ -96,7 +100,7 @@ class HttpPurchaseAdmission:
+         except httpx.RequestError as error:
+             raise PurchaseAdmissionUnavailable("Identity unavailable") from error
+         if response.status_code == 401:
+-            raise PurchaseAdmissionDenied("Invalid or revoked Identity session")
++            raise PurchaseAdmissionUnauthenticated("Invalid or expired credentials")
+         if response.status_code != 200:
+             raise PurchaseAdmissionUnavailable("Identity could not verify buyer")
+         try:
+@@ -107,7 +111,10 @@ class HttpPurchaseAdmission:
+             raise PurchaseAdmissionDenied("Customer role required")
+         return VerifiedCustomer(principal.id)
+ 
+-    def public_event(self, event_id: UUID, now: datetime) -> None:
++    def public_event(
++        self, event_id: UUID, now: datetime, request_id: str | None = None
++    ) -> None:
++        headers = {"X-Request-ID": request_id} if request_id else {}
+         try:
+             with httpx.Client(
+                 transport=self.transport,
+@@ -117,6 +124,7 @@ class HttpPurchaseAdmission:
+             ) as client:
+                 response = client.get(
+                     self.events_url + f"/api/v1/events/{event_id}",
++                    headers=headers,
+                 )
+         except httpx.RequestError as error:
+             raise PurchaseAdmissionUnavailable("Events unavailable") from error
+diff --git a/services/ticketing/ticketing_service/purchase_http.py b/services/ticketing/ticketing_service/purchase_http.py
+index a399019..15137bf 100644
+--- a/services/ticketing/ticketing_service/purchase_http.py
++++ b/services/ticketing/ticketing_service/purchase_http.py
+@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+ from pydantic import BaseModel, ConfigDict, Field
+ from sqlalchemy.orm import Session
+ 
++from ticketing_service.http_audit import correlation_id
+ from ticketing_service.purchase import (
+     PurchaseError,
+     PurchaseIntent,
+@@ -18,6 +19,7 @@ from ticketing_service.purchase import (
+ from ticketing_service.purchase_admission import (
+     HttpPurchaseAdmission,
+     PurchaseAdmissionDenied,
++    PurchaseAdmissionUnauthenticated,
+     PurchaseAdmissionUnavailable,
+ )
+ from ticketing_service.purchase_application import (
+@@ -31,6 +33,7 @@ from ticketing_service.settings import settings
+ router = APIRouter(prefix="/api/v1", tags=["Purchases"])
+ bearer = HTTPBearer(auto_error=False)
+ NO_STORE = {"Cache-Control": "no-store"}
++UNAUTHENTICATED = {**NO_STORE, "WWW-Authenticate": "Bearer"}
+ 
+ 
+ class SelectionRequest(BaseModel):
+@@ -80,7 +83,7 @@ def create_order(
+     if not settings.purchases_enabled:
+         raise HTTPException(404, "Not found", headers=NO_STORE)
+     if credentials is None:
+-        raise HTTPException(401, "Invalid or expired credentials", headers=NO_STORE)
++        raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
+     if idempotency_key is None:
+         raise HTTPException(422, "Idempotency-Key required", headers=NO_STORE)
+     intent = PurchaseIntent(
+@@ -95,10 +98,7 @@ def create_order(
+ 
+     try:
+         validate_purchase(intent, idempotency_key)
+-        customer = admission.customer(
+-            credentials.credentials,
+-            request.headers.get("X-Request-ID"),
+-        )
++        customer = admission.customer(credentials.credentials, correlation_id(request))
+         # Identity is mandatory even for historical replay; Events is not.
+         # Re-check the customer-scoped key in PostgreSQL before authorizing
+         # a NEW purchase, so closed gates never cause duplicate allocation.
+@@ -109,13 +109,15 @@ def create_order(
+             SqlAlchemyPurchaseUnitOfWork(db),
+         )
+         if outcome is None:
+-            admission.public_event(event_id, datetime.now(UTC))
++            admission.public_event(event_id, datetime.now(UTC), correlation_id(request))
+             outcome = purchase_tickets(
+                 intent,
+                 customer.id,
+                 idempotency_key,
+                 SqlAlchemyPurchaseUnitOfWork(db),
+             )
++    except PurchaseAdmissionUnauthenticated as error:
++        raise HTTPException(401, str(error), headers=UNAUTHENTICATED) from error
+     except PurchaseAdmissionDenied as error:
+         raise HTTPException(403, str(error), headers=NO_STORE) from error
+     except PurchaseAdmissionUnavailable as error:
+diff --git a/services/ticketing/ticketing_service/zone_configuration_http.py b/services/ticketing/ticketing_service/zone_configuration_http.py
+index c154783..ebb555b 100644
+--- a/services/ticketing/ticketing_service/zone_configuration_http.py
++++ b/services/ticketing/ticketing_service/zone_configuration_http.py
+@@ -20,6 +20,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+ from sqlalchemy.exc import IntegrityError
+ from sqlalchemy.orm import Session
+ 
++from ticketing_service.http_audit import correlation_id
+ from ticketing_service.inventory import SeatSpec, ZoneSpec, validate_seat, validate_zone
+ from ticketing_service.inventory_http import (
+     NO_STORE,
+@@ -228,11 +229,7 @@ def create_zone(
+         raise HTTPException(404, "Not found", headers=NO_STORE)
+     if credentials is None:
+         raise HTTPException(401, "Invalid or expired credentials", headers=NO_STORE)
+-    verified.require_owner_draft(
+-        event_id,
+-        credentials.credentials,
+-        request.headers.get("X-Request-ID"),
+-    )
++    verified.require_owner_draft(event_id, credentials.credentials, correlation_id(request))
+     result = insert_zone(db, event_id, payload)
+     response.headers["Cache-Control"] = "no-store"
+     return result

@@ -1,0 +1,4 @@
+diff --color -r -x __pycache__ -x '*.egg-info' -x .mypy_cache -x .ruff_cache src/services/ticketing/ticketing_service/zone_configuration_http.py mut-zone/ticketing/ticketing_service/zone_configuration_http.py
+177d176
+<         .with_for_update()
+Only in mut-zone/ticketing/ticketing_service: zone_configuration_http.py.orig

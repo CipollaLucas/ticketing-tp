@@ -1,0 +1,426 @@
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* fix/h5-review-conditions CI CipollaLucas/ticketing-tp#115 · 47390873719
+Triggered via pull_request about 1 minute ago
+
+JOBS
+✓ frontend in 27s (ID 145243566156)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run npm install
+  ✓ Run npm run lint
+  ✓ Run npx tsc --noEmit
+  ✓ Run npm test
+  ✓ Run npm run build
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ openspec in 9s (ID 145243566477)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Validate active changes and main specs (strict)
+  ✓ Reject archived changes with unchecked tasks
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-backup-restore in 1m19s (ID 145243566676)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Build backend and Identity images
+  ✓ Start isolated source databases
+  ✓ Apply both independent migrations
+  ✓ Verify separate dumps and network-isolated restores
+  ✓ Confirm no backup files are tracked
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ docker in 40s (ID 145243566724)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run docker compose config
+  ✓ Run docker compose build
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* h5-gateway-stage-i (ID 145243566786)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Generate disposable H5 credentials
+  ✓ Check static Gateway route ownership
+  ✓ Build disposable three-service Gateway UAT
+  ✓ Start three disposable PostgreSQL databases
+  ✓ Apply owned schemas and seed disposable Identity only
+  ✓ Start the independent services and Gateway (no Legacy)
+  ✓ Verify React API methods against live three-service OpenAPI
+  ✓ Validate NGINX configuration with upstream DNS available
+  ✓ Exercise Stage I through Gateway only
+  ✓ Verify cross-service audit correlation and times
+  ✓ Install Chromium browser test dependencies
+  ✓ Install frontend packages and start Vite against H5 Gateway
+  ✓ Exercise real React workspace in Chromium without Legacy
+  ✓ Restart H5 apps and recreate disposable Gateway after they are healthy
+  ✓ Verify persistence and idempotency after H5 restarts
+  ✓ Verify offline restores of all three disposable PostgreSQL databases
+  ✓ Test fail-closed cutover abort guard
+  ✓ Demonstrate disposable post-write abort is blocked
+  ✓ Upload browser screenshots for review
+  - Inspect Gateway and services when failed
+  * Remove only disposable H5 project (no volumes)
+  * Post Run actions/checkout@v4
+✓ h4-three-service-live in 1m23s (ID 145243566856)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Create disposable UAT credentials
+  ✓ Build independent Identity Events and Ticketing images
+  ✓ Start three disposable PostgreSQL databases
+  ✓ Apply independent schema migrations
+  ✓ Seed only disposable Identity users
+  ✓ Start three independent HTTP services
+  ✓ Run publish unpublish and republish contract over HTTP
+  ✓ Test confirmed order prevents unpublish through real Events HTTP
+  ✓ Race real HTTP purchase versus unpublish across three services
+  ✓ Recover published and unpublished commands after injected lost ACK
+  - Show service logs if unsuccessful
+  ✓ Remove ONLY this disposable project (no named volumes)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ backend in 57s (ID 145243566932)
+  ✓ Set up job
+  ✓ Initialize containers
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run pip install -e '.[dev]'
+  ✓ Run ruff check .
+  ✓ Run mypy app
+  ✓ Run pytest -q
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Stop containers
+  ✓ Complete job
+✓ identity in 1m12s (ID 145243566944)
+  ✓ Set up job
+  ✓ Initialize containers
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run pip install -e '.[dev]'
+  ✓ Run ruff check .
+  ✓ Run mypy identity
+  ✓ Run alembic upgrade head
+  ✓ Run alembic current
+  ✓ Run pytest -q
+  ✓ Run docker build -t identity-service-ci .
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Stop containers
+  ✓ Complete job
+✓ ticketing in 1m16s (ID 145243567011)
+  ✓ Set up job
+  ✓ Initialize containers
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run pip install -e '.[dev]'
+  ✓ Run ruff check .
+  ✓ Run mypy ticketing_service
+  ✓ Run pytest -q -rs
+  ✓ Run alembic upgrade head
+  ✓ Run alembic current
+  ✓ Verify standalone Ticketing health
+  ✓ Run docker build -t ticketing-h4-foundation-ci .
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Stop containers
+  ✓ Complete job
+✓ h3-identity-events-contract in 56s (ID 145243567016)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Generate disposable contract-only credentials
+  ✓ Build isolated Identity and Events images
+  ✓ Start two isolated PostgreSQL databases
+  ✓ Apply independent owned schemas
+  ✓ Seed only disposable Identity database
+  ✓ Start both independent HTTP services
+  ✓ Verify real HTTP auth, ownership, roles and session revocation
+  ✓ Stop Identity while leaving Events running
+  ✓ Verify Events fails closed during Identity outage
+  ✓ Tear down disposable containers and network
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ events in 1m6s (ID 145243567137)
+  ✓ Set up job
+  ✓ Initialize containers
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run pip install -e '.[dev]'
+  ✓ Run ruff check .
+  ✓ Run mypy events_service
+  ✓ Run pytest -q -rs
+  ✓ Run alembic upgrade head
+  ✓ Run alembic current
+  ✓ Probe independent health and catalog
+  ✓ Run docker build -t ticketing-events-ci .
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Stop containers
+  ✓ Complete job
+✓ identity-contract in 1m1s (ID 145243567154)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Build Identity and legacy backend with private networking
+  ✓ Start private Identity PostgreSQL
+  ✓ Apply Identity-owned migration
+  ✓ Start Identity and legacy backend
+  ✓ Verify remote login, token introspection and logout
+  ✓ Start isolated Identity-only HTTP gateway preview
+  ✓ Test public Stage I auth contract through gateway and fail-closed Events
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+openspec: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-backup-restore: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+docker: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+h4-three-service-live: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+backend: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+identity: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+ticketing: .github#3
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+h3-identity-events-contract: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+events: .github#3
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+identity-contract: .github#2
+
+✓ fix/h5-review-conditions CI CipollaLucas/ticketing-tp#115 · 47390873719
+Triggered via pull_request about 2 minutes ago
+
+JOBS
+✓ frontend in 27s (ID 145243566156)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run npm install
+  ✓ Run npm run lint
+  ✓ Run npx tsc --noEmit
+  ✓ Run npm test
+  ✓ Run npm run build
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ openspec in 9s (ID 145243566477)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Validate active changes and main specs (strict)
+  ✓ Reject archived changes with unchecked tasks
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-backup-restore in 1m19s (ID 145243566676)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Build backend and Identity images
+  ✓ Start isolated source databases
+  ✓ Apply both independent migrations
+  ✓ Verify separate dumps and network-isolated restores
+  ✓ Confirm no backup files are tracked
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ docker in 40s (ID 145243566724)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run docker compose config
+  ✓ Run docker compose build
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ h5-gateway-stage-i in 1m51s (ID 145243566786)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Generate disposable H5 credentials
+  ✓ Check static Gateway route ownership
+  ✓ Build disposable three-service Gateway UAT
+  ✓ Start three disposable PostgreSQL databases
+  ✓ Apply owned schemas and seed disposable Identity only
+  ✓ Start the independent services and Gateway (no Legacy)
+  ✓ Verify React API methods against live three-service OpenAPI
+  ✓ Validate NGINX configuration with upstream DNS available
+  ✓ Exercise Stage I through Gateway only
+  ✓ Verify cross-service audit correlation and times
+  ✓ Install Chromium browser test dependencies
+  ✓ Install frontend packages and start Vite against H5 Gateway
+  ✓ Exercise real React workspace in Chromium without Legacy
+  ✓ Restart H5 apps and recreate disposable Gateway after they are healthy
+  ✓ Verify persistence and idempotency after H5 restarts
+  ✓ Verify offline restores of all three disposable PostgreSQL databases
+  ✓ Test fail-closed cutover abort guard
+  ✓ Demonstrate disposable post-write abort is blocked
+  ✓ Upload browser screenshots for review
+  - Inspect Gateway and services when failed
+  ✓ Remove only disposable H5 project (no volumes)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ h4-three-service-live in 1m23s (ID 145243566856)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Create disposable UAT credentials
+  ✓ Build independent Identity Events and Ticketing images
+  ✓ Start three disposable PostgreSQL databases
+  ✓ Apply independent schema migrations
+  ✓ Seed only disposable Identity users
+  ✓ Start three independent HTTP services
+  ✓ Run publish unpublish and republish contract over HTTP
+  ✓ Test confirmed order prevents unpublish through real Events HTTP
+  ✓ Race real HTTP purchase versus unpublish across three services
+  ✓ Recover published and unpublished commands after injected lost ACK
+  - Show service logs if unsuccessful
+  ✓ Remove ONLY this disposable project (no named volumes)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ backend in 57s (ID 145243566932)
+  ✓ Set up job
+  ✓ Initialize containers
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run pip install -e '.[dev]'
+  ✓ Run ruff check .
+  ✓ Run mypy app
+  ✓ Run pytest -q
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Stop containers
+  ✓ Complete job
+✓ identity in 1m12s (ID 145243566944)
+  ✓ Set up job
+  ✓ Initialize containers
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run pip install -e '.[dev]'
+  ✓ Run ruff check .
+  ✓ Run mypy identity
+  ✓ Run alembic upgrade head
+  ✓ Run alembic current
+  ✓ Run pytest -q
+  ✓ Run docker build -t identity-service-ci .
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Stop containers
+  ✓ Complete job
+✓ ticketing in 1m16s (ID 145243567011)
+  ✓ Set up job
+  ✓ Initialize containers
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run pip install -e '.[dev]'
+  ✓ Run ruff check .
+  ✓ Run mypy ticketing_service
+  ✓ Run pytest -q -rs
+  ✓ Run alembic upgrade head
+  ✓ Run alembic current
+  ✓ Verify standalone Ticketing health
+  ✓ Run docker build -t ticketing-h4-foundation-ci .
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Stop containers
+  ✓ Complete job
+✓ h3-identity-events-contract in 56s (ID 145243567016)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Generate disposable contract-only credentials
+  ✓ Build isolated Identity and Events images
+  ✓ Start two isolated PostgreSQL databases
+  ✓ Apply independent owned schemas
+  ✓ Seed only disposable Identity database
+  ✓ Start both independent HTTP services
+  ✓ Verify real HTTP auth, ownership, roles and session revocation
+  ✓ Stop Identity while leaving Events running
+  ✓ Verify Events fails closed during Identity outage
+  ✓ Tear down disposable containers and network
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ events in 1m6s (ID 145243567137)
+  ✓ Set up job
+  ✓ Initialize containers
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run pip install -e '.[dev]'
+  ✓ Run ruff check .
+  ✓ Run mypy events_service
+  ✓ Run pytest -q -rs
+  ✓ Run alembic upgrade head
+  ✓ Run alembic current
+  ✓ Probe independent health and catalog
+  ✓ Run docker build -t ticketing-events-ci .
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Stop containers
+  ✓ Complete job
+✓ identity-contract in 1m1s (ID 145243567154)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Build Identity and legacy backend with private networking
+  ✓ Start private Identity PostgreSQL
+  ✓ Apply Identity-owned migration
+  ✓ Start Identity and legacy backend
+  ✓ Verify remote login, token introspection and logout
+  ✓ Start isolated Identity-only HTTP gateway preview
+  ✓ Test public Stage I auth contract through gateway and fail-closed Events
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+openspec: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-backup-restore: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+docker: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+h4-three-service-live: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+backend: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+identity: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+ticketing: .github#3
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+h3-identity-events-contract: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+events: .github#3
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+identity-contract: .github#2
+
+watch exit=0

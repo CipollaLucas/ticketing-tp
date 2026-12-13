@@ -1,6 +1,6 @@
 # H5 — Configuración de zonas en Ticketing (preview)
 
-Change: `openspec/changes/h5-gateway-stage-i-cutover`. Contrato de React: `POST /api/v1/events/{event_id}/zones`.
+Change: `openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover` (archived 2026-12-04 in #115). Contrato de React: `POST /api/v1/events/{event_id}/zones`.
 
 ## Contrato y controles
 

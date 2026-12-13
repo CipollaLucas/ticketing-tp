@@ -21,7 +21,7 @@
 
 - [x] Record exact CI run IDs, tests, limitations and required team decisions (docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md; explicit team acceptance still pending).
 - [x] Verify H5 implementation/evidence PRs including #106 merged with green CI; project owner separately approved the bounded academic acceptance on 2026-11-25 (technical/QA independent reviews remain pending; see docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md).
-- [ ] Archive this change after acceptance, not during planning.
+- [x] Archive this change after acceptance, not during planning. Archived 2026-12-04 in [#115](https://github.com/CipollaLucas/ticketing-tp/pull/115) after the AI-agent re-review accepted bounded H5 (technical: with conditions; QA: accept), [re-review](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/evidencias/2026-12-04-h5-agent-rereview/README.md); decision in `docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md`.
 
 ## Evidence note (reconciled 2026-11-25)
 
@@ -51,3 +51,4 @@ Recorded by stage-i-openspec-closure. These items are not done; they are listed 
 
 - Produce operational rollback/backfill checklist; validate dry-run on disposable data. — Descoped 2026-12-04: the checklist exists as a runbook ([#98](https://github.com/CipollaLucas/ticketing-tp/pull/98)) and [#99](https://github.com/CipollaLucas/ticketing-tp/pull/99) rehearses the abort guard on synthetic data, but no real backfill/rollback dry-run was done. Deferred in [docs/H5-OPENSPEC-ARCHIVE-READINESS.md](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/H5-OPENSPEC-ARCHIVE-READINESS.md) (Deliberately deferred scope); owner-accepted deferral in [docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md).
 - Obtain explicit separate approval to activate any production cutover. — Descoped 2026-12-04: not requested; production cutover is NO-GO ([docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md](https://github.com/CipollaLucas/ticketing-tp/blob/main/docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)).
+- Spec clause "SHALL provide a tested runbook for data migration, backup/restore and safe rollback" (requirement "Cutover is reversible and explicitly authorized"). — Moved out of this delta 2026-12-04 by h5-review-conditions: H5 did not deliver a tested runbook, and the AI technical review asked that the archive not declare an unmet requirement. It belongs to the Legacy migration, tracked in [#66](https://github.com/CipollaLucas/ticketing-tp/issues/66), which the team closes when the migration is ready.

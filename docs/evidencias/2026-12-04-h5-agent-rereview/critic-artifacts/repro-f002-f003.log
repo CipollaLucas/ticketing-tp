@@ -1,0 +1,29 @@
+  from starlette.testclient import TestClient as TestClient  # noqa
+request_id=trace-revoked method=POST path=/api/v1/events/9b5ea74f-3d3e-4714-9b22-39b24575b961/orders status=401 duration_ms=13.04
+request_id=trace-owner method=POST path=/api/v1/events/9b5ea74f-3d3e-4714-9b22-39b24575b961/orders status=403 duration_ms=2.10
+request_id=trace-revoked method=POST path=/api/v1/orders status=401 duration_ms=2.19
+request_id=trace-owner method=POST path=/api/v1/orders status=403 duration_ms=1.66
+request_id=trace-revoked method=GET path=/api/v1/me/tickets status=401 duration_ms=4.55
+request_id=trace-owner method=GET path=/api/v1/me/tickets status=403 duration_ms=2.18
+request_id=h5-purchase-trace method=POST path=/api/v1/events/9b5ea74f-3d3e-4714-9b22-39b24575b961/orders status=201 duration_ms=32.67
+request_id=da918e690605479f91e5cd233d886d73 method=POST path=/api/v1/events/9b5ea74f-3d3e-4714-9b22-39b24575b961/orders status=201 duration_ms=20.89
+request_id=inv-trace method=GET path=/api/v1/events/9b5ea74f-3d3e-4714-9b22-39b24575b961/inventory status=200 duration_ms=4.98
+request_id=zone-trace method=POST path=/api/v1/events/0bf68b39-e578-47e9-a49c-af131df8367b/zones status=201 duration_ms=9.04
+PASS POST /events/{id}/orders bearer=revoked: status 401 (want 401), WWW-Authenticate='Bearer', body={'detail': 'Invalid or expired credentials'}
+PASS POST /events/{id}/orders bearer=revoked: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-revoked')]
+PASS POST /events/{id}/orders bearer=owner: status 403 (want 403), WWW-Authenticate=None, body={'detail': 'Customer role required'}
+PASS POST /events/{id}/orders bearer=owner: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-owner')]
+PASS POST /orders bearer=revoked: status 401 (want 401), WWW-Authenticate='Bearer', body={'detail': 'Invalid or expired credentials'}
+PASS POST /orders bearer=revoked: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-revoked')]
+PASS POST /orders bearer=owner: status 403 (want 403), WWW-Authenticate=None, body={'detail': 'Customer role required'}
+PASS POST /orders bearer=owner: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-owner')]
+PASS GET /me/tickets bearer=revoked: status 401 (want 401), WWW-Authenticate='Bearer', body={'detail': 'Invalid or expired credentials'}
+PASS GET /me/tickets bearer=revoked: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-revoked')]
+PASS GET /me/tickets bearer=owner: status 403 (want 403), WWW-Authenticate=None, body={'detail': 'Customer role required'}
+PASS GET /me/tickets bearer=owner: only Identity contacted, X-Request-ID forwarded [('identity.test', '/api/v1/internal/auth/introspect', 'trace-owner')]
+PASS no write after the six rejections: (orders, available, tickets) (0, 5, 89) -> (0, 5, 89)
+PASS purchase (safe id) 201, echoed 'h5-purchase-trace', hops [('identity.test', '/api/v1/internal/auth/introspect', 'h5-purchase-trace'), ('events.test', '/api/v1/events/9b5ea74f-3d3e-4714-9b22-39b24575b961', 'h5-purchase-trace')]
+PASS purchase (unsafe id) 201, echoed 'da918e690605479f91e5cd233d886d73', hops [('identity.test', '/api/v1/internal/auth/introspect', 'da918e690605479f91e5cd233d886d73'), ('events.test', '/api/v1/events/9b5ea74f-3d3e-4714-9b22-39b24575b961', 'da918e690605479f91e5cd233d886d73')]
+PASS inventory 200, hops [('events.test', '/api/v1/events/9b5ea74f-3d3e-4714-9b22-39b24575b961', 'inv-trace')]
+PASS zone creation 201, hops [('events.test', '/api/v1/owner/events/0bf68b39-e578-47e9-a49c-af131df8367b/sale-gate-readiness', 'zone-trace')]
+RESULT OK

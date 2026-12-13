@@ -1,0 +1,4 @@
+worker 4: pass=10 fail=0 (3 race tests per run)
+worker 3: pass=10 fail=0 (3 race tests per run)
+worker 2: pass=10 fail=0 (3 race tests per run)
+worker 1: pass=10 fail=0 (3 race tests per run)
