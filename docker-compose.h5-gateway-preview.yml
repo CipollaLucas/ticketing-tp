@@ -100,3 +100,24 @@ services:
       h5-gateway:
         condition: service_started
     entrypoint: ["python", "h5_gateway_smoke.py"]
+
+  # Stage II smoke (task 7.4): runs in the Recommendations image against the in-network Gateway.
+  # It seeds the synthetic demo dataset first. DEMO_SEED_PASSWORD (12+ characters) is the password of
+  # every demo user and is generated per run like the other secrets; the administrator password is
+  # needed only on the first run, to promote the three demo organizers (a repeat run promotes nobody).
+  # Run: docker compose ... run --rm h5-recommendations-smoke
+  h5-recommendations-smoke:
+    build: ./services/recommendations
+    environment:
+      H5_DISPOSABLE_UAT: "yes"
+      H5_GATEWAY_URL: http://h5-gateway:8080
+      # Empty by default on purpose: a mandatory value would break every `up` of this file for people who
+      # never run the smoke. The smoke itself refuses to start without 12+ characters.
+      DEMO_SEED_PASSWORD: ${DEMO_SEED_PASSWORD:-}
+      DEMO_ADMIN_PASSWORD: ${H3_TEST_PASSWORD:?Set a random H3_TEST_PASSWORD}
+      # auto: read the mode from the responses; ok or disabled pins it (the Ollama run uses ok).
+      H5_EXPECT_SEMANTIC: ${H5_EXPECT_SEMANTIC:-auto}
+    depends_on:
+      h5-gateway:
+        condition: service_started
+    entrypoint: ["python", "h5_recommendations_smoke.py"]
