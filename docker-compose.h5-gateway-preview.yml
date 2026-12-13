@@ -59,6 +59,10 @@ services:
       # route, the 429 and the fallback through the Gateway. The Ollama overlay selects a provider.
       CHAT_ENABLED: "true"
       CHAT_PROVIDER: disabled
+      # The spec's 20 messages per customer per 10 minutes unless the smoke path lowers it (CI sets
+      # H5_CHAT_RATE_LIMIT so the smoke reaches the 429 with a few messages). The smoke service
+      # receives the same variable, so both always agree.
+      CHAT_RATE_LIMIT: ${H5_CHAT_RATE_LIMIT:-20}
     depends_on:
       h5-recommendations-db:
         condition: service_healthy
@@ -123,6 +127,9 @@ services:
       H5_EXPECT_SEMANTIC: ${H5_EXPECT_SEMANTIC:-auto}
       # 0: no wait. 61 makes the smoke sleep first so the 60 s catalog copy expires and the traced request reaches Events.
       H5_TRACE_COLD_WAIT_SECONDS: ${H5_TRACE_COLD_WAIT_SECONDS:-0}
+      # The chat limit h5-recommendations was started with: the smoke sends that many messages, then
+      # expects the 429. Set it before `up`, not only for the smoke run.
+      H5_CHAT_RATE_LIMIT: ${H5_CHAT_RATE_LIMIT:-20}
     depends_on:
       h5-gateway:
         condition: service_started

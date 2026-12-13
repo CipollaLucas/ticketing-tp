@@ -6,6 +6,9 @@ cache status a repeated request must report in each mode, the PASS/FAIL ledger a
 that proves no `/api/v1/me/*` response was ever served from the Gateway cache.
 """
 
+import json
+from uuid import UUID
+
 import httpx
 import pytest
 
@@ -370,3 +373,227 @@ def test_the_rejection_note_names_the_status_and_the_message() -> None:
     reply = httpx.Response(403, json={"detail": "Event is not available"})
     assert smoke.rejection_note("x", reply) == "NOTE: x answered 403 'Event is not available'"
     assert smoke.rejection_note("x", httpx.Response(502, text="bad")) == "NOTE: x answered 502 None"
+
+
+# --- The chat (stage-ii-event-chat task 2.8) ---------------------------------------------------
+
+
+def test_the_chat_limit_defaults_to_the_service_default() -> None:
+    assert smoke.validate_environment(ENV).chat_rate_limit == 20
+    assert smoke.validate_environment({**ENV, "H5_CHAT_RATE_LIMIT": ""}).chat_rate_limit == 20
+
+
+def test_the_chat_limit_can_be_lowered_for_the_smoke() -> None:
+    assert smoke.validate_environment({**ENV, "H5_CHAT_RATE_LIMIT": "5"}).chat_rate_limit == 5
+
+
+@pytest.mark.parametrize("bad", ["0", "2", "101", "-5", "five", "5.0"])
+def test_a_chat_limit_the_smoke_cannot_use_is_refused(bad: str) -> None:
+    # The chat checks send three counted messages as one customer before the limit check.
+    with pytest.raises(smoke.SmokeRefused) as refused:
+        smoke.validate_environment({**ENV, "H5_CHAT_RATE_LIMIT": bad})
+    assert "H5_CHAT_RATE_LIMIT" in str(refused.value)
+
+
+def test_the_chat_marker_is_random_and_recognisable() -> None:
+    first, second = smoke.chat_marker(), smoke.chat_marker()
+    assert first != second
+    assert smoke.CHAT_MARKER.fullmatch(first)
+    assert smoke.chat_marker_line(first) == f"H5_CHAT_MARKER={first}"
+
+
+def test_the_chat_trace_line_is_printed_only_for_a_real_correlation_id() -> None:
+    assert smoke.chat_trace_line("b" * 32) == "H5_CHAT_TRACE_ID=" + "b" * 32
+    assert smoke.chat_trace_line(None) is None
+    assert smoke.chat_trace_line("x" * 32) is None
+
+
+def test_every_invalid_chat_body_carries_the_marker() -> None:
+    marker = smoke.chat_marker()
+    long_message = smoke.too_long_message(marker)
+    assert len(long_message) == 501 and marker in long_message
+    shown = smoke.too_many_shown_ids()
+    assert len(shown) == 51 and len(set(shown)) == 51
+    history = smoke.too_much_history(marker)
+    assert len(history) == 4 and all(marker in item and len(item) <= 500 for item in history)
+
+
+def fallback(events: list[str], has_more: bool = True, reason: str | None = "disabled") -> dict:
+    return {
+        "answer": "No pude preparar una respuesta automática en este momento.",
+        "events": [{"id": e, "name": f"Event {e}"} for e in events],
+        "degraded": reason is not None,
+        "fallback_reason": reason,
+        "has_more": has_more,
+        "generated_at": "2026-12-13T12:00:00Z",
+    }
+
+
+def test_the_disabled_fallback_is_recognised() -> None:
+    assert smoke.is_disabled_fallback(fallback(["a", "b", "c"]))
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        fallback(["a"], has_more=False),
+        fallback(["a"], reason="busy"),
+        fallback(["a"], reason=None),
+        fallback([]),
+        fallback(["a", "b", "c", "d"]),
+        {**fallback(["a"]), "answer": ""},
+    ],
+)
+def test_anything_but_the_disabled_fallback_with_more_events_is_not_it(body: dict) -> None:
+    assert not smoke.is_disabled_fallback(body)
+
+
+@pytest.mark.parametrize(
+    ("value", "valid"),
+    [
+        ("1", True),
+        ("600", True),
+        ("120", True),
+        ("0", False),
+        ("601", False),
+        ("", False),
+        ("soon", False),
+        (None, False),
+    ],
+)
+def test_retry_after_is_whole_seconds_within_the_window(value: str | None, valid: bool) -> None:
+    headers = {} if value is None else {"Retry-After": value}
+    assert smoke.retry_after_ok(httpx.Response(429, headers=headers)) is valid
+
+
+# A fake Gateway that answers the chat as design D9 says, for the chat section of the smoke.
+
+CATALOG = [str(UUID(int=n)) for n in range(1, 13)]
+PURCHASED = CATALOG[0]
+OWNER_TOKEN = "owner-token"
+
+
+class FakeGateway:
+    """Chat, event details, registration and login. Flags break one rule at a time."""
+
+    def __init__(self, limit: int = 5, **breaks: bool) -> None:
+        self.limit = limit
+        self.breaks = breaks
+        self.counts: dict[str, int] = {}
+        self.chat_bodies: list[dict] = []
+        self.chat_tokens: list[str] = []
+        self.request_ids = 0
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == smoke.CHAT_PATH:
+            return self.chat(request)
+        if request.url.path == "/api/v1/auth/register":
+            return httpx.Response(201, json={})
+        if request.url.path == "/api/v1/auth/login":
+            return httpx.Response(
+                200, json={"access_token": json.loads(request.content)["username"]}
+            )
+        event_id = request.url.path.rsplit("/", 1)[-1]
+        if request.url.path.startswith("/api/v1/events/") and event_id in CATALOG:
+            return httpx.Response(200, json={"id": event_id, "name": f"Event {event_id}"})
+        return httpx.Response(404, json={"detail": "Not found"})
+
+    def chat(self, request: httpx.Request) -> httpx.Response:
+        store = {"Cache-Control": "no-store"}
+        if self.breaks.get("cacheable"):
+            store = {"Cache-Control": "private, max-age=60"}
+        token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        body = json.loads(request.content)
+        self.chat_bodies.append(body)
+        self.chat_tokens.append(token)
+        if not token:
+            return httpx.Response(
+                401, json={"detail": "x"}, headers={**store, "WWW-Authenticate": "Bearer"}
+            )
+        too_long = len(body["message"]) > 500
+        if (
+            (too_long and not self.breaks.get("long_accepted"))
+            or len(body.get("shown_event_ids", [])) > 50
+            or len(body.get("history", [])) > 3
+        ):
+            echo = body["message"] if self.breaks.get("echo") else "invalid"
+            return httpx.Response(422, json={"detail": [{"msg": echo}]}, headers=store)
+        if token == OWNER_TOKEN:
+            return httpx.Response(403, json={"detail": "Customer role required"}, headers=store)
+        self.counts[token] = self.counts.get(token, 0) + 1
+        if self.counts[token] > self.limit and not self.breaks.get("no_limit"):
+            return httpx.Response(
+                429, json={"detail": "x"}, headers={**store, "Retry-After": "120"}
+            )
+        shown = set(body.get("shown_event_ids", []))
+        if self.breaks.get("shown_ignored"):
+            shown = set()
+        excluded = shown if self.breaks.get("purchased_offered") else shown | {PURCHASED}
+        page = [e for e in CATALOG if e not in excluded][:5]
+        self.request_ids += 1
+        headers = {**store, "X-Request-ID": f"{self.request_ids:032x}"}
+        if self.breaks.get("hit"):
+            headers["X-Cache-Status"] = "HIT"
+        return httpx.Response(200, json=fallback(page[:3]), headers=headers)
+
+
+def run_chat_section(gateway: FakeGateway, limit: int = 5) -> tuple[smoke.Checks, list[str]]:
+    lines: list[str] = []
+    checks = smoke.Checks(out=lines.append)
+    probe = smoke.Probe(
+        httpx.Client(base_url="http://gateway", transport=httpx.MockTransport(gateway))
+    )
+    config = smoke.Config("p" * 20, "a" * 20, "auto", chat_rate_limit=limit)
+    smoke.section_chat(probe, checks, config, OWNER_TOKEN, "customer-token", PURCHASED, "Event 1")
+    return checks, lines
+
+
+def test_the_chat_section_passes_on_a_gateway_that_keeps_the_contract() -> None:
+    gateway = FakeGateway(limit=5)
+    checks, lines = run_chat_section(gateway)
+    assert checks.failed == [], lines
+    assert checks.passed >= 12
+    marker_lines = [line for line in lines if line.startswith("H5_CHAT_MARKER=")]
+    trace_lines = [line for line in lines if line.startswith("H5_CHAT_TRACE_ID=")]
+    assert len(marker_lines) == 1 and len(trace_lines) == 1
+    marker = marker_lines[0].removeprefix("H5_CHAT_MARKER=")
+    # Every chat message of the run carries the marker, so no log may hold any of them.
+    assert all(marker in body["message"] for body in gateway.chat_bodies)
+    # The limit check used its own customer: limit answered, then one refused.
+    assert sorted(gateway.counts.values()) == [3, 6]
+
+
+def test_the_chat_section_names_the_purchased_event_in_its_message() -> None:
+    gateway = FakeGateway()
+    run_chat_section(gateway)
+    answered = [
+        body["message"]
+        for token, body in zip(gateway.chat_tokens, gateway.chat_bodies, strict=True)
+        if token == "customer-token" and len(body["message"]) <= 500
+    ]
+    assert answered and all("'Event 1'" in message for message in answered)
+
+
+@pytest.mark.parametrize(
+    ("broken", "failed_check"),
+    [
+        ("hit", "neither a Gateway HIT"),
+        ("cacheable", "no-store"),
+        ("shown_ignored", "none of the shown events"),
+        ("purchased_offered", "no chat event is purchased"),
+        ("no_limit", "429"),
+        ("long_accepted", "501 characters"),
+        ("echo", "501 characters"),
+    ],
+)
+def test_the_chat_section_fails_on_a_gateway_that_breaks_a_rule(
+    broken: str, failed_check: str
+) -> None:
+    checks, lines = run_chat_section(FakeGateway(limit=5, **{broken: True}))
+    assert any(failed_check in label for label in checks.failed), lines
+
+
+def test_the_chat_limit_of_the_smoke_must_match_the_service() -> None:
+    # The service allows 20 but the smoke believes 5: the 6th message is not refused.
+    checks, _ = run_chat_section(FakeGateway(limit=20), limit=5)
+    assert any("429" in label for label in checks.failed)

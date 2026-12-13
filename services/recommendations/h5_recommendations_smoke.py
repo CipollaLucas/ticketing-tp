@@ -31,6 +31,17 @@ response is complete (every signal ok) and a HIT was observed, so the run with a
 without proving the cache hit. In a degraded mode the invalidation checks (a purchase, a preference
 save) only see a MISS that any implementation would give; they are labeled as such and are not proof.
 
+Chat (`stage-ii-event-chat` task 2.8, provider `disabled`). The fresh customer, after its purchase,
+asks for the event it bought by name, so a missing exclusion would show. The smoke covers 401 without a
+bearer, 403 for an owner, 422 for 501 characters, 51 shown ids and 4 history items (nothing echoed),
+the 200 `disabled` fallback with `has_more`, a next page that repeats none of the shown events, events
+that are in the catalog and not purchased, `no-store` and no Gateway `HIT` on two identical messages,
+and 429 with `Retry-After` once a second fresh customer passes `H5_CHAT_RATE_LIMIT` (it must equal the
+service's `CHAT_RATE_LIMIT`; the preview overlay passes the same variable to both, and CI lowers it).
+Every chat message of the run carries one random marker. `H5_CHAT_MARKER=<marker>` and
+`H5_CHAT_TRACE_ID=<32 hex>` are printed so that `scripts/verify_h5_correlation.py` can find the chat
+request in the Gateway, Recommendations, Identity and Ticketing logs and prove no log holds the text.
+
 Exit status: 0 every check passed; 1 a check failed or a step could not run; 2 refused to run.
 """
 
@@ -61,6 +72,19 @@ OWNER = dataset.ORGANIZERS[0].username
 COLD_CUSTOMER = dataset.COLD_START.username
 PERSONA = dataset.PERSONAS[0].username  # demo-jazz
 FORGED_INTERNAL_TOKEN = {"X-Internal-Service-Token": "disposable-forged-internal-token"}
+# The chat (stage-ii-event-chat design D9, D10). The limits are the spec's, not imported: the smoke
+# checks the Gateway from outside.
+CHAT_PATH = "/api/v1/me/chat"
+MAX_CHAT_CHARS = 500
+MAX_SHOWN_EVENTS = 50
+MAX_HISTORY = 3
+MAX_CHAT_CARDS = 3
+DEFAULT_CHAT_RATE_LIMIT = 20
+# The chat checks send three counted messages as one customer before the limit check.
+MIN_CHAT_RATE_LIMIT = 3
+MAX_CHAT_RATE_LIMIT = 100
+CHAT_WINDOW_SECONDS = 600  # the service's CHAT_RATE_WINDOW_SECONDS, unchanged by the overlay
+CHAT_MARKER = re.compile(r"chatmark[0-9a-f]{24}\Z")
 
 
 class SmokeRefused(Exception):
@@ -77,6 +101,7 @@ class Config:
     admin_password: str
     expect_semantic: str
     trace_cold_wait: int = 0
+    chat_rate_limit: int = DEFAULT_CHAT_RATE_LIMIT
 
 
 def validate_environment(env: Mapping[str, str]) -> Config:
@@ -100,7 +125,16 @@ def validate_environment(env: Mapping[str, str]) -> Config:
     wait_text = env.get("H5_TRACE_COLD_WAIT_SECONDS", "") or "0"
     if not wait_text.isdigit() or not 0 <= int(wait_text) <= MAX_COLD_WAIT:
         raise SmokeRefused(f"REFUSED: H5_TRACE_COLD_WAIT_SECONDS must be 0 to {MAX_COLD_WAIT}")
-    return Config(password, admin_password, expect, int(wait_text))
+    limit_text = env.get("H5_CHAT_RATE_LIMIT", "") or str(DEFAULT_CHAT_RATE_LIMIT)
+    if (
+        not limit_text.isdigit()
+        or not MIN_CHAT_RATE_LIMIT <= int(limit_text) <= MAX_CHAT_RATE_LIMIT
+    ):
+        raise SmokeRefused(
+            f"REFUSED: H5_CHAT_RATE_LIMIT must be {MIN_CHAT_RATE_LIMIT} to {MAX_CHAT_RATE_LIMIT}"
+            " (the service's CHAT_RATE_LIMIT)"
+        )
+    return Config(password, admin_password, expect, int(wait_text), int(limit_text))
 
 
 # --- Pure helpers ------------------------------------------------------------------------------
@@ -175,6 +209,58 @@ def item_names(body: Mapping[str, Any]) -> list[str]:
 
 def is_trace_id(value: str | None) -> bool:
     return value is not None and TRACE_ID.fullmatch(value) is not None
+
+
+def chat_marker() -> str:
+    """A random word for every chat message of one run; no log may ever hold it."""
+    return f"chatmark{secrets.token_hex(12)}"
+
+
+def chat_marker_line(marker: str) -> str:
+    return f"H5_CHAT_MARKER={marker}"
+
+
+def chat_trace_line(trace: str | None) -> str | None:
+    return f"H5_CHAT_TRACE_ID={trace}" if is_trace_id(trace) else None
+
+
+def too_long_message(marker: str) -> str:
+    """One character over the limit, with the marker."""
+    return f"{marker} " + "x" * (MAX_CHAT_CHARS + 1 - len(marker) - 1)
+
+
+def too_many_shown_ids() -> list[str]:
+    return [str(uuid4()) for _ in range(MAX_SHOWN_EVENTS + 1)]
+
+
+def too_much_history(marker: str) -> list[str]:
+    return [f"Mensaje anterior {n} {marker}" for n in range(MAX_HISTORY + 1)]
+
+
+def chat_event_ids(body: Mapping[str, Any]) -> list[str]:
+    return [str(event["id"]) for event in body["events"]]
+
+
+def is_disabled_fallback(body: Mapping[str, Any]) -> bool:
+    """The `disabled` provider's answer: the fixed text, 1 to 3 events of the page, more to come."""
+    return (
+        body.get("degraded") is True
+        and body.get("fallback_reason") == "disabled"
+        and body.get("has_more") is True
+        and isinstance(body.get("answer"), str)
+        and bool(body["answer"])
+        and 1 <= len(body.get("events", [])) <= MAX_CHAT_CARDS
+    )
+
+
+def retry_after_ok(reply: httpx.Response) -> bool:
+    """`Retry-After` in whole seconds, at least 1 and within the window."""
+    value = reply.headers.get("Retry-After", "")
+    return value.isdigit() and 1 <= int(value) <= CHAT_WINDOW_SECONDS
+
+
+def no_store(reply: httpx.Response) -> bool:
+    return reply.headers.get("Cache-Control") == "no-store"
 
 
 @dataclass
@@ -253,6 +339,21 @@ def must(reply: httpx.Response, status: int, label: str) -> Any:
 def login(probe: Probe, username: str, password: str) -> str:
     reply = probe.post("/api/v1/auth/login", json={"username": username, "password": password})
     return str(must(reply, 200, f"login {username}")["access_token"])
+
+
+def register_customer(probe: Probe, prefix: str) -> str:
+    """A customer of this run only (a random name and password, never printed); its token."""
+    name = f"{prefix}{uuid4().hex[:12]}"
+    password = secrets.token_urlsafe(24)
+    must(
+        probe.post(
+            "/api/v1/auth/register",
+            json={"username": name, "password": password, "display_name": "Smoke customer (demo)"},
+        ),
+        201,
+        f"register the {prefix} customer",
+    )
+    return login(probe, name, password)
 
 
 def recommendations(
@@ -438,8 +539,9 @@ def section_cold_vs_personalized(
 
 def section_cache_and_purchase(
     probe: Probe, checks: Checks, config: Config, token: str, draft_event_id: str
-) -> None:
-    """One fresh customer: MISS, repeat, 304, a purchase, a preference save."""
+) -> tuple[str, str]:
+    """One fresh customer: MISS, repeat, 304, a purchase, a preference save. Returns the id and the
+    name of the event it bought."""
     first = recommendations(probe, token)
     must(first, 200, "recommendations of the fresh customer")
     first_body = first.json()
@@ -484,6 +586,7 @@ def section_cache_and_purchase(
     tickets_before = must(probe.get("/api/v1/me/tickets", headers=bearer(token)), 200, "tickets")[
         "total"
     ]
+    names = dict(zip(item_ids(repeat.json()), item_names(repeat.json()), strict=True))
     for candidate in item_ids(repeat.json()):
         zone_id = zone_of(probe, candidate)
         if zone_id is None:
@@ -546,6 +649,7 @@ def section_cache_and_purchase(
         "the purchased event stays excluded after the preference save",
         purchased not in item_ids(forced.json()) and purchased not in item_ids(following.json()),
     )
+    return purchased, names[purchased]
 
 
 def create_draft_event(probe: Probe, owner_token: str) -> tuple[str, str]:
@@ -684,6 +788,142 @@ def section_catalog(probe: Probe, checks: Checks, customer_token: str) -> None:
     )
 
 
+def chat(
+    probe: Probe,
+    token: str | None,
+    message: str,
+    shown: list[str] | None = None,
+    history: list[str] | None = None,
+) -> httpx.Response:
+    body: dict[str, Any] = {"message": message}
+    if shown is not None:
+        body["shown_event_ids"] = shown
+    if history is not None:
+        body["history"] = history
+    return probe.post(CHAT_PATH, json=body, headers=bearer(token) if token else {})
+
+
+def section_chat(
+    probe: Probe,
+    checks: Checks,
+    config: Config,
+    owner_token: str,
+    token: str,
+    purchased_id: str,
+    purchased_name: str,
+) -> None:
+    """The chat through the Gateway with the `disabled` provider (task 2.8). `token` belongs to a
+    customer who bought `purchased_id`; its message names that event, so the event would be first on
+    the page if the exclusion were missing."""
+    marker = chat_marker()
+    # Printed so that the correlation check can prove no service log holds the message text.
+    checks.out(chat_marker_line(marker))
+    message = f"Quiero ir a '{purchased_name}' o a algo parecido, ¿qué me recomendás? {marker}"
+
+    anonymous = chat(probe, None, message)
+    checks.check(
+        "chat: 401 with a Bearer challenge without a token, no-store",
+        anonymous.status_code == 401
+        and anonymous.headers.get("WWW-Authenticate") == "Bearer"
+        and no_store(anonymous),
+        f"status {anonymous.status_code}",
+    )
+    owner = chat(probe, owner_token, message)
+    checks.check(
+        "chat: 403 for an account that is not a customer (event_owner), no-store",
+        owner.status_code == 403 and no_store(owner),
+        f"status {owner.status_code}",
+    )
+    for label, reply in (
+        ("a message of 501 characters", chat(probe, token, too_long_message(marker))),
+        ("51 shown event ids", chat(probe, token, message, shown=too_many_shown_ids())),
+        ("4 history items", chat(probe, token, message, history=too_much_history(marker))),
+    ):
+        checks.check(
+            f"chat: 422 for {label}, no-store, nothing echoed",
+            reply.status_code == 422 and no_store(reply) and marker not in reply.text,
+            f"status {reply.status_code}",
+        )
+
+    first = chat(probe, token, message)
+    first_body = must(first, 200, "the first chat message")
+    shown = chat_event_ids(first_body)
+    checks.check(
+        "chat: 200 with the disabled fallback (degraded, fallback_reason disabled, has_more)",
+        is_disabled_fallback(first_body),
+        f"degraded {first_body.get('degraded')}, reason {first_body.get('fallback_reason')}, "
+        f"has_more {first_body.get('has_more')}, {len(shown)} events",
+    )
+    trace = chat_trace_line(first.headers.get("X-Request-ID"))
+    checks.check("chat: the Gateway correlation ID reaches the chat response", trace is not None)
+    if trace is not None:
+        checks.out(trace)
+
+    repeat = chat(probe, token, message)
+    must(repeat, 200, "the repeated chat message")
+    checks.check(
+        "chat: two identical messages are both no-store, neither a Gateway HIT, and "
+        "Recommendations answered both",
+        no_store(first)
+        and no_store(repeat)
+        and "HIT" not in (first.headers.get("X-Cache-Status"), repeat.headers.get("X-Cache-Status"))
+        and first.headers.get("X-Request-ID") != repeat.headers.get("X-Request-ID"),
+        f"Cache-Control {first.headers.get('Cache-Control')} / {repeat.headers.get('Cache-Control')}, "
+        f"X-Cache-Status {first.headers.get('X-Cache-Status')} / "
+        f"{repeat.headers.get('X-Cache-Status')}",
+    )
+
+    more = chat(probe, token, message, shown=shown, history=[message])
+    more_body = must(more, 200, "the chat message with shown events")
+    again = chat_event_ids(more_body)
+    checks.check(
+        f"chat: the next page holds none of the shown events ({len(shown)} shown, "
+        f"{len(again)} returned)",
+        bool(again) and not set(again) & set(shown) and no_store(more),
+        f"{len(set(again) & set(shown))} repeated",
+    )
+
+    returned = set(shown) | set(chat_event_ids(repeat.json())) | set(again)
+    names = {
+        str(event["id"]): event["name"]
+        for body in (first_body, repeat.json(), more_body)
+        for event in body["events"]
+    }
+    in_catalog = [
+        event_id
+        for event_id in sorted(returned)
+        if (detail := probe.get(f"/api/v1/events/{event_id}", headers=bearer(token))).status_code
+        == 200
+        and detail.json().get("name") == names[event_id]
+    ]
+    checks.check(
+        f"chat: every returned event is in the catalog ({len(in_catalog)} of {len(returned)})",
+        len(in_catalog) == len(returned) > 0,
+    )
+    checks.check(
+        "chat: no chat event is purchased (the event the customer bought, named in the message, "
+        "is excluded)",
+        purchased_id not in returned,
+    )
+
+    limited = register_customer(probe, "smokechat")
+    answered = [
+        chat(probe, limited, f"Busco algo para el fin de semana, mensaje {n} {marker}").status_code
+        for n in range(1, config.chat_rate_limit + 1)
+    ]
+    checks.check(
+        f"chat: the first {config.chat_rate_limit} messages of a customer are answered",
+        answered == [200] * config.chat_rate_limit,
+        f"statuses {sorted(set(answered))}",
+    )
+    refused = chat(probe, limited, f"Uno más, por favor {marker}")
+    checks.check(
+        f"chat: message {config.chat_rate_limit + 1} gets 429 with Retry-After and no-store",
+        refused.status_code == 429 and retry_after_ok(refused) and no_store(refused),
+        f"status {refused.status_code}, Retry-After {refused.headers.get('Retry-After')}",
+    )
+
+
 def section_revocation(probe: Probe, checks: Checks, token: str) -> None:
     must(probe.post("/api/v1/auth/logout", headers=bearer(token)), 204, "logout")
     revoked = recommendations(probe, token)
@@ -712,24 +952,17 @@ def run(client: httpx.Client, config: Config, out: Callable[[str], Any] = print)
     owner_token = login(probe, OWNER, config.password)
     cold_token = login(probe, COLD_CUSTOMER, config.password)
     persona_token = login(probe, PERSONA, config.password)
-    name = f"smoke{uuid4().hex[:12]}"
-    password = secrets.token_urlsafe(24)
-    must(
-        probe.post(
-            "/api/v1/auth/register",
-            json={"username": name, "password": password, "display_name": "Smoke customer (demo)"},
-        ),
-        201,
-        "register the fresh customer",
-    )
-    fresh_token = login(probe, name, password)
+    fresh_token = register_customer(probe, "smoke")
     event_id, zone_id = create_draft_event(probe, owner_token)
 
     section_signals_and_auth(probe, checks, owner_token)
     section_cold_vs_personalized(probe, checks, config, cold_token, persona_token)
-    section_cache_and_purchase(probe, checks, config, fresh_token, event_id)
+    purchased_id, purchased_name = section_cache_and_purchase(
+        probe, checks, config, fresh_token, event_id
+    )
     section_unpublished(probe, checks, owner_token, fresh_token, event_id, zone_id)
     section_catalog(probe, checks, fresh_token)
+    section_chat(probe, checks, config, owner_token, fresh_token, purchased_id, purchased_name)
     section_revocation(probe, checks, fresh_token)
 
     if config.expect_semantic == "ok":
@@ -765,7 +998,7 @@ def main(env: Mapping[str, str] | None = None) -> int:
     if not checks.ok:
         print(f"FAIL: {len(checks.failed)} check(s) failed, {checks.passed} passed")
         return 1
-    print(f"PASS: all {checks.passed} Stage II recommendation and cache checks")
+    print(f"PASS: all {checks.passed} Stage II recommendation, cache and chat checks")
     return 0
 
 
