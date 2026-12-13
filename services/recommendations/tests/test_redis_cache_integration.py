@@ -95,6 +95,23 @@ def test_a_value_expires_when_its_ttl_runs_out(cache: RedisCache, key: str):
 
 
 @needs_redis
+def test_increment_counts_from_one_and_sets_the_ttl_every_time(cache: RedisCache, key: str):
+    assert [cache.increment(key, 120) for _ in range(3)] == [1, 2, 3]
+    assert 115 < ttl_of(key) <= 120
+    cache.increment(key, 30)  # the expiry follows the latest call
+    assert 25 < ttl_of(key) <= 30
+    assert cache.get(key) == "4"
+
+
+@needs_redis
+def test_a_counter_expires_when_its_ttl_runs_out(cache: RedisCache, key: str):
+    assert cache.increment(key, 1) == 1
+    time.sleep(1.2)
+    assert cache.get(key) is None
+    assert cache.increment(key, 1) == 1
+
+
+@needs_redis
 def test_the_request_cache_reports_no_bypass_while_redis_answers(cache: RedisCache, key: str):
     request_cache = RequestCache(cache)
     request_cache.set(key, "v", 60)
@@ -114,7 +131,12 @@ def closed_port_url() -> str:
 
 def test_a_refused_connection_is_cache_unavailable_for_every_operation():
     cache = RedisCache.from_url(closed_port_url(), timeout_seconds=0.2)
-    for call in (lambda: cache.get("k"), lambda: cache.set("k", "v", 5), lambda: cache.delete("k")):
+    for call in (
+        lambda: cache.get("k"),
+        lambda: cache.set("k", "v", 5),
+        lambda: cache.delete("k"),
+        lambda: cache.increment("k", 5),
+    ):
         with pytest.raises(CacheUnavailable):
             call()
     cache.close()

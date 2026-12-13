@@ -1,11 +1,13 @@
 """`redis_cache` (design D9) against an injected stub client: no Redis, no network.
 
-The adapter is a thin get / set-with-TTL / delete. Keys and TTLs belong to `application.cache`
-and the use cases; here they are passed through untouched. Any client failure is
+The adapter is a thin get / set-with-TTL / delete, plus the chat's counter (`increment`: INCR and
+EXPIRE in one MULTI). Keys and TTLs belong to `application.cache` and the use cases; here they are
+passed through untouched. Any client failure is
 `CacheUnavailable`, with a fixed message that never carries the key, the value or the URL.
 """
 
 import logging
+from typing import Self
 
 import pytest
 import redis
@@ -16,14 +18,52 @@ from recommendations_service.application.ports import CachePort, CacheUnavailabl
 SECRET_URL = "redis://:s3cr3t-password@cache.internal:6379/0"
 
 
+class StubPipeline:
+    """A redis-py pipeline: commands are queued and run by `execute`, which is where a client
+    error surfaces. `reply` is what `execute` returns."""
+
+    def __init__(self, client: "StubClient", transaction: bool) -> None:
+        self.client = client
+        self.transaction = transaction
+        self.queued: list[tuple] = []
+        self.reset_called = False
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.reset_called = True
+
+    def incr(self, key):
+        self.queued.append(("incr", key))
+        return self
+
+    def expire(self, key, seconds):
+        self.queued.append(("expire", key, seconds))
+        return self
+
+    def execute(self):
+        self.client.calls.append(("execute", self.transaction, tuple(self.queued)))
+        if self.client.error:
+            raise self.client.error
+        return self.client.pipeline_reply
+
+
 class StubClient:
-    """The three calls the adapter makes, with the arguments recorded. `error` makes them raise."""
+    """The calls the adapter makes, with the arguments recorded. `error` makes them raise."""
 
     def __init__(self, error: Exception | None = None, stored: str | bytes | None = None) -> None:
         self.error = error
         self.stored = stored
         self.calls: list[tuple] = []
         self.closed = False
+        self.pipeline_reply: list = [1, True]
+        self.pipelines: list[StubPipeline] = []
+
+    def pipeline(self, transaction=True):
+        built = StubPipeline(self, transaction)
+        self.pipelines.append(built)
+        return built
 
     def get(self, key):
         self.calls.append(("get", key))
@@ -101,19 +141,57 @@ def test_delete_passes_the_key():
     ],
     ids=lambda e: type(e).__name__,
 )
-@pytest.mark.parametrize("operation", ["get", "set", "delete"])
+@pytest.mark.parametrize("operation", ["get", "set", "delete", "increment"])
 def test_every_client_error_is_cache_unavailable(error, operation):
     cache = RedisCache(StubClient(error=error))
     call = {
         "get": lambda: cache.get("k"),
         "set": lambda: cache.set("k", "v", 10),
         "delete": lambda: cache.delete("k"),
+        "increment": lambda: cache.increment("k", 10),
     }[operation]
     with pytest.raises(CacheUnavailable) as raised:
         call()
     assert str(raised.value) == "cache is unavailable"
     # The driver error is not chained: it could quote the key or the value.
     assert raised.value.__suppress_context__ is True
+
+
+def test_increment_runs_incr_and_expire_in_one_multi_and_returns_the_count():
+    client = StubClient()
+    client.pipeline_reply = [7, True]
+
+    count = RedisCache(client).increment("rec:v1:chat:rate:abc:42", 300)
+
+    assert count == 7
+    assert client.calls == [
+        (
+            "execute",
+            True,  # MULTI/EXEC: the counter never exists without its expiry
+            (("incr", "rec:v1:chat:rate:abc:42"), ("expire", "rec:v1:chat:rate:abc:42", 300)),
+        )
+    ]
+    assert client.pipelines[0].reset_called is True
+
+
+def test_increment_never_sets_an_expiry_below_one_second():
+    """`EXPIRE key 0` would delete the counter at once, so it could never reach the limit."""
+    client = StubClient()
+    RedisCache(client).increment("k", 0)
+    RedisCache(client).increment("k", -3)
+    assert [call[2][1][2] for call in client.calls] == [1, 1]
+
+
+@pytest.mark.parametrize("reply", [["7", True], [b"7", True], [None, True], [], "OK", [True, True]])
+def test_increment_reads_only_an_integer_count(reply):
+    client = StubClient()
+    client.pipeline_reply = reply
+    cache = RedisCache(client)
+    if reply in (["7", True], [b"7", True]):
+        assert cache.increment("k", 10) == 7
+    else:
+        with pytest.raises(CacheUnavailable):
+            cache.increment("k", 10)
 
 
 def test_the_failure_text_never_holds_the_key_or_the_value(caplog):

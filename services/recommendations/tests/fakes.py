@@ -83,6 +83,18 @@ class FakeCache:
         self._check("delete", key)
         self.entries.pop(key, None)
 
+    def increment(self, key: str, ttl_seconds: int) -> int:
+        """INCR then EXPIRE, as Redis runs them in one MULTI: a counter that expired restarts."""
+        self._check("increment", key)
+        entry = self.entries.get(key)
+        count = 1 if entry is None or entry[1] <= self._clock() else int(entry[0]) + 1
+        self.entries[key] = (str(count), self._clock() + timedelta(seconds=ttl_seconds))
+        self.ttls[key] = ttl_seconds
+        return count
+
+    def expires_at(self, key: str) -> datetime:
+        return self.entries[key][1]
+
     def ops(self, op: str) -> list[str]:
         return [key for name, key in self.calls if name == op]
 
