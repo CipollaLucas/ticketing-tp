@@ -96,7 +96,7 @@ flowchart LR
 
 | Element | Value |
 |---|---|
-| Candidates | From the catalog copy (up to 500 events): published, `start_at > now`, and not in the customer's purchases. **Known limit:** only the latest 50 purchased events (`PURCHASES_LIMIT`) are fetched and excluded, so a customer holding tickets for more than 50 distinct events can be recommended one they own. Fetching up to 200, Ticketing's maximum, while the profile keeps 50 is a one-line follow-up that was not taken. |
+| Candidates | From the catalog copy (up to 500 events): published, `start_at > now`, and not in the customer's purchases. **Limit (`PURCHASES_LIMIT = 50`, qualified in the `event-recommendations` spec):** the exclusion covers the customer's 50 most recent purchased events, the only ones fetched from Ticketing, so a customer holding tickets for more than 50 distinct events can be recommended one of their oldest. Fetching up to 200, Ticketing's maximum, while the profile keeps 50 is a one-line follow-up that was not taken. |
 | History | The latest 50 purchased events. Weight = `(1 + ln tickets) * 0.5 ^ (age_days / 90)`, a 90-day half-life. |
 | Dense score | Mean, over the parts present, of `cos(weighted centroid of purchased-event vectors, e)` and `cos(preference query vector, e)`. |
 | Lexical score | TF-IDF with sublinear tf and smoothed idf over candidates and history. Tokens come from name, venue and description, with accents folded and Spanish and English stopwords removed, plus `venue:<slug>` and `organizer:<owner_id>` tokens. The profile is the weighted sum of the purchase vectors plus the preference vector. |
@@ -296,7 +296,7 @@ The catalog and detail handlers serialize the response deterministically (sorted
 
 The seed goes through the Gateway only, as a user would, so the demo and the smoke exercise the real path.
 
-The optional evaluation (`evaluate.py`) holds out each persona's latest purchase and reports hit-rate@5 for popularity only, lexical plus popularity, and hybrid. With synthetic data it validates the pipeline, not real-world quality, and the evidence says so.
+The optional evaluation (`evaluate.py`) holds out the latest purchase and reports hit-rate@5 for popularity only, lexical plus popularity, and hybrid, with the service's own ranking code. Besides the named personas it builds a simulated population (200 customers by default, seeded) because the personas alone are anecdotal: three trials, since the cold-start persona has no purchase to hold out. For that population it adds percentile-bootstrap intervals (also for the paired differences between strategies), a weight-sensitivity table (the RRF weights changed only inside the report) and a descriptive summary of the nearest-purchase dense similarity. With synthetic data it validates the pipeline, not real-world quality, and the evidence says so.
 
 ### D14. Stretch: a conversational panel, outside this spec set
 

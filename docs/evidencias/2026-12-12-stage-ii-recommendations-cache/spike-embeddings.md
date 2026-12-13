@@ -178,7 +178,7 @@ uses for preferences, was correct in all three cases.
 Limits of this evidence: 10 synthetic texts, 3 queries, one language; the demo descriptions repeat theme phrases
 ("Concierto de jazz en vivo con saxo, piano e improvisación"), which makes the task easier than real catalogues.
 It shows that the model and the adapter's prompts work, not how good real recommendations are. The hit-rate@5
-evaluation (task 10.1) is still not done.
+evaluation (task 10.1) is still not done (done later, see [10.1-evaluation.md](10.1-evaluation.md)).
 
 ## Choice
 

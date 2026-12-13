@@ -36,12 +36,18 @@ The system SHALL return, to an authenticated customer at `GET /api/v1/me/recomme
 - **THEN** the system answers 503 and does not treat the caller as authenticated.
 
 ### Requirement: Bought and unavailable events are not recommended
-While Ticketing's purchase signals are available, the system SHALL NOT recommend an event for which the customer holds tickets, including one bought moments earlier. The system SHALL NOT recommend an event whose start has passed. It SHALL stop recommending an event within 60 seconds of the public Events catalog no longer listing it.
+While Ticketing's purchase signals are available, the system SHALL NOT recommend an event that is among the customer's 50 most recent purchased events (`PURCHASES_LIMIT`), including one bought moments earlier. The system SHALL NOT recommend an event whose start has passed. It SHALL stop recommending an event within 60 seconds of the public Events catalog no longer listing it.
 
 #### Scenario: Event bought moments earlier
 - **GIVEN** a customer whose recommendations include event A
 - **WHEN** the customer buys a ticket for event A and requests recommendations again
-- **THEN** event A is not among the items.
+- **THEN** event A is not among the items, because it is now the customer's most recent purchase.
+
+#### Scenario: More than 50 purchased events
+- **GIVEN** a customer who holds tickets for 51 distinct upcoming events
+- **WHEN** the customer requests recommendations
+- **THEN** none of the 50 most recently purchased events is among the items
+- **AND** the event of the oldest purchase is outside the guarantee and may be among them (a documented limit: Ticketing is asked for the latest 50 purchases only).
 
 #### Scenario: Event already started
 - **GIVEN** an event that was recommended to a customer and whose start has now passed

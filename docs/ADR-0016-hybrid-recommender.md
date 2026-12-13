@@ -17,7 +17,7 @@ The local machine has an RTX 2070 (8 GB) and an Ollama volume that already holds
 
 ### A hybrid ranking with three signals, no generative model in the request path
 
-For a customer, the candidates are the events from the catalog copy (up to 500) that are published, have `start_at > now` and are not in the customer's purchases (only the latest 50 purchased events are fetched and excluded; a customer holding tickets for more than 50 distinct events can be recommended one they own, a known limit). Three rankings are computed over them:
+For a customer, the candidates are the events from the catalog copy (up to 500) that are published, have `start_at > now` and are not in the customer's purchases (only the latest 50 purchased events are fetched and excluded; a customer holding tickets for more than 50 distinct events can be recommended one of their oldest; a known limit, qualified in the `event-recommendations` spec). Three rankings are computed over them:
 
 - **Dense:** cosine similarity between embeddings. The score is the mean, over the parts present, of `cos(weighted centroid of purchased-event vectors, e)` and `cos(preference query vector, e)`. It places "saxophone and trumpet concert" near "jazz night" with no words in common.
 - **Lexical:** TF-IDF with sublinear tf and smoothed idf, over candidates and history. Tokens come from name, venue and description, with accents folded and Spanish and English stopwords removed, plus `venue:<slug>` and `organizer:<owner_id>` tokens. The profile is the weighted sum of the purchase vectors plus the preference vector. It catches exact names (artist, "Teatro Colón", the organizer) that embeddings blur, and it keeps working when the model is down.

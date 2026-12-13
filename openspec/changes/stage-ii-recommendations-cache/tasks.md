@@ -4,7 +4,21 @@
 - **Priority:** groups are marked by tier, *required*, *should* or *could*. The PR is due on 2026-12-14. A *should* or *could* group starts only after every *required* group is done.
 - **Tests first:** each code task is test-driven. Write the failing test, make it pass, then refactor.
 - **Ticking:** a task is ticked only after its verification has actually run, with a link to its evidence in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/` (the evidence folder below).
-- **Unfinished work:** anything not done moves to `## Descoped / deferred` with its reason.
+- **Unfinished work:** anything not done moves to `## 11. Hardening and review fixes (required)
+
+Work done after the first implementation, from a hardening pass and from the two AI-agent reviews of the PR (`critic`, `qa`, on `4182dd3`) and the task reviews of 10.1 and the hardening. Each item has its evidence; the review record is [docs/evidencias/2026-12-13-stage-ii-agent-review/README.md](../../../docs/evidencias/2026-12-13-stage-ii-agent-review/README.md).
+
+- [x] 11.1 Embedding warm-up at start, `/ready`, a 4 s request deadline (with a 1 s reserve for the catalog call) and the Gateway route table. Evidence: [11-hardening.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/11-hardening.md).
+- [x] 11.2 The two cached Gateway locations answer a cache HIT with the CURRENT request's `X-Request-ID` (`proxy_hide_header` plus `add_header ... $request_id always`); the contract check enforces it and an isolated nginx probe records HIT and MISS against the access log (critic `S2-GW-CACHE-HIT-STALE-REQUEST-ID`). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.3 Identity sends `Cache-Control: no-store` on every `/api/v1` response, errors included (QA F-QA-01). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.4 `reindex` has its own embedding timeout, `EMBEDDING_REINDEX_TIMEOUT_SECONDS` (default 60), so a loaded CPU does not time out every batch; the per-request timeout is unchanged (QA F-QA-04). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.5 The `event-recommendations` spec says that the exclusion of bought events covers the 50 most recent purchases (`PURCHASES_LIMIT`), with a scenario, in design D4, in the deferred list below and in the delivery documents (critic `S2-REC-OWNED-EVENT-BEYOND-50-PURCHASES`; code unchanged). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.6 A test shows that another embedding model id is a list-cache MISS, checked by removing the model from the fingerprint (critic `S2-REC-FINGERPRINT-MODEL-UNTESTED`). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.7 Frontend fixes: the recommendations section no longer overflows at narrow widths (QA F-QA-02) and a preferences load failure is no longer shown as a failed save (QA F-QA-03). Evidence: [12-qa-frontend-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/12-qa-frontend-fixes.md).
+
+The QA latency figures with the real model were taken while another process was loading the CPU (the QA agent said so); read them as a worst case, not as the service's speed.
+
+## Descoped / deferred` with its reason.
 - **Disk:** run `df -h /home` before any image build.
 
 ## 1. Decision records and service scaffolding (required)
@@ -142,9 +156,10 @@ Nothing below was dropped silently. Each item not done stays unticked above and 
 
 - **Done with real Ollama, with caveats:** 2.1, 7.2 and 7.4 ran on 2026-12-13 and are ticked. Caveats that stay: the quality was measured on synthetic data and a small sample (10 texts, 3 queries, 24 demo events), not on real catalogues; the GPU cold start (26 s) is above the adapter's 3 s timeout, so the first request to a cold GPU Ollama degrades (run `reindex` first); `embeddinggemma-2:270m` was attempted and is not runnable here (MLX runtime missing, 512 dimensions); and the original image pin `0.40.5` could not read this machine's shared volume, so the overlay now defaults to `0.32.5`.
 - **Known limit, not fixed:** with the semantic signal on, `similar_to_purchase` is added whenever the nearest purchase has a similarity above 0, which with dense cosines is almost always, and `matches_preferences` is built from shared words only; the ranking is sound but these two labels overstate the relation. The 10.1 evaluation measured the nearest-purchase cosines with `embeddinggemma:300m` (same-category median 0.618, other-category median 0.400, lowest 0.231) as input for a future threshold; none was applied.
+- **Known limit, qualified in the spec, not fixed:** the exclusion of already bought events covers the customer's 50 most recent purchased events (`PURCHASES_LIMIT = 50`, the purchases the service fetches from Ticketing). A customer holding tickets for more than 50 distinct events can be recommended one of their oldest. The `event-recommendations` spec says so (critic finding `S2-REC-OWNED-EVENT-BEYOND-50-PURCHASES`); fetching up to 200, Ticketing's maximum, while the profile keeps 50 is a one-line follow-up that was not taken.
 - **7.7 (green run and its link):** deferred until the branch is pushed and the PR is open. The CI jobs were only simulated locally (see the 7.7 evidence).
 - **9.2, 9.3:** deferred until the PR exists (the PR, its CI link and the orq-lite `critic` and `qa` reviews on the PR head).
-- **10.1 (hit-rate@5 evaluation):** done and ticked (2026-12-13), with the synthetic-data caveat above; hybrid was measured with a throwaway Ollama container and was not different from lexical plus popularity on that data.
+- **10.1 (hit-rate@5 evaluation):** done and ticked (2026-12-13), with the synthetic-data caveat above; hybrid was measured with a throwaway Ollama container; no difference from lexical plus popularity was detected on that data (differences larger than about 5 points are unlikely), and the weight-sensitivity differences were not tested for significance.
 - **10.2 (conversational side panel):** could tier, not started. The required and should groups took the available time.
 
 ## Workflow follow-up
