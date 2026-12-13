@@ -135,12 +135,12 @@
   **Order.** Stages 0 to 3 run in order: a later stage starts only when the previous one is green locally and on CI. Inside a stage, the numbering is the dependency order unless noted. Stage 4 records whatever stages are finished. Anything not finished is moved to `## Descoped / deferred` with the reason. If a stage that a requirement depends on is not built, that requirement is taken out of the specs with `openspec-update-change` in the same step, so the specs never promise what was not built.
 
   Stage 0: contract
-  - [ ] 10.2.1 Add the approved requirements to this change with `openspec-update-change`:
+  - [x] 10.2.1 Add the approved requirements to this change with `openspec-update-change`:
     - the new `event-chat` capability, with decision 3 = option (d), the OpenAI-compatible adapter and the privacy requirement for a remote provider;
     - the three new requirements of `recommendations-web`, the two edited requirements of `caching-policy` and the two MODIFIED requirements of `gateway-stage-i`;
     - design D14 (with its Goals, Context, Risks and sequence-diagram edits), the proposal's capability list and chat paragraph, and these tasks.
 
-    Verify that `openspec validate stage-ii-recommendations-cache --strict` and `openspec validate --all --strict` pass.
+    Verify that `openspec validate stage-ii-recommendations-cache --strict` and `openspec validate --all --strict` pass. Result (commit `a7b328f`): the change validates with `--strict` and `--all --strict` reports 27 passed, 0 failed.
 
   Stage 1: JSON endpoint with pagination, fallback, limits and both providers (demoable through the API with curl or Swagger)
   - [ ] 10.2.2 Domain `domain/chat.py` (pure):
