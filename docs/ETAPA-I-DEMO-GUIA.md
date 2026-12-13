@@ -1,5 +1,7 @@
 # Guía de demostración — primera entrega Tópicos II 2026
 
+> Esta guía usa el stack Legacy. Para demostrar la arquitectura de microservicios (H5) en Linux o macOS, ver la [guía de demo de H5](H5-DEMO-GUIA.md).
+
 ## Objetivo
 Demostrar la Etapa I desde el frontend React (además de Swagger), con roles y compra simulada segura, sin atribuir pago real ni funcionalidades de Etapas II/III.
 

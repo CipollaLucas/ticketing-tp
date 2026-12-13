@@ -1,0 +1,18 @@
+$ docker ps --filter publish=8091
+NAMES                         PORTS
+h5-gateway-uat-h5-gateway-1   80/tcp, 127.0.0.1:8091->8080/tcp
+$ docker compose -p $P "${F[@]}" up -d --force-recreate --no-deps h5-gateway
+ Container h5-gateway-uat-h5-gateway-1  Recreate
+ Container h5-gateway-uat-h5-gateway-1  Recreated
+ Container h5-gateway-uat-h5-gateway-1  Starting
+ Container h5-gateway-uat-h5-gateway-1  Started
+after recreating the Gateway: health 200, catalog 200
+$ docker builder prune --help (syntax only; not run: it deletes build cache of every project)
+Remove build cache
+
+Usage:  docker buildx prune
+$ (without the three secrets) docker compose -p $P "${F[@]}" ps   # a terminal without the secrets
+error while interpolating services.h3-identity.environment.IDENTITY_INTERNAL_TOKEN: required variable H3_INTERNAL_TOKEN is missing a value: Set a random 32+ character H3_INTERNAL_TOKEN
+$ second Vite on the same port (first one already on 5174)
+error when starting dev server:
+Error: Port 5174 is already in use

@@ -77,6 +77,8 @@ La URL del test usa las credenciales **exclusivas del entorno local** definidas 
 
 ## Ejecutar H5 como UAT descartable
 
+**En Linux o macOS (bash o zsh):** seguir la [guía de demo de H5](docs/H5-DEMO-GUIA.md). Trae la misma receta, React en el puerto 5174 junto al Legacy y un guion para mostrar en vivo cada aspecto de la arquitectura de microservicios.
+
 **No combinar estos overlays con `docker-compose.yml`, bases o volúmenes Legacy.** Las bases H5 usan `tmpfs` y se pierden al destruir sus contenedores. En Windows, abrir PowerShell en la raíz del repositorio y configurar tres secretos **aleatorios de prueba**, no credenciales reales:
 
 ```powershell
