@@ -52,13 +52,16 @@ from recommendations_service.application.codec import (
     vector_from_json,
     vector_to_json,
 )
-from recommendations_service.application.embedding_keys import content_sha256, event_document
-from recommendations_service.application.embedding_sync import provider_enabled
+from recommendations_service.application.embedding_keys import content_sha256
+from recommendations_service.application.embedding_sync import (
+    document_keys,
+    embed_missing,
+    provider_enabled,
+)
 from recommendations_service.application.ports import (
     CachePort,
     CatalogPort,
     EmbeddingKey,
-    EmbeddingRow,
     EmbeddingStorePort,
     IdentityPort,
     PreferenceRecord,
@@ -68,8 +71,6 @@ from recommendations_service.application.ports import (
 )
 from recommendations_service.domain.catalog import EventInfo
 from recommendations_service.domain.embedding import (
-    DOCUMENT,
-    MAX_BATCH_SIZE,
     QUERY,
     EmbeddingPort,
     EmbeddingResult,
@@ -463,8 +464,7 @@ class RecommendForCustomer:
         now: datetime,
     ) -> tuple[DenseSignal | None, SemanticStatus]:
         model = self._model
-        documents = {e.id: event_document(e) for e in [*candidates, *purchased.values()]}
-        keys = {i: EmbeddingKey(i, content_sha256(model, text)) for i, text in documents.items()}
+        keys, documents = document_keys(model, [*candidates, *purchased.values()])
         failed = self._embed_missing(keys, documents)
         if failed is not None:
             return None, failed
@@ -510,24 +510,14 @@ class RecommendForCustomer:
     def _embed_missing(
         self, keys: Mapping[str, EmbeddingKey], documents: Mapping[str, str]
     ) -> SemanticStatus | None:
-        """Embed and store only the vectors that are missing, in batches of at most 64.
-
-        Nothing is retried: the first failed batch stops, and what was stored stays.
-        """
-        model = self._model
-        wanted = list(dict.fromkeys(keys.values()))
-        existing = _store_call(lambda: self._store.existing_keys(model, wanted))
-        texts = {keys[i]: documents[i] for i in keys}
-        missing = [k for k in wanted if k not in existing]
-        for start in range(0, len(missing), MAX_BATCH_SIZE):
-            batch = missing[start : start + MAX_BATCH_SIZE]
-            result = self._embeddings.embed([texts[k] for k in batch], DOCUMENT)
-            if not result.available or len(result.vectors) != len(batch):
-                logger.warning("semantic signal unavailable: %s", result.reason or "count")
-                return _semantic_status(result)
-            rows = [EmbeddingRow(k, v) for k, v in zip(batch, result.vectors, strict=True)]
-            _store_call(partial(self._store.insert, model, rows))
-        return None
+        """Embed and store only the missing vectors (`embed_missing`, shared with the reindex)."""
+        report = _store_call(
+            lambda: embed_missing(self._embeddings, self._store, self._model, keys, documents)
+        )
+        if report.failure is None:
+            return None
+        logger.warning("semantic signal unavailable: %s", report.failure)
+        return "disabled" if report.failure == "disabled" else "unavailable"
 
     def _query_vector(
         self, cache: RequestCache, text: str
