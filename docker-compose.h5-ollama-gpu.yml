@@ -1,0 +1,11 @@
+# Optional GPU overlay for docker-compose.h5-ollama.yml: only the NVIDIA device reservation.
+# Machines without a GPU omit this file and keep the CPU overlay.
+services:
+  h5-ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

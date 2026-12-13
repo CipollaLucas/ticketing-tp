@@ -9,6 +9,7 @@ Use a unique disposable Compose project, and only these three overlays (do **not
 ```powershell
 $env:H3_INTERNAL_TOKEN = "<random 32+ character secret>"
 $env:H4_SALES_TOKEN = "<different random 32+ character secret>"
+$env:H5_SIGNALS_TOKEN = "<another random 32+ character secret>"   # Stage II: Ticketing signals for Recommendations
 $env:H3_TEST_PASSWORD = "<random disposable test password>"
 $files = @("-f", "docker-compose.h3-contract.yml", "-f", "docker-compose.h4-live.yml", "-f", "docker-compose.h5-gateway-preview.yml")
 docker compose -p h5-gateway-uat @files config

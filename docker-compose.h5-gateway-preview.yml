@@ -1,10 +1,76 @@
 # H5 opt-in overlay ONLY for disposable h3-contract + h4-live stack.
 # Do not include docker-compose.yml or a persistent Identity/Events/Ticketing overlay.
 # Run with unique project name and disposable tmpfs DBs.
+# Stage II adds Recommendations, its pgvector database and the Redis cache to this same
+# overlay (design D11): NGINX resolves its upstream hostnames at start, so h5-recommendations
+# must be part of the base H5 stack and the guide's compose file list does not change.
 services:
   h3-identity:
     environment:
       H5_DISPOSABLE_ADMIN_SEED: "yes"
+
+  # Private purchase signals for Recommendations (design D3). The token is a Stage II secret,
+  # generated like H4_SALES_TOKEN; Recommendations sends the same value.
+  h4-ticketing:
+    environment:
+      RECOMMENDATION_SIGNALS_ENABLED: "true"
+      RECOMMENDATIONS_INTERNAL_TOKEN: ${H5_SIGNALS_TOKEN:?Set a random 32+ character H5_SIGNALS_TOKEN}
+
+  h5-recommendations-db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: h5_recommendations
+      POSTGRES_PASSWORD: h5-test-only
+      POSTGRES_DB: h5_recommendations_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U h5_recommendations -d h5_recommendations_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 25
+
+  # A cache needs no persistence (design D9): no RDB snapshots, no AOF, bounded memory.
+  h5-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 25
+
+  h5-recommendations:
+    build: ./services/recommendations
+    # Migrations are idempotent, so the guide's explicit `exec ... alembic upgrade head` is optional.
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn recommendations_service.main:app --host 0.0.0.0 --port 8004"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://h5_recommendations:h5-test-only@h5-recommendations-db:5432/h5_recommendations_test
+      IDENTITY_SERVICE_URL: http://h3-identity:8001
+      EVENTS_SERVICE_URL: http://h3-events:8002
+      TICKETING_SERVICE_URL: http://h4-ticketing:8003
+      IDENTITY_SERVICE_TOKEN: ${H3_INTERNAL_TOKEN:?Set random H3_INTERNAL_TOKEN}
+      RECOMMENDATIONS_INTERNAL_TOKEN: ${H5_SIGNALS_TOKEN:?Set a random 32+ character H5_SIGNALS_TOKEN}
+      REDIS_URL: redis://h5-redis:6379/0
+      # No model by default: recommendations degrade to lexical + popularity. The optional
+      # docker-compose.h5-ollama.yml switches this to the local Ollama.
+      EMBEDDING_PROVIDER: disabled
+    depends_on:
+      h5-recommendations-db:
+        condition: service_healthy
+      h5-redis:
+        condition: service_healthy
+      h3-identity:
+        condition: service_healthy
+      h3-events:
+        condition: service_healthy
+      h4-ticketing:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health')"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
 
   h5-gateway:
     image: nginx:1.27-alpine
@@ -18,6 +84,8 @@ services:
       h3-events:
         condition: service_healthy
       h4-ticketing:
+        condition: service_healthy
+      h5-recommendations:
         condition: service_healthy
     restart: "no"
 
