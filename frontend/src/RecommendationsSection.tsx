@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { ChatPanel, type ChatController } from './ChatPanel';
 import type { Role } from './coreApi';
 import { PreferencesPanel } from './PreferencesPanel';
 import { RecommendationsCarousel } from './RecommendationsCarousel';
@@ -9,9 +10,11 @@ type Props = {
   role: Role | undefined;
   onOpenEvent: (eventId: string) => void;
   onSessionExpired: () => void;
+  /** The session's event chat (kept by the application, so it outlives this page). */
+  chat?: ChatController;
 };
 
-function CustomerRecommendations({ token, onOpenEvent, onSessionExpired }: Omit<Props, 'role'>) {
+function CustomerRecommendations({ token, onOpenEvent, onSessionExpired, chat }: Omit<Props, 'role'>) {
   const expired = useRef(onSessionExpired);
   useEffect(() => { expired.current = onSessionExpired; });
   // Stable, so that a re-render of the application does not reload the preferences.
@@ -27,6 +30,7 @@ function CustomerRecommendations({ token, onOpenEvent, onSessionExpired }: Omit<
   return <section className="recommendations-section" aria-label="Recomendaciones personalizadas">
     <RecommendationsCarousel controller={controller} onOpenEvent={onOpenEvent} />
     <PreferencesPanel token={token} onSaved={() => void controller.load()} onSessionExpired={sessionExpired} />
+    {chat && <ChatPanel controller={chat} onOpenEvent={onOpenEvent} />}
   </section>;
 }
 

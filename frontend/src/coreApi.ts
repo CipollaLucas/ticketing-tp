@@ -15,6 +15,11 @@ const apiBase = configuredBase.replace(/\/$/, '');
 
 export const SESSION_EXPIRED_MESSAGE = 'Sesión inválida o vencida. Volvé a iniciar sesión.';
 
+/** The URL of an /api/v1 path, for the clients that read the response themselves (the chat stream). */
+export function apiUrl(path: string): string {
+  return `${apiBase}/api/v1${path}`;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -26,7 +31,7 @@ export async function api<T>(path: string, options: { method?: string; token?: s
   if (options.key) headers['Idempotency-Key'] = options.key;
   let response: Response;
   try {
-    response = await fetch(`${apiBase}/api/v1${path}`, {
+    response = await fetch(apiUrl(path), {
       method: options.method ?? 'GET', headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: options.signal,
