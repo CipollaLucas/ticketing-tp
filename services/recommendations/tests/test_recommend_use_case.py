@@ -722,6 +722,20 @@ def test_another_limit_is_a_miss(world: World):
     assert world.run(limit=4).cache == "MISS"
 
 
+def test_another_embedding_model_is_a_miss(world: World):
+    """The model id is part of the list fingerprint: vectors from another model rank differently,
+    so a list cached under one model must never be served under another (design D8)."""
+    cached_world(world)
+    assert world.run(model=MODEL).cache == "MISS"
+    assert world.run(model=MODEL).cache == "HIT"
+
+    switched = world.run(model="another-embedding-model:1b")
+
+    assert switched.cache == "MISS"
+    assert world.run(model="another-embedding-model:1b").cache == "HIT"
+    assert world.run(model=MODEL).cache == "MISS"  # the entry now holds the other fingerprint
+
+
 def test_a_list_with_an_item_that_has_started_is_a_miss_even_inside_its_lifetime(world: World):
     soon = make_event(1, "Soon", days=0.001)  # starts about 86 s from now
     later = make_event(2, "Later", days=5)

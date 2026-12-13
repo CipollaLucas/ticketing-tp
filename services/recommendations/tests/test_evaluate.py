@@ -15,6 +15,7 @@ from recommendations_service.domain import ranking
 from recommendations_service.domain.embedding import EmbeddingKind, EmbeddingResult
 from recommendations_service.domain.lexical import fold
 from recommendations_service.domain.profile import Purchase, dense_cosine
+from recommendations_service.settings import Settings
 
 CATEGORY_WORDS = ("jazz", "teatro", "comedia", "futbol", "basquet", "familia", "software")
 
@@ -393,7 +394,7 @@ def test_a_group_without_values_is_formatted_as_not_available():
 def test_the_arguments_default_to_the_settings_and_reject_nonsense():
     args = evaluate.parse_args([])
     assert args.users == evaluate.DEFAULT_USERS and args.seed == evaluate.DEFAULT_SEED
-    assert args.embedding_model == "embeddinggemma:300m"
+    assert args.embedding_model == Settings().embedding_model
     for bad in (["--users", "0"], ["--preference-share", "1.5"], ["--resamples", "0"]):
         with pytest.raises(SystemExit):
             evaluate.parse_args(bad)
