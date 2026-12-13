@@ -22,6 +22,11 @@ REQUIRED_CACHE_DIRECTIVES = (
     "proxy_cache_revalidate on",
     "proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504",
     "add_header X-Cache-Status $upstream_cache_status always",
+    # A cache HIT replays the stored upstream headers, including the X-Request-ID of the request
+    # that filled the entry. The cached locations hide it and answer with the id of the CURRENT
+    # request, the one the Gateway logs (critic S2-GW-CACHE-HIT-STALE-REQUEST-ID).
+    "proxy_hide_header X-Request-ID",
+    "add_header X-Request-ID $request_id always",
 )
 
 # Never allowed, not even inside the public locations: the TTL comes from the upstream

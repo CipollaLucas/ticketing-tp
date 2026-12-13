@@ -1,0 +1,16 @@
+## Anonymous catalog x3: response X-Request-ID must equal the id in the Gateway log, per request
+X-Cache-Status: MISS X-Request-ID: 261af29ca598d2b165049ac7a4b9f198 
+X-Cache-Status: HIT X-Request-ID: f370d031e2442cd3adf8a1973764833a 
+X-Cache-Status: HIT X-Request-ID: 71bb03c83ecc661887b6f57d320ad11e 
+-- gateway access log request ids:
+261af29ca598d2b165049ac7a4b9f198
+f370d031e2442cd3adf8a1973764833a
+71bb03c83ecc661887b6f57d320ad11e
+RESULT: response ids == logged ids (3/3, including the HITs)
+RESULT: the three ids are distinct
+-- upstream (stub) saw this id on the MISS (the Gateway-generated one):
+stub port=8002 uri=/api/v1/events rid=261af29ca598d2b165049ac7a4b9f198 auth=- inm=-
+## Authorization => BYPASS, still the current id
+X-Cache-Status: BYPASS X-Request-ID: 492f706c1a0e792eeb694ebf289a4034 
+## Non-cached route keeps the upstream-echoed (Gateway-generated) id
+X-Request-ID: 2fd6b5ccacd852179fa794f76d352da0 

@@ -113,6 +113,27 @@ class GatewayContractCheckTests(unittest.TestCase):
         text = mutate("add_header X-Cache-Status $upstream_cache_status always;", "add_header X-Cache-Status $upstream_cache_status;")
         self.assert_fails(text, "X-Cache-Status")
 
+    def test_missing_request_id_hide_header_fails(self):
+        text = mutate("proxy_hide_header X-Request-ID;", "", count=1)
+        self.assert_fails(text, "proxy_hide_header X-Request-ID")
+
+    def test_missing_request_id_header_on_a_hit_fails(self):
+        text = mutate("add_header X-Request-ID $request_id always;", "", count=1)
+        self.assert_fails(text, "add_header X-Request-ID $request_id always")
+
+    def test_request_id_header_without_always_fails(self):
+        text = mutate("add_header X-Request-ID $request_id always;", "add_header X-Request-ID $request_id;", count=1)
+        self.assert_fails(text, "add_header X-Request-ID $request_id always")
+
+    def test_both_cached_locations_replace_the_request_id(self):
+        for header in contract.PUBLIC_EVENTS_LOCATIONS:
+            _, locations = contract._parse(GOOD)
+            self.assertIn("proxy_hide_header X-Request-ID", locations[header])
+            self.assertIn("add_header X-Request-ID $request_id always", locations[header])
+
+    def test_upstreams_still_receive_the_gateway_request_id(self):
+        self.assertIn("proxy_set_header X-Request-ID $request_id;", GOOD)
+
     def test_missing_stale_policy_fails(self):
         text = mutate("proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;", "")
         self.assert_fails(text, "proxy_cache_use_stale")
