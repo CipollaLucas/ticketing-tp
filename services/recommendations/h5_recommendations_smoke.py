@@ -17,6 +17,20 @@ semantic signal `ok` a repeated request must report `X-Recommendations-Cache: HI
 `disabled` or `unavailable` the response is degraded and degraded lists are never cached (design
 D9), so a repeated request must report `MISS`. Both are asserted and the mode is printed.
 
+Correlation ID (task 7.6). `H5_RECOMMENDATIONS_TRACE_ID` is the ID of the first request that makes
+Recommendations compute (the cold-start customer's), and the Gateway, Recommendations, Identity and
+Ticketing always log it. Events only sees it when Recommendations has no catalog copy: the copy lives
+60 s in Redis (`rec:v1:catalog`), is not observable from the response, and is warm when another
+recommendation request ran in the last 60 s. So that ID is guaranteed to reach Events only on a freshly
+brought-up stack, or after `H5_TRACE_COLD_WAIT_SECONDS=61` (the smoke sleeps before that request). 7.6
+must run it that way and confirm the ID in the Events log. The smoke cannot assert which path was taken.
+
+`H5_RECOMMENDATIONS_HIT_OBSERVED=true|false` is printed at the end: true only when a
+`X-Recommendations-Cache: HIT` was seen. With `H5_EXPECT_SEMANTIC=ok` the run fails unless the first
+response is complete (every signal ok) and a HIT was observed, so the run with a model cannot pass
+without proving the cache hit. In a degraded mode the invalidation checks (a purchase, a preference
+save) only see a MISS that any implementation would give; they are labeled as such and are not proof.
+
 Exit status: 0 every check passed; 1 a check failed or a step could not run; 2 refused to run.
 """
 
@@ -24,6 +38,7 @@ import os
 import re
 import secrets
 import sys
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -37,6 +52,10 @@ from demo import dataset, seed
 GATEWAY_URL = "http://h5-gateway:8080"
 MIN_PASSWORD_LENGTH = seed.MIN_PASSWORD_LENGTH
 EXPECT_VALUES = ("auto", "ok", "disabled")
+MAX_COLD_WAIT = 300
+# What Ticketing answers for an event Events does not list as published (purchase_admission.py):
+# PurchaseAdmissionDenied is a 403 with one of these messages.
+UNAVAILABLE_EVENT_DETAILS = ("Event is not available", "Event is not eligible for new purchases")
 TRACE_ID = re.compile(r"[0-9a-f]{32}\Z")
 OWNER = dataset.ORGANIZERS[0].username
 COLD_CUSTOMER = dataset.COLD_START.username
@@ -57,6 +76,7 @@ class Config:
     password: str
     admin_password: str
     expect_semantic: str
+    trace_cold_wait: int = 0
 
 
 def validate_environment(env: Mapping[str, str]) -> Config:
@@ -77,7 +97,10 @@ def validate_environment(env: Mapping[str, str]) -> Config:
     expect = env.get("H5_EXPECT_SEMANTIC", "auto") or "auto"
     if expect not in EXPECT_VALUES:
         raise SmokeRefused(f"REFUSED: H5_EXPECT_SEMANTIC must be one of {', '.join(EXPECT_VALUES)}")
-    return Config(password, admin_password, expect)
+    wait_text = env.get("H5_TRACE_COLD_WAIT_SECONDS", "") or "0"
+    if not wait_text.isdigit() or not 0 <= int(wait_text) <= MAX_COLD_WAIT:
+        raise SmokeRefused(f"REFUSED: H5_TRACE_COLD_WAIT_SECONDS must be 0 to {MAX_COLD_WAIT}")
+    return Config(password, admin_password, expect, int(wait_text))
 
 
 # --- Pure helpers ------------------------------------------------------------------------------
@@ -91,6 +114,42 @@ def semantic_mode(body: Mapping[str, Any]) -> str:
 def expected_repeat_cache(body: Mapping[str, Any]) -> str:
     """What the same request must report next: a complete list is cached, a degraded one is not."""
     return "MISS" if body["degraded"] else "HIT"
+
+
+def complete_when_pinned(expect: str, body: Mapping[str, Any]) -> bool:
+    """With the mode pinned to `ok` the response must be complete: otherwise no HIT is possible."""
+    return expect != "ok" or not body["degraded"]
+
+
+def invalidation_note(body: Mapping[str, Any]) -> str:
+    """A caveat for the checks that claim a purchase or a preference save invalidates the list."""
+    if not body["degraded"]:
+        return ""
+    return " (degraded list, never cached: the MISS proves nothing about invalidation)"
+
+
+def hit_summary(observed: bool) -> str:
+    return f"H5_RECOMMENDATIONS_HIT_OBSERVED={str(observed).lower()}"
+
+
+def is_unavailable_event_rejection(reply: httpx.Response) -> bool:
+    """The exact answer to a purchase of a draft or unpublished event: 403 and its message."""
+    if reply.status_code != 403:
+        return False
+    try:
+        detail = reply.json().get("detail")
+    except (ValueError, AttributeError):
+        return False
+    return detail in UNAVAILABLE_EVENT_DETAILS
+
+
+def unique_catalog_path() -> str:
+    """The Gateway cache key is the full URI: an unused parameter makes it unique per run."""
+    return f"/api/v1/events?limit=100&smoke_run={uuid4().hex[:16]}"
+
+
+def trace_line(trace: str | None) -> str | None:
+    return f"H5_RECOMMENDATIONS_TRACE_ID={trace}" if is_trace_id(trace) else None
 
 
 def mode_matches(expect: str, observed: str) -> bool:
@@ -138,6 +197,8 @@ class Probe:
         self.client = client
         # (method, path without the query, status, X-Cache-Status or None)
         self.me_responses: list[tuple[str, str, int, str | None]] = []
+        # X-Recommendations-Cache of every answer of the recommendations route
+        self.recommendation_cache: list[str] = []
 
     def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         reply = self.client.request(method, path, **kwargs)
@@ -146,6 +207,8 @@ class Probe:
             self.me_responses.append(
                 (method, route, reply.status_code, reply.headers.get("X-Cache-Status"))
             )
+            if route == "/api/v1/me/recommendations":
+                self.recommendation_cache.append(reply.headers.get("X-Recommendations-Cache", ""))
         return reply
 
     def get(self, path: str, **kwargs: Any) -> httpx.Response:
@@ -156,6 +219,9 @@ class Probe:
 
     def put(self, path: str, **kwargs: Any) -> httpx.Response:
         return self.request("PUT", path, **kwargs)
+
+    def hit_observed(self) -> bool:
+        return "HIT" in self.recommendation_cache
 
     def me_hits(self) -> list[tuple[str, str, int, str | None]]:
         return [seen for seen in self.me_responses if seen[3] == "HIT"]
@@ -277,6 +343,10 @@ def section_cold_vs_personalized(
     probe: Probe, checks: Checks, config: Config, cold_token: str, persona_token: str
 ) -> str:
     """Returns the observed semantic mode."""
+    if config.trace_cold_wait:
+        print(f"NOTE: waiting {config.trace_cold_wait} s so the catalog copy expires", flush=True)
+        time.sleep(config.trace_cold_wait)
+    # The first request that makes Recommendations compute: the one whose ID is printed (7.6).
     cold = recommendations(probe, cold_token)
     persona = recommendations(probe, persona_token)
     must(cold, 200, "cold-start recommendations")
@@ -341,21 +411,24 @@ def section_cold_vs_personalized(
         and bool(persona.headers.get("ETag"))
         and "authorization" in persona.headers.get("Vary", "").lower(),
     )
-    trace = persona.headers.get("X-Request-ID")
+    trace = cold.headers.get("X-Request-ID")
+    line = trace_line(trace)
     checks.check(
         "the Gateway correlation ID reaches the recommendation response",
-        is_trace_id(trace),
+        line is not None,
         "missing or malformed",
     )
-    # CI correlates this one request across the Gateway and Recommendations logs (task 7.6).
-    print(f"H5_RECOMMENDATIONS_TRACE_ID={trace}", flush=True)
+    # Task 7.6 correlates this request across the logs. It reaches Events only when the catalog
+    # copy was cold (a fresh stack, or H5_TRACE_COLD_WAIT_SECONDS=61); see the module docstring.
+    if line is not None:
+        print(line, flush=True)
     limit_reply = recommendations(probe, persona_token, limit=50)
     checks.check("limit=50 is rejected with 422", limit_reply.status_code == 422)
     return mode
 
 
 def section_cache_and_purchase(
-    probe: Probe, checks: Checks, token: str, draft_event_id: str
+    probe: Probe, checks: Checks, config: Config, token: str, draft_event_id: str
 ) -> None:
     """One fresh customer: MISS, repeat, 304, a purchase, a preference save."""
     first = recommendations(probe, token)
@@ -366,6 +439,12 @@ def section_cache_and_purchase(
         first_body["strategy"] == "popularity" and cache_status(first) == "MISS",
         f"{first_body['strategy']} {cache_status(first)}",
     )
+    if config.expect_semantic == "ok":
+        checks.check(
+            f"the list of the fresh customer is complete, as the pinned mode {config.expect_semantic} needs",
+            complete_when_pinned(config.expect_semantic, first_body),
+            f"degraded, signals {first_body['signals']}",
+        )
     expected = expected_repeat_cache(first_body)
     repeat, attempts = repeat_until(probe, token, expected)
     checks.check(
@@ -414,7 +493,8 @@ def section_cache_and_purchase(
         purchased not in item_ids(after.json()),
     )
     checks.check(
-        "a purchase invalidates the cached list: the next response is a MISS",
+        "a purchase invalidates the cached list: the next response is a MISS"
+        + invalidation_note(first_body),
         cache_status(after) == "MISS",
         f"got {cache_status(after) or 'no header'}",
     )
@@ -442,7 +522,7 @@ def section_cache_and_purchase(
     forced = recommendations(probe, token)
     must(forced, 200, "recommendations after saving preferences")
     checks.check(
-        "a preference save forces a MISS",
+        "a preference save forces a MISS" + invalidation_note(first_body),
         cache_status(forced) == "MISS",
         f"got {cache_status(forced) or 'no header'}",
     )
@@ -509,8 +589,8 @@ def section_unpublished(
     before = tickets()
     draft = buy(probe, customer_token, event_id, zone_id)
     checks.check(
-        "a purchase of a draft event is rejected with a 4xx",
-        400 <= draft.status_code < 500,
+        "a purchase of a draft event is rejected: 403 and its message",
+        is_unavailable_event_rejection(draft),
         f"status {draft.status_code}",
     )
     must(probe.post(f"/api/v1/events/{event_id}/publish", json={}, headers=owner), 200, "publish")
@@ -543,22 +623,24 @@ def section_unpublished(
     )
     rejected = buy(probe, customer_token, event_id, zone_id)
     checks.check(
-        "the purchase of the unpublished event is rejected although the cache still shows it",
-        400 <= rejected.status_code < 500,
+        "the purchase of the unpublished event is rejected (403 and its message) "
+        "although the cache still shows it",
+        is_unavailable_event_rejection(rejected),
         f"status {rejected.status_code}",
     )
     checks.check("no ticket was created by either rejected purchase", tickets() == before)
     listing = recommendations(probe, customer_token, limit=20)
     must(listing, 200, "recommendations after the rejections")
     checks.check(
-        "the smoke event (draft, published, unpublished) is not recommended",
+        "the smoke event is not recommended (draft-state exclusion only)",
         event_id not in item_ids(listing.json()),
     )
 
 
 def section_catalog(probe: Probe, checks: Checks, customer_token: str) -> None:
-    # A limit nobody asked for recently gives a cache key of its own, so the first read is a MISS.
-    path = f"/api/v1/events?limit={secrets.randbelow(80) + 21}"
+    # The Gateway cache key is the whole URI (no proxy_cache_key), so an unused parameter that is
+    # unique to this run makes the first read a MISS even on a rerun.
+    path = unique_catalog_path()
     first, second = probe.get(path), probe.get(path)
     checks.check(
         "the anonymous public catalog is a MISS, then a HIT",
@@ -634,11 +716,17 @@ def run(client: httpx.Client, config: Config, out: Callable[[str], Any] = print)
 
     section_signals_and_auth(probe, checks, owner_token)
     section_cold_vs_personalized(probe, checks, config, cold_token, persona_token)
-    section_cache_and_purchase(probe, checks, fresh_token, event_id)
+    section_cache_and_purchase(probe, checks, config, fresh_token, event_id)
     section_unpublished(probe, checks, owner_token, fresh_token, event_id, zone_id)
     section_catalog(probe, checks, fresh_token)
     section_revocation(probe, checks, fresh_token)
 
+    if config.expect_semantic == "ok":
+        checks.check(
+            "a complete response was served from the cache (HIT observed, as the pinned mode needs)",
+            probe.hit_observed(),
+        )
+    out(hit_summary(probe.hit_observed()))
     hits = probe.me_hits()
     checks.check(
         f"no /api/v1/me/* response was served from the Gateway cache ({len(probe.me_responses)} seen)",

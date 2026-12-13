@@ -101,8 +101,32 @@ def test_a_degraded_response_is_never_cached_so_a_repeat_must_miss(semantic: str
 
 
 def test_an_unrelated_degradation_also_means_no_cached_list() -> None:
+    # What the cache does (a pure helper); whether such a response is acceptable for a run that
+    # must observe a HIT is decided by `complete_when_pinned`, below.
     degraded = body("ok", degraded=True)
     assert smoke.expected_repeat_cache(degraded) == "MISS"
+
+
+def test_pinning_the_mode_to_ok_requires_a_complete_response() -> None:
+    assert smoke.complete_when_pinned("ok", body("ok")) is True
+    # semantic ok but another signal degraded: no HIT could ever be asserted, so it is a failure
+    assert smoke.complete_when_pinned("ok", body("ok", degraded=True)) is False
+    assert smoke.complete_when_pinned("ok", body("disabled")) is False
+
+
+@pytest.mark.parametrize("expect", ["auto", "disabled"])
+def test_only_the_ok_pin_demands_completeness(expect: str) -> None:
+    assert smoke.complete_when_pinned(expect, body("disabled")) is True
+    assert smoke.complete_when_pinned(expect, body("ok", degraded=True)) is True
+
+
+def test_a_degraded_list_cannot_prove_invalidation() -> None:
+    note = smoke.invalidation_note(body("disabled"))
+    assert "never cached" in note and "proves nothing about invalidation" in note
+
+
+def test_a_complete_list_can_prove_invalidation_so_there_is_no_caveat() -> None:
+    assert smoke.invalidation_note(body("ok")) == ""
 
 
 @pytest.mark.parametrize(
@@ -256,3 +280,87 @@ def test_a_degraded_mode_is_asked_once_and_a_hit_is_returned_for_the_check_to_fa
     probe, seen = recommendations_probe(["HIT"])
     reply, used = smoke.repeat_until(probe, "token", "MISS")
     assert (smoke.cache_status(reply), used, len(seen)) == ("HIT", 1, 1)
+
+
+# --- HIT observation, the summary line and main() ----------------------------------------------
+
+
+def probe_with(statuses: list[str]) -> smoke.Probe:
+    probe, _ = recommendations_probe(statuses)
+    for _ in statuses:
+        probe.get("/api/v1/me/recommendations")
+    return probe
+
+
+def test_a_hit_on_the_recommendations_route_is_observed() -> None:
+    assert probe_with(["MISS", "HIT"]).hit_observed() is True
+
+
+def test_no_hit_means_not_observed() -> None:
+    assert probe_with(["MISS", "MISS", "BYPASS"]).hit_observed() is False
+
+
+def test_a_hit_header_on_another_me_route_does_not_count() -> None:
+    probe, _ = recommendations_probe(["HIT"])
+    probe.get("/api/v1/me/preferences")
+    assert probe.hit_observed() is False
+
+
+def test_the_summary_line_states_the_observation() -> None:
+    assert smoke.hit_summary(True) == "H5_RECOMMENDATIONS_HIT_OBSERVED=true"
+    assert smoke.hit_summary(False) == "H5_RECOMMENDATIONS_HIT_OBSERVED=false"
+
+
+def test_the_rejection_of_a_purchase_of_an_unavailable_event_is_exact() -> None:
+    def reply(status: int, detail: str) -> httpx.Response:
+        return httpx.Response(status, json={"detail": detail})
+
+    assert smoke.is_unavailable_event_rejection(reply(403, "Event is not available"))
+    assert smoke.is_unavailable_event_rejection(
+        reply(403, "Event is not eligible for new purchases")
+    )
+    assert not smoke.is_unavailable_event_rejection(reply(422, "Event is not available"))
+    assert not smoke.is_unavailable_event_rejection(reply(401, "Invalid or expired credentials"))
+    assert not smoke.is_unavailable_event_rejection(reply(403, "Customer role required"))
+    assert not smoke.is_unavailable_event_rejection(httpx.Response(403, text="not json"))
+
+
+def test_the_catalog_key_is_unique_per_run() -> None:
+    first, second = smoke.unique_catalog_path(), smoke.unique_catalog_path()
+    assert first != second
+    assert first.startswith("/api/v1/events?limit=")
+
+
+def test_the_trace_line_is_printed_only_for_a_real_correlation_id() -> None:
+    assert smoke.trace_line("a" * 32) == "H5_RECOMMENDATIONS_TRACE_ID=" + "a" * 32
+    assert smoke.trace_line(None) is None
+    assert smoke.trace_line("not-an-id") is None
+
+
+def test_a_refused_environment_exits_with_2_and_names_no_secret(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = smoke.main({**ENV, "DEMO_SEED_PASSWORD": "tiny-secret"})
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "REFUSED" in captured.err
+    assert "tiny-secret" not in captured.out + captured.err
+
+
+def test_the_cold_wait_is_a_bounded_number_of_seconds() -> None:
+    assert smoke.validate_environment(ENV).trace_cold_wait == 0
+    assert (
+        smoke.validate_environment({**ENV, "H5_TRACE_COLD_WAIT_SECONDS": "61"}).trace_cold_wait
+        == 61
+    )
+    for bad in ("-1", "301", "abc", ""):
+        if bad == "":
+            assert (
+                smoke.validate_environment(
+                    {**ENV, "H5_TRACE_COLD_WAIT_SECONDS": bad}
+                ).trace_cold_wait
+                == 0
+            )
+            continue
+        with pytest.raises(smoke.SmokeRefused):
+            smoke.validate_environment({**ENV, "H5_TRACE_COLD_WAIT_SECONDS": bad})

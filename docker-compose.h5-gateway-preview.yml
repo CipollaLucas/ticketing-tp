@@ -117,6 +117,8 @@ services:
       DEMO_ADMIN_PASSWORD: ${H3_TEST_PASSWORD:?Set a random H3_TEST_PASSWORD}
       # auto: read the mode from the responses; ok or disabled pins it (the Ollama run uses ok).
       H5_EXPECT_SEMANTIC: ${H5_EXPECT_SEMANTIC:-auto}
+      # 0: no wait. 61 makes the smoke sleep first so the 60 s catalog copy expires and the traced request reaches Events.
+      H5_TRACE_COLD_WAIT_SECONDS: ${H5_TRACE_COLD_WAIT_SECONDS:-0}
     depends_on:
       h5-gateway:
         condition: service_started
