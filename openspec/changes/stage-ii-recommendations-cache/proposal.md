@@ -38,9 +38,9 @@ The three rankings are fused with weighted Reciprocal Rank Fusion and diversifie
 
 **React:** a recommendation carousel and a preferences panel for the logged-in customer, through the same `/api/v1`. They hide themselves when the route is not available (Legacy).
 
-**Decision records:** ADR-0015 (caching strategy) and ADR-0016 (hybrid recommender and model providers). ADR-0014 is reserved by #113.
+**Decision records:** ADR-0015 (caching strategy), ADR-0016 (hybrid recommender and model providers) and ADR-0017 (grounded chat). ADR-0014 is reserved by #113.
 
-**Stretch goal, not in the specs:** a conversational side panel that uses retrieval-augmented generation with a local chat model (`gemma4:e4b`). It starts only after everything above is done, and its specs would be added through an update of this change first.
+**A grounded event chat** (`POST /api/v1/me/chat`, capability `event-chat`) is part of this change. A logged-in customer asks for events in their own words in a side panel. Recommendations retrieves one page of upcoming events with the same hybrid ranking, and a chat model writes a short Spanish answer that may cite only those events. The model is `gemma4:e4b` on the local Ollama by default; an OpenAI-compatible provider can be configured instead. The answer can stream; reasoning never reaches the client; a deterministic answer replaces the model's whenever it is off, slow, busy or invalid. The route is off by default, and its use is limited per customer. Design D14 and ADR-0017 record the decisions.
 
 **Out of scope:**
 - event categories (Stage III search by type);
@@ -55,11 +55,12 @@ The three rankings are fused with weighted Reciprocal Rank Fusion and diversifie
 - `event-recommendations`: personalized, explainable event recommendations for customers, served by an independent Recommendations service, with a cold-start fallback and degraded modes.
 - `customer-preferences`: a customer's own free-text event preferences, which recommendations use.
 - `caching-policy`: what each type of data may be cached as, where (browser, Gateway, Recommendations' distributed cache), for how long and how it is invalidated, including what must never be cached.
-- `recommendations-web`: the React carousel and preferences panel for customers.
+- `recommendations-web`: the React carousel, preferences panel and chat side panel for customers.
+- `event-chat`: a customer's free-text questions about upcoming events, answered by a chat model grounded on one page of retrieved events, with validated citations, streaming, a deterministic fallback, usage limits and a choice of chat provider (local Ollama by default, or OpenAI-compatible).
 
 ### Modified Capabilities
 
-- `gateway-stage-i`: the single public entrypoint also routes the customer's recommendation and preference routes to Recommendations.
+- `gateway-stage-i`: the single public entrypoint also routes the customer's recommendation, preference and chat routes to Recommendations.
 - `hexagonal-modules`: Recommendations joins Identity, Events and Ticketing as an independently deployable service with its own database and migrations.
 - `ticketing-inventory-queries`: Ticketing exposes purchase signals to an authenticated internal caller through its query port, without ticket, seat or order identifiers.
 
@@ -67,7 +68,7 @@ The three rankings are fused with weighted Reciprocal Rank Fusion and diversifie
 
 - **New code:**
   - `services/recommendations/`: service, migrations, Dockerfile, tests and a smoke script;
-  - `frontend/src/`: the carousel, the preferences panel and their API client.
+  - `frontend/src/`: the carousel, the preferences panel, the chat panel and their API clients.
 - **Changed code:**
   - `services/ticketing/` (private signals endpoint and query port);
   - `services/events/` (cache headers and ETag on the public catalog and detail);
@@ -79,10 +80,10 @@ The three rankings are fused with weighted Reciprocal Rank Fusion and diversifie
   - CI gains a `recommendations` job and runs Recommendations in the `h5-gateway-stage-i` job.
 - **Dependencies:** for the new service, `redis`, `pgvector` and `numpy`, plus the same FastAPI, SQLAlchemy, Alembic and httpx stack as the other services (including the `opentelemetry-api<1.46` pin). New images: `pgvector/pgvector:pg16` (already cached locally), `redis:7-alpine` and, for local runs only, `ollama/ollama`.
 - **APIs:**
-  - new: `GET /api/v1/me/recommendations`, `GET/PUT /api/v1/me/preferences`, and the private Ticketing signals routes under `/api/v1/internal/`;
+  - new: `GET /api/v1/me/recommendations`, `GET/PUT /api/v1/me/preferences`, `POST /api/v1/me/chat`, and the private Ticketing signals routes under `/api/v1/internal/`;
   - changed: the public Events catalog and detail now return caching headers and may answer 304. No response body changes.
 - **Docs:**
-  - `docs/ADR-0015-*.md` and `docs/ADR-0016-*.md`;
+  - `docs/ADR-0015-*.md`, `docs/ADR-0016-*.md` and `docs/ADR-0017-*.md`;
   - `docs/ENTREGA-ETAPA-II.md` and `docs/ETAPA-II-DEMO-GUIA.md`;
   - `README.md`, `docs/BITACORA.md`;
   - evidence under `docs/evidencias/2026-12-1X-stage-ii-recommendations-cache/`.
@@ -96,4 +97,5 @@ The three rankings are fused with weighted Reciprocal Rank Fusion and diversifie
 - **Gateway cache:** removing the `proxy_cache` directives from the configuration and recreating the Gateway container turns it off. The cache lives in the container, so recreating it also empties the cache.
 - **Redis:** optional at runtime. If Redis is unreachable, Recommendations bypasses the cache and computes every request.
 - **Embedding provider:** setting the provider to `disabled` (`EMBEDDING_PROVIDER=disabled`) turns off the dense ranking. Recommendations keeps answering with the lexical and popularity rankings.
+- **Chat:** `CHAT_ENABLED` is off by default, which answers 404 on the chat route. `CHAT_PROVIDER=disabled` keeps the route and answers with the deterministic fallback; switching a remote `openai_compat` provider back to `ollama` keeps the text on the platform. Nothing of a chat turn is stored, so there is nothing to migrate back.
 - **OpenSpec:** if the change is not approved, nothing is archived. If the archive is reverted, `openspec validate --all --strict` must still pass.
