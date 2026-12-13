@@ -1,6 +1,6 @@
 # ADR-0016 — Hybrid content-based recommender and embedding providers
 
-Status: Proposed, 2026-12-12. Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D4–D6); not implemented yet. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0015](ADR-0015-caching-strategy.md). No production cutover (still NO-GO).
+Status: Accepted, 2026-12-13 (proposed 2026-12-12). Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D4–D6); implemented in that change. Acceptance is subject to the approval of its pull request (PENDING). Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0015](ADR-0015-caching-strategy.md). No production cutover (still NO-GO).
 
 ## Context
 

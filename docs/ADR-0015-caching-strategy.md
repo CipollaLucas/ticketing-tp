@@ -1,6 +1,6 @@
 # ADR-0015 — Caching strategy by type of data
 
-Status: Proposed, 2026-12-12. Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D7–D9); not implemented yet. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0013](ADR-0013-events-ticketing-sale-gate.md). No production cutover (still NO-GO).
+Status: Accepted, 2026-12-13 (proposed 2026-12-12). Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D7–D9); implemented in that change. Acceptance is subject to the approval of its pull request (PENDING). Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0013](ADR-0013-events-ticketing-sale-gate.md). No production cutover (still NO-GO).
 
 ## Context
 
