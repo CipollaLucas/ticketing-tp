@@ -1,6 +1,6 @@
 # ADR-0015 — Caching strategy by type of data
 
-Status: Accepted, 2026-12-13 (proposed 2026-12-12). Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D7–D9); implemented in that change. Acceptance is subject to the approval of its pull request (PENDING). Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0013](ADR-0013-events-ticketing-sale-gate.md). No production cutover (still NO-GO).
+Status: Proposed — implemented in this change; acceptance pending PR review and CI (2026-12-13; proposed 2026-12-12). Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D7–D9); implemented in that change. The status becomes Accepted in the archive commit, after the pull request is approved and CI is green. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0013](ADR-0013-events-ticketing-sale-gate.md). No production cutover (still NO-GO).
 
 ## Context
 
@@ -39,8 +39,8 @@ One policy table covers every type of data. Each row answers what, where, for ho
   - Requests that carry `Authorization` bypass it and are never stored (`proxy_cache_bypass` and `proxy_no_cache` on `$http_authorization`).
   - There is no `proxy_cache_valid`: NGINX takes the TTL from the upstream `Cache-Control`, where `s-maxage` takes precedence over `max-age`. Responses marked `no-store`, `no-cache` or `private` are never stored.
   - `proxy_cache_lock` (3 s) collapses concurrent misses, and `proxy_cache_revalidate` sends `If-None-Match` upstream on expiry.
-  - `proxy_cache_use_stale` serves the stored copy when Events fails or times out. `inactive=10m` bounds how long a stale copy can be served.
-  - `X-Cache-Status` reports `MISS`, `HIT`, `REVALIDATED`, `EXPIRED`, `STALE` or `UPDATING`. There is no `proxy_cache_background_update`, so the status is deterministic.
+  - `proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504` serves the stored copy when Events fails, times out or answers one of those 5xx codes, and while another request is refreshing the entry. `inactive=10m` bounds how long a stale copy can be served.
+  - `X-Cache-Status` reports `MISS`, `HIT`, `REVALIDATED`, `EXPIRED`, `STALE`, `UPDATING` or `BYPASS` (every request that carries `Authorization`). There is no `proxy_cache_background_update`, so the status is deterministic.
   - The regex locations for orders, zones and inventory take precedence and carry no cache directives. `POST` and `PATCH` are not cacheable methods.
   - `/api/v1/me/recommendations` and `/api/v1/me/preferences` are exact-match locations to Recommendations (port 8004) with no cache directives.
 - **Service and distributed layer:** Recommendations uses Redis cache-aside through a `CachePort` with two adapters, `redis_cache` and `null_cache`.
@@ -55,7 +55,7 @@ One policy table covers every type of data. Each row answers what, where, for ho
 | `rec:v1:qemb:{model}:{sha256}` | Preference query vector | 24 h |
 | `rec:v1:list:{customer_id}` | `{fingerprint, body}` | 120 s |
 
-The fingerprint is the sha256 of the customer's purchase signals, their preferences' `updated_at`, the catalog sha, the popularity sha, `limit` and the algorithm version.
+The fingerprint is the sha256 of the customer's purchase signals, their preferences' `updated_at`, the catalog sha, the popularity sha, `limit`, the embedding model id and the algorithm version.
 - Every request fetches purchases fresh from Ticketing and reads the other inputs from Redis.
 - A cached list is served only when the fingerprint matches and no item has started. A purchase, a new catalog copy or a preference change therefore never serves an old list.
 - Degraded responses are not cached, so a recovered model is used on the next request.

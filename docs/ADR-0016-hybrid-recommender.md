@@ -1,6 +1,6 @@
 # ADR-0016 — Hybrid content-based recommender and embedding providers
 
-Status: Accepted, 2026-12-13 (proposed 2026-12-12). Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D4–D6); implemented in that change. Acceptance is subject to the approval of its pull request (PENDING). Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0015](ADR-0015-caching-strategy.md). No production cutover (still NO-GO).
+Status: Proposed — implemented in this change; acceptance pending PR review and CI (2026-12-13; proposed 2026-12-12). Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D4–D6); implemented in that change. The status becomes Accepted in the archive commit, after the pull request is approved and CI is green. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0015](ADR-0015-caching-strategy.md). No production cutover (still NO-GO).
 
 ## Context
 
@@ -17,7 +17,7 @@ The local machine has an RTX 2070 (8 GB) and an Ollama volume that already holds
 
 ### A hybrid ranking with three signals, no generative model in the request path
 
-For a customer, the candidates are the events from the catalog copy (up to 500) that are published, have `start_at > now` and are not in the customer's purchases. Three rankings are computed over them:
+For a customer, the candidates are the events from the catalog copy (up to 500) that are published, have `start_at > now` and are not in the customer's purchases (only the latest 50 purchased events are fetched and excluded; a customer holding tickets for more than 50 distinct events can be recommended one they own, a known limit). Three rankings are computed over them:
 
 - **Dense:** cosine similarity between embeddings. The score is the mean, over the parts present, of `cos(weighted centroid of purchased-event vectors, e)` and `cos(preference query vector, e)`. It places "saxophone and trumpet concert" near "jazz night" with no words in common.
 - **Lexical:** TF-IDF with sublinear tf and smoothed idf, over candidates and history. Tokens come from name, venue and description, with accents folded and Spanish and English stopwords removed, plus `venue:<slug>` and `organizer:<owner_id>` tokens. The profile is the weighted sum of the purchase vectors plus the preference vector. It catches exact names (artist, "Teatro Colón", the organizer) that embeddings blur, and it keeps working when the model is down.
@@ -57,19 +57,19 @@ Each picked item carries reasons, in this order, with at least one:
 
 `EmbeddingPort.embed(texts, kind) -> list[vector]`, where `kind` is `document` or `query`. Two adapters:
 
-- **`openai-compatible`:** `POST {base_url}/embeddings` over httpx, with no vendor SDK. It serves Ollama (`http://h5-ollama:11434/v1`) and OpenAI (`https://api.openai.com/v1`, with an API key). Another provider is another adapter, or its own compatible endpoint, with no change to the use case.
+- **`openai-compatible`:** `POST {base_url}/embeddings` over httpx, with no vendor SDK. It is meant for Ollama (`http://h5-ollama:11434/v1`) and OpenAI (`https://api.openai.com/v1`, with an API key); the OpenAI case has never been run. The store is `vector(768)` and the adapter sends no `dimensions`, so a provider must return 768-dimensional vectors or the semantic signal is always `unavailable`. Another provider is another adapter, or its own compatible endpoint, with no change to the use case.
 - **`disabled`:** always unavailable. CI uses it, and so does any environment without a model.
 
 Each request has a 3 s timeout and at most 64 texts. A failure makes the semantic signal `unavailable` for that request; nothing is retried in the request path.
 
-**Default model: `embeddinggemma:300m` on Ollama.** It is a dedicated multilingual embedding model of 768 dimensions, small enough for CPU. `gemma4:e4b` is a generative model and is not trained to produce similarity vectors. Requests use EmbeddingGemma's task prompts: `title: {name} | text: {venue}. {description}` for documents and `task: search result | query: {text}` for preference queries. The model id is configuration. Task 2.1 of the change checks the prompt format, the Spanish ordering on the demo data and the alternative `embeddinggemma-2:270m` before the adapter is written; either result changes only configuration.
+**Default model: `embeddinggemma:300m` on Ollama.** It is a dedicated multilingual embedding model of 768 dimensions, small enough for CPU. `gemma4:e4b` is a generative model and is not trained to produce similarity vectors. Requests use EmbeddingGemma's task prompts: `title: {name} | text: {venue}. {description}` for documents and `task: search result | query: {text}` for preference queries. The model id is configuration. The adapter shipped before task 2.1, which checks the prompt format, the Spanish ordering on the demo data and the alternative `embeddinggemma-2:270m`, so 2.1 is still pending: the model is a documented default, not a measured one. Either result of 2.1 changes only configuration.
 
 ### Vectors in pgvector, keyed by content
 
 Table `event_embeddings(event_id, model, content_sha256, dims, embedding vector, created_at)`, primary key `(event_id, model, content_sha256)`. The migration runs `CREATE EXTENSION IF NOT EXISTS vector`; the database image is `pgvector/pgvector:pg16`.
 - Missing vectors for candidates and purchased events are embedded in one batch and inserted with `ON CONFLICT DO NOTHING`.
 - A changed description or a new model produces a new key, so stale vectors are never read.
-- The dense ranking is computed in SQL (`1 - (embedding <=> :q)`) over the candidate keys, and only the top 30 vectors are loaded for MMR.
+- The dense ranking is computed in SQL (`1 - (embedding <=> :q)`) over the candidate keys. The vectors of every candidate (up to 500) are loaded per request, because the MMR pool (the top 30 by fused score) is known only after fusion.
 - With hundreds of events an exact scan is enough. An HNSW index is Stage III scaling work.
 - `python -m recommendations_service.reindex` embeds the whole catalog, so the first demo request does not pay the embedding cost.
 
@@ -105,7 +105,7 @@ Event descriptions are written by owners. In this design they reach only the emb
 
 ## Rollback
 
-Set the embedding provider to `disabled`: the service keeps ranking with the lexical and popularity signals. Turning off the Ticketing signals flag degrades history and popularity. Legacy is untouched.
+Set the embedding provider to `disabled` (`EMBEDDING_PROVIDER=disabled`): the service keeps ranking with the lexical and popularity signals. A cached list that is a HIT can still report `semantic: ok` for up to 120 s (the list TTL) after the switch, because the fingerprint does not include the provider state; a MISS reports `disabled` at once. Turning off the Ticketing signals flag degrades history and popularity. Legacy is untouched.
 
 ## Verification
 

@@ -96,7 +96,7 @@ flowchart LR
 
 | Element | Value |
 |---|---|
-| Candidates | From the catalog copy (up to 500 events): published, `start_at > now`, and not in the customer's purchases. |
+| Candidates | From the catalog copy (up to 500 events): published, `start_at > now`, and not in the customer's purchases. **Known limit:** only the latest 50 purchased events (`PURCHASES_LIMIT`) are fetched and excluded, so a customer holding tickets for more than 50 distinct events can be recommended one they own. Fetching up to 200, Ticketing's maximum, while the profile keeps 50 is a one-line follow-up that was not taken. |
 | History | The latest 50 purchased events. Weight = `(1 + ln tickets) * 0.5 ^ (age_days / 90)`, a 90-day half-life. |
 | Dense score | Mean, over the parts present, of `cos(weighted centroid of purchased-event vectors, e)` and `cos(preference query vector, e)`. |
 | Lexical score | TF-IDF with sublinear tf and smoothed idf over candidates and history. Tokens come from name, venue and description, with accents folded and Spanish and English stopwords removed, plus `venue:<slug>` and `organizer:<owner_id>` tokens. The profile is the weighted sum of the purchase vectors plus the preference vector. |
@@ -128,12 +128,15 @@ RRF fuses ranks, not raw scores, because cosines from different spaces cannot be
   ],
   "strategy": "hybrid",
   "degraded": false,
-  "signals": {"semantic": "ok", "lexical": "ok", "history": "ok", "popularity": "ok"},
+  "signals": {"semantic": "ok", "lexical": "ok", "history": "ok", "popularity": "ok", "preferences": "ok"},
   "generated_at": "2026-12-13T12:00:00Z"
 }
 ```
 
-`strategy` is `hybrid` or `popularity`. Each signal is `ok`, `unavailable` or, for the semantic signal, also `disabled`.
+`strategy` is `hybrid` or `popularity`. Each signal is a string: `ok` or `unavailable`, and for the semantic signal also `disabled`. `degraded` is true when any signal, `preferences` included, is not `ok`.
+
+- **304:** the `ETag` excludes `generated_at`, so a 304 keeps the `generated_at` the client received earlier.
+- **Candidates without a vector:** `v_dense = 0` for a candidate that has no vector, and `w_dense` stays in the denominator of its relevance.
 
 *Alternatives:*
 - **A weighted sum of normalized scores:** fragile across score distributions.
@@ -145,7 +148,7 @@ RRF fuses ranks, not raw scores, because cosines from different spaces cannot be
 
 `EmbeddingPort.embed(texts, kind) -> list[vector]`, where `kind` is `document` or `query`. There are two adapters:
 
-- **`openai-compatible`:** `POST {base_url}/embeddings` over httpx, with no vendor SDK. It works with Ollama (`http://h5-ollama:11434/v1`) and with OpenAI (`https://api.openai.com/v1`, with an API key). Other providers can be added as another adapter or through their own compatible endpoint, without changing the use case.
+- **`openai-compatible`:** `POST {base_url}/embeddings` over httpx, with no vendor SDK. It is meant for Ollama (`http://h5-ollama:11434/v1`) and for OpenAI (`https://api.openai.com/v1`, with an API key); the OpenAI case is untested. Other providers can be added as another adapter or through their own compatible endpoint, without changing the use case.
 - **`disabled`:** always unavailable. CI uses it, and so does any environment without a model. The semantic signal reports `disabled`.
 
 Each request has a 3 s timeout and at most 64 texts. A failure or timeout makes the semantic signal `unavailable` for that request; nothing is retried in the request path.
@@ -154,7 +157,9 @@ Each request has a 3 s timeout and at most 64 texts. A failure or timeout makes 
 - documents: `title: {name} | text: {venue}. {description}`;
 - preference queries: `task: search result | query: {text}`.
 
-Task 2.1 checks the prompt format, the Spanish ordering on the demo data, and the alternative `embeddinggemma-2:270m` before the adapter is written. The chosen model id is configuration, so this check changes no spec.
+The adapter shipped before task 2.1. Task 2.1, which checks the prompt format, the Spanish ordering on the demo data and the alternative `embeddinggemma-2:270m`, is still pending. The default model is therefore a documented choice, not a measured one, and the `openai-compatible` adapter has been run only against Ollama-style and stub endpoints, never against OpenAI. The chosen model id is configuration, so the check changes no spec.
+
+**Dimensions.** The store is `vector(768)` and the adapter sends no `dimensions` parameter. An OpenAI-compatible provider must return 768-dimensional vectors; otherwise the semantic signal is always `unavailable`.
 
 **Privacy.** Only the event text and the preference text are sent, never ids, usernames or tokens. With Ollama nothing leaves the machine. ADR-0016 records the OpenAI case.
 
@@ -169,7 +174,7 @@ The table is `event_embeddings(event_id, model, content_sha256, dims, embedding 
 
 - **On each request,** the vectors of candidates and purchased events that are missing for the current model and text are embedded in one batch and inserted with `ON CONFLICT DO NOTHING`.
 - **A changed description or a new model** produces a new key, so stale vectors are never read.
-- **The dense ranking** is computed in SQL (`1 - (embedding <=> :q)`) over the candidate keys, and only the top 30 vectors are loaded for MMR.
+- **The dense ranking** is computed in SQL (`1 - (embedding <=> :q)`) over the candidate keys. The vectors of every candidate (up to 500) are loaded for the request, because the MMR pool is the top 30 by fused score and is known only after fusion.
 - **The index:** with hundreds of events an exact scan is enough. An HNSW index is Stage III scaling work.
 - **Warm-up:** `python -m recommendations_service.reindex` embeds the whole catalog, so the first demo request does not pay the embedding cost.
 
@@ -237,7 +242,7 @@ The image is `redis:7-alpine`, run with `--save "" --appendonly no --maxmemory 6
 | `rec:v1:qemb:{model}:{sha256}` | Preference query vector | 24 h |
 | `rec:v1:list:{customer_id}` | `{fingerprint, body}` | 120 s |
 
-**Fingerprint.** It is the sha256 of the customer's purchase signals, their preferences' `updated_at`, the catalog sha, the popularity sha, `limit` and the algorithm version.
+**Fingerprint.** It is the sha256 of the customer's purchase signals, their preferences' `updated_at`, the catalog sha, the popularity sha, `limit`, the embedding model id and the algorithm version.
 - **Every request** fetches purchases fresh from Ticketing (one indexed query) and reads the other inputs from Redis.
 - **A hit** needs a matching fingerprint and no item that has started. So a purchase, a new catalog copy or a preference change can never serve an old list.
 - **Degraded responses are not cached,** so a recovered model is used on the next request.
@@ -278,7 +283,7 @@ The catalog and detail handlers serialize the response deterministically (sorted
 
 ### D12. React: carousel and preferences panel
 
-`frontend/src/recommendationsApi.ts` validates the response shape, as `eventApi.ts` does. `RecommendationsCarousel.tsx` and `PreferencesPanel.tsx` render for `role === 'customer'` inside the existing workspace and reuse its in-memory bearer.
+`frontend/src/recommendationsApi.ts` validates the response shape, as `eventApi.ts` does. `RecommendationsCarousel.tsx` and `PreferencesPanel.tsx` render for `role === 'customer'` on the catalog view after login, as the `recommendations-web` spec says, and reuse the in-memory bearer.
 - **Responses:** a 404 or 503 hides the section; a 401 reuses the existing expired-session message; `degraded` shows a short notice.
 - **Carousel:** a horizontal list of focusable cards, moved with the arrow keys; Enter opens the existing event detail.
 - **Tests:** Vitest covers the states and the keyboard behavior. `scripts/verify_h5_frontend_openapi.py` adds the Recommendations OpenAPI, so the client methods are checked against the live service.
@@ -287,7 +292,7 @@ The catalog and detail handlers serialize the response deterministically (sorted
 
 `services/recommendations/demo/` holds a clearly synthetic dataset and a seed script:
 - about 24 Spanish-language events across music, theatre, comedy, sport, family and tech, at several venues, from three organizers;
-- three customers registered through the Gateway: a jazz fan, a theatre and comedy fan, and a football fan, each with a few purchases.
+- four customers registered through the Gateway: a jazz fan, a theatre and comedy fan, and a football fan, each with a few purchases, plus a cold-start customer with none.
 
 The seed goes through the Gateway only, as a user would, so the demo and the smoke exercise the real path.
 

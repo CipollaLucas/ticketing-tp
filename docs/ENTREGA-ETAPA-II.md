@@ -55,6 +55,7 @@ El Gateway sigue respondiendo 404 a `/api/v1/internal/` desde el navegador. Los 
 
 - [ADR-0015](ADR-0015-caching-strategy.md): estrategia de caché por tipo de dato (design D7 a D9).
 - [ADR-0016](ADR-0016-hybrid-recommender.md): recomendador híbrido por contenido y proveedores de embeddings (design D4 a D6).
+- Estado de ambos ADR: **Proposed — implementados en este change; aceptación pendiente de la revisión del PR y de la CI**. Pasan a Accepted en el commit de archivo del change, no antes.
 - [Design](../openspec/changes/stage-ii-recommendations-cache/design.md), D1 a D14: cuarto servicio H5 (D1), lectura por API sin replicar (D2), señales de Ticketing tras un puerto (D3), ranking híbrido (D4), proveedor de embeddings con `embeddinggemma` por defecto (D5), vectores en pgvector por contenido (D6), política de caché (D7), `proxy_cache` del Gateway en dos locations (D8), Redis cache-aside que se omite si cae (D9), cabeceras y 304 en Events (D10), Compose, Ollama y CI (D11), React (D12), datos de demo y evaluación opcional (D13), panel conversacional como extra fuera de las specs (D14, **no implementado**).
 - Dos cambios deliberados a specs durante la implementación: un escenario del requisito de diversidad MMR se reescribió y se agregó el de "evento débilmente relevante", y la spec `caching-policy` se enmendó para que una lista degradada nunca se cachee (por eso, sin modelo, una request repetida es `MISS` y no `HIT`).
 
@@ -79,16 +80,17 @@ El índice completo, con cada comando y su resultado real, es el [README de evid
 | Correlación entre servicios | [7.6](evidencias/2026-12-12-stage-ii-recommendations-cache/7.6-correlation.md) | El mismo ID de request aparece en los logs de Gateway, Recomendaciones, Identity, Events y Ticketing |
 | CI (simulación local) | [7.7](evidencias/2026-12-12-stage-ii-recommendations-cache/7.7-ci.md) | Job `recommendations`: ruff limpio, mypy sin problemas en 61 archivos, `697 passed` con PG y Redis sin skips; los 14 pasos del job `h5-gateway-stage-i` ampliado terminaron con `exit=0`. **Solo simulado, no corrió en GitHub** |
 | React | [8.1 a 8.3](evidencias/2026-12-12-stage-ii-recommendations-cache/8.1-8.3-react.md) | `67 passed` en 9 archivos de vitest; `tsc`, `eslint` y `vite build` limpios |
+| OpenAPI y UAT en navegador | [8.4](evidencias/2026-12-12-stage-ii-recommendations-cache/8.4-browser-uat.md), capturas [carrusel](evidencias/2026-12-12-stage-ii-recommendations-cache/8.4-carousel.png) y [foco](evidencias/2026-12-12-stage-ii-recommendations-cache/8.4-focus-ring.png) | Hecho localmente, con salvedades: el verificador de OpenAPI cubre ahora Recomendaciones (15 operaciones de React contra métodos de OpenAPI de dueño único); UAT en Chromium real (Playwright 1.62 local), exit 0, con carrusel, teclado, preferencias, ETag/304 y banner 401; dos capturas. Salvedades: la CI fija Playwright 1.56 y no corrió en GitHub; el ocultamiento por 404/503 a través del Gateway, el modo demo y un 422 del servidor no se comprobaron en el navegador; la sonda del build de producción se hizo con un script descartable fuera del repositorio |
 | Guía de demo en español | [9.4](evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md) | Los 21 bloques `bash` de la [guía](ETAPA-II-DEMO-GUIA.md) se ejecutaron tal como están escritos en un stack nuevo, sin Ollama; el run imprimió 0 ocurrencias de cada secreto |
 | Documentos de entrega | [9.5](evidencias/2026-12-12-stage-ii-recommendations-cache/9.5-delivery-docs.md) | Este documento, la línea del README, la fila de la bitácora y el estado de los ADR; verificación de enlaces |
 
 ### Resumen de verificación
 
-- **Tests por capa (reales, de los archivos de evidencia):** Recomendaciones `697 passed` con PG y Redis y sin skips (simulación del job de CI); Ticketing `164 passed` con PG; Events `191 passed` con PG; frontend `67 passed`; verificador del Gateway 25 tests OK; scripts de `scripts/` `Ran 80 tests ... OK`.
+- **Tests por capa (reales, de los archivos de evidencia):** Recomendaciones `697 passed` con PG y Redis y sin skips (simulación del job de CI); Ticketing `164 passed` con PG; Events `191 passed` con PG; frontend `67 passed`; verificador del Gateway 25 tests OK; scripts de `scripts/` `Ran 108 tests ... OK` ([8.4](evidencias/2026-12-12-stage-ii-recommendations-cache/8.4-browser-uat.md)); tras la corrección final de `StopGuard` (dos tests nuevos) `python3 -m unittest` en `scripts/` da `Ran 110 tests ... OK`.
 - **Stack en vivo, sin modelo (proyecto descartable `h5-gateway-uat`):** smoke `all 48 ... checks`; fallos inyectados `all 26 ... checks`; correlación en cinco procesos.
 - **Cabeceras observadas en vivo:** catálogo `cache-control: public, max-age=10, s-maxage=30` con `ETag`; Gateway `X-Cache-Status` en `MISS`, `HIT`, `BYPASS`, `STALE` y `REVALIDATED`; lista de recomendaciones `private, no-cache` con `Vary: Authorization`; con Redis caído `X-Recommendations-Cache: BYPASS` y la respuesta sigue siendo 200. Ninguna respuesta `/api/v1/me/*` fue un `HIT` del Gateway (23 vistas en una corrida).
 - **Una única corrida con un proveedor de embeddings de reemplazo (stub descartable, fuera del repositorio):** `all 50 ... checks`, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`. Esto **no** es un resultado con Ollama ni dice nada de la calidad de `embeddinggemma`.
-- **Escaneo de secretos** de la carpeta de evidencias: 19 coincidencias, todas leídas y ninguna es un secreto (detalle en el README de evidencias).
+- **Escaneo de secretos** de la carpeta de evidencias: 22 coincidencias, todas leídas y ninguna es un secreto (detalle en el README de evidencias).
 
 Los datos de la demo son inventados: sirven para comprobar que el recorrido funciona (seed, Gateway, señales, ranking y cachés), no para medir la calidad de recomendaciones reales.
 
@@ -100,7 +102,7 @@ Los datos de la demo son inventados: sirven para comprobar que el recorrido func
 | Calidad del ranking semántico (señal `dense`) con un modelo real | **NO verificada**: todas las corridas en vivo usaron `EMBEDDING_PROVIDER=disabled` o el stub descartable. Con modelo solo hay pruebas unitarias con vectores fijos y coseno SQL contra NumPy |
 | `HIT` de una lista de recomendaciones con Ollama | **PENDIENTE**: sin modelo la lista es degradada y nunca se cachea; el `HIT` solo se observó con el stub. La sección 10 de la guía (Ollama) es opcional y no está verificada |
 | CI en GitHub | **PENDIENTE**: no corrió; enlace `<link pendiente>`. Hasta entonces la CI es una simulación local |
-| Tarea 8.4: UAT en Chromium y verificación del OpenAPI de Recomendaciones | **PENDIENTE** al momento de redactar este documento (se actualiza al cerrar la tarea) |
+| Tarea 8.4: UAT en Chromium y verificación del OpenAPI de Recomendaciones | **Hecha localmente, con salvedades** (ver la fila 8.4 de la tabla de evidencias): Playwright 1.56 de la CI sin correr, 404/503 a través del Gateway, modo demo y 422 del servidor sin comprobar en el navegador |
 | Tarea 9.3: revisiones técnica y QA de agentes de IA (roles `critic` y `qa` de orq-lite) sobre la cabeza del PR | **PENDIENTE**: necesitan el PR |
 | Revisión de revisores humanos | **PENDIENTE** (tabla siguiente) |
 | Panel conversacional (D14) y evaluación offline (tarea 10.1) | Opcionales: no implementados |
@@ -149,11 +151,16 @@ Frontend, desde `frontend/`: `npx vitest run`. Apagar el stack: `docker compose 
 
 ## Interfaz funcional en Etapa II
 
-Un cliente autenticado ve en su espacio de trabajo el carrusel de recomendaciones (tarjetas enfocables que se mueven con las flechas; Enter abre el detalle) y el panel de preferencias. Una respuesta 404 o 503 oculta la sección, un 401 reutiliza el mensaje de sesión vencida y `degraded` muestra un aviso corto. Los componentes se verificaron con vitest y renderizado en servidor; el efecto real en el navegador (foco, banner 401) queda para el UAT de la tarea 8.4, **PENDIENTE**.
+Un cliente autenticado ve, en la vista del catálogo después de iniciar sesión, el carrusel de recomendaciones (tarjetas enfocables que se mueven con las flechas; Enter abre el detalle) y el panel de preferencias. Los propietarios y administradores no los ven ni hacen esas requests. Una respuesta 404 o 503 oculta la sección, un 401 reutiliza el mensaje de sesión vencida y `degraded` muestra un aviso corto. Los componentes se verificaron con vitest y, en la tarea 8.4, con un UAT en Chromium real (foco, teclado, ETag/304 y banner 401), hecho localmente y con las salvedades indicadas arriba.
 
 ## Limitaciones conocidas
 
 - **Escala:** no hay índice sobre `orders.created_at` y la consulta de popularidad filtra por una ventana de 90 días: bien para la demo, un recorrido de tabla en volúmenes grandes. Recomendaciones lee hasta 500 vectores candidatos por request sin caché.
+- **Exclusión de eventos ya comprados:** solo se piden y excluyen las últimas 50 compras (`PURCHASES_LIMIT = 50`). Un cliente con tickets de más de 50 eventos distintos puede recibir como recomendación uno que ya tiene. Está documentado en el design D4 y no se cambió el código; pedir 200 (el máximo de Ticketing) manteniendo el perfil en 50 es un cambio de una línea que queda como seguimiento.
+- **Cambio de proveedor y `HIT`:** la huella de la lista no incluye el estado del proveedor. Al pasar a `EMBEDDING_PROVIDER=disabled`, una lista que sea `HIT` puede seguir informando `semantic: ok` hasta 120 s (el TTL de la lista); un `MISS` informa `disabled` de inmediato.
+- **Sin plazo global por request:** cada salto tiene su timeout (Identity 2 s, Ticketing 2 s dos veces, hasta 5 páginas de catálogo de 2 s, embeddings 3 s por lote de 64 textos) y el Gateway corta a los 5 s (`proxy_read_timeout`). Si las dependencias están vivas pero lentas, el cliente recibe un 504 y no el 200 degradado; si están caídas, fallan rápido y el 200 degradado funciona.
+- **Proveedor compatible con OpenAI:** el almacén es `vector(768)` y el adaptador no envía `dimensions`; el proveedor debe devolver 768 dimensiones o la señal semántica queda siempre `unavailable`. El caso OpenAI nunca se ejecutó.
+- **Términos de las razones en Redis:** el valor de la lista guardada en Redis incluye `reasons[].terms`, palabras derivadas del texto de preferencias (aceptado en `application/cache.py`). Son palabras que también aparecen en el texto público de los eventos; el texto completo de las preferencias nunca se guarda en Redis.
 - **Listas degradadas:** nunca se cachean (cambio de spec deliberado); sin modelo, una request repetida es siempre `MISS`.
 - **Pesos del ranking:** `1.0 / 0.7 / 0.3` (denso, léxico, popularidad) son valores iniciales. En la demo, el mejor vendido de otra persona aparece en el top 3 como `popular`; es una observación de calibración, no un defecto de contrato.
 - **Privacidad:** el texto de preferencias no va a errores del almacén ni a claves de caché; si un rastreador de errores capturara variables locales, podría verlo (ninguno está configurado).

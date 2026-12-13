@@ -95,5 +95,5 @@ The three rankings are fused with weighted Reciprocal Rank Fusion and diversifie
 - **Events caching headers:** headers only, with no schema change. Reverting the commit restores the previous responses. Clients that ignore the headers are unaffected.
 - **Gateway cache:** removing the `proxy_cache` directives from the configuration and recreating the Gateway container turns it off. The cache lives in the container, so recreating it also empties the cache.
 - **Redis:** optional at runtime. If Redis is unreachable, Recommendations bypasses the cache and computes every request.
-- **Embedding provider:** setting the provider to `none` turns off the dense ranking. Recommendations keeps answering with the lexical and popularity rankings.
+- **Embedding provider:** setting the provider to `disabled` (`EMBEDDING_PROVIDER=disabled`) turns off the dense ranking. Recommendations keeps answering with the lexical and popularity rankings.
 - **OpenSpec:** if the change is not approved, nothing is archived. If the archive is reverted, `openspec validate --all --strict` must still pass.
