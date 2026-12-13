@@ -9,6 +9,11 @@ import {
 
 type Tab = 'buy' | 'manage' | 'roles' | 'tickets';
 
+/** The tab each role lands on, after logging in and when coming back to a surviving session. */
+export function defaultTab(role: Role | undefined): Tab {
+  return role === 'event_owner' ? 'manage' : role === 'administrator' ? 'roles' : 'buy';
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
 }
@@ -26,7 +31,7 @@ export default function CoreWorkspace({ session, onSessionChange }: Props) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [tab, setTab] = useState<Tab>('buy');
+  const [tab, setTab] = useState<Tab>(() => defaultTab(session?.identity.role));
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -101,7 +106,7 @@ export default function CoreWorkspace({ session, onSessionChange }: Props) {
       const user = await me(credential);
       onSessionChange({ token: credential, identity: user });
       setPassword('');
-      setTab(user.role === 'event_owner' ? 'manage' : user.role === 'administrator' ? 'roles' : 'buy');
+      setTab(defaultTab(user.role));
       setMessage(`Sesión iniciada como ${user.display_name} (${user.role}).`);
     });
   }

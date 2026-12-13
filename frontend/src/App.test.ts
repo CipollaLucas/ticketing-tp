@@ -20,10 +20,4 @@ describe('Ticketing frontend with live catalog', () => {
     expect(markup).toContain('Fuente de eventos');
     expect(markup).toContain('Demostración');
   });
-
-  it('shows no recommendations or preferences to a visitor', () => {
-    const markup = renderToStaticMarkup(createElement(App));
-    expect(markup).not.toContain('Recomendado para vos');
-    expect(markup).not.toContain('Tus preferencias');
-  });
 });

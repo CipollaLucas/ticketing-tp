@@ -21,15 +21,32 @@ const recs = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Customers edit their preferences', () => {
-  it('shows the stored text in a labelled field limited to 500 characters, with a counter', () => {
+  it('shows the stored text in a labelled field with a 500-character counter', () => {
     expect(PREFERENCES_MAX_LENGTH).toBe(500);
     const state = reducePreferences(initialPreferencesState, { type: 'loaded', text: 'teatro y jazz' });
     const markup = view(state);
     expect(markup).toMatch(/<label[^>]*for="prefs-text"/);
     expect(markup).toMatch(/<textarea[^>]*id="prefs-text"/);
-    expect(markup).toMatch(/maxLength="500"/i);
+    expect(markup).not.toMatch(/maxLength/i);
+    expect(markup).toContain('aria-invalid="false"');
     expect(markup).toContain('>teatro y jazz</textarea>');
     expect(markup).toContain('13 / 500');
+  });
+
+  it('does not truncate: past 500 characters it flags the field and blocks saving', () => {
+    const ok = view(reducePreferences(initialPreferencesState, { type: 'loaded', text: 'a'.repeat(500) }));
+    expect(ok).toContain('500 / 500');
+    expect(ok).not.toMatch(/<button[^>]*disabled/);
+    const over = view(reducePreferences(initialPreferencesState, { type: 'edit', text: 'a'.repeat(501) }));
+    expect(over).toContain('501 / 500');
+    expect(over).toContain('Máximo 500 caracteres');
+    expect(over).toContain('aria-invalid="true"');
+    expect(over).toMatch(/<button[^>]*disabled/);
+    expect(over).toContain('a'.repeat(501));
+    // 300 emoji are 600 UTF-16 units but 300 characters for the server: within the limit.
+    const emoji = view(reducePreferences(initialPreferencesState, { type: 'edit', text: '🎭'.repeat(300) }));
+    expect(emoji).toContain('300 / 500');
+    expect(emoji).not.toMatch(/<button[^>]*disabled/);
   });
 
   it('counts characters the way the server does (code points, not UTF-16 units)', () => {

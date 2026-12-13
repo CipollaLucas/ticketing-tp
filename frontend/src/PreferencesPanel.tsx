@@ -72,13 +72,17 @@ type ViewProps = {
 export function PreferencesView({ state, onChange, onSubmit }: ViewProps) {
   if (state.status === 'hidden') return null;
   const busy = state.status === 'loading' || state.status === 'saving';
+  // Counted in code points like the server, so a native maxLength (UTF-16 units) would disagree.
+  const length = [...state.text].length;
+  const tooLong = length > PREFERENCES_MAX_LENGTH;
   return <form className="prefs-panel" onSubmit={onSubmit} aria-labelledby="prefs-title">
     <h2 id="prefs-title">Tus preferencias</h2>
     <label htmlFor="prefs-text">¿Qué tipo de eventos te gustan?</label>
-    <textarea id="prefs-text" name="text" maxLength={PREFERENCES_MAX_LENGTH} disabled={busy}
+    <textarea id="prefs-text" name="text" disabled={busy} aria-invalid={tooLong}
       aria-describedby="prefs-counter" value={state.text} onChange={event => onChange(event.target.value)} />
-    <p id="prefs-counter" className="prefs-counter">{`${[...state.text].length} / ${PREFERENCES_MAX_LENGTH}`}</p>
-    <button className="btn btn-dark" type="submit" disabled={busy}>{state.status === 'saving' ? 'Guardando…' : 'Guardar preferencias'}</button>
+    <p id="prefs-counter" className={tooLong ? 'prefs-counter prefs-error' : 'prefs-counter'}>
+      {`${length} / ${PREFERENCES_MAX_LENGTH}`}{tooLong ? ` · Máximo ${PREFERENCES_MAX_LENGTH} caracteres` : ''}</p>
+    <button className="btn btn-dark" type="submit" disabled={busy || tooLong}>{state.status === 'saving' ? 'Guardando…' : 'Guardar preferencias'}</button>
     {state.status === 'saved' && <p className="prefs-status prefs-ok" role="status">Preferencias guardadas.</p>}
     {state.status === 'error' && <p className="prefs-status prefs-error" role="alert">{`No se guardaron tus preferencias: ${state.error}`}</p>}
   </form>;
