@@ -84,9 +84,14 @@ def event_from_json(item: object) -> EventInfo:
 
 
 def loads(raw: str) -> Any:
+    """Parse a cached value. Anything that is not exactly JSON is a `CacheValueError`.
+
+    The cache is a shared store: a hostile or non-conforming value can be deeply nested
+    (`RecursionError`) or not text at all (`TypeError`), and neither may fail a request.
+    """
     try:
         return json.loads(raw)
-    except ValueError as error:
+    except (ValueError, RecursionError, TypeError) as error:
         raise CacheValueError("not JSON") from error
 
 
@@ -128,11 +133,12 @@ def vector_to_json(vector: Sequence[float]) -> str:
     return canonical(list(vector))
 
 
-def vector_from_json(raw: str) -> list[float]:
+def vector_from_json(raw: str, dimensions: int) -> list[float]:
+    """A cached vector of exactly `dimensions` finite numbers; any other length is a miss."""
     value = loads(raw)
     if (
         not isinstance(value, list)
-        or not value
+        or len(value) != dimensions
         or not all(_number(v) and math.isfinite(v) for v in value)
     ):
         raise CacheValueError("malformed vector")

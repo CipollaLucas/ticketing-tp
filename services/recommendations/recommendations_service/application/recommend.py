@@ -89,6 +89,7 @@ MAX_LIMIT = 20
 PURCHASES_LIMIT = 50  # within Ticketing's 1..200 (design D3)
 POPULARITY_DAYS = 90
 POPULARITY_LIMIT = 500
+EMBEDDING_DIMENSIONS = 768  # embeddinggemma:300m (ADR-0016); the store column is vector(768)
 # Bump when a change to the ranking (domain/) or to the cached list format must drop every list.
 ALGORITHM_VERSION = "rec-v1-rrf-mmr"
 
@@ -211,13 +212,7 @@ class RecommendForCustomer:
         # degraded, and a cached list could hide a recovery (design D9).
         fingerprint = None
         if purchases is not None and popularity is not None and preferences_status == "ok":
-            fingerprint = self._fingerprint(
-                purchases,
-                record,
-                catalog,
-                popularity,
-                limit,  # type: ignore[arg-type]
-            )
+            fingerprint = self._fingerprint(purchases, record, catalog, popularity, limit)
             hit = self._cached_list(cache, customer_id, fingerprint, now)
             if hit is not None:
                 return hit
@@ -542,7 +537,7 @@ class RecommendForCustomer:
         cached = cache.get(key)
         if cached is not None:
             try:
-                return vector_from_json(cached), None
+                return vector_from_json(cached, EMBEDDING_DIMENSIONS), None
             except CacheValueError:
                 pass
         result = self._embeddings.embed([text], QUERY)

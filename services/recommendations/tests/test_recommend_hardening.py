@@ -7,12 +7,21 @@ Each test here failed against the use case as first committed (52ddda4): see the
 import pytest
 from fakes import (
     CUSTOMER,
+    DIMENSIONS,
     make_event,
     purchase,
 )
-from test_recommend_use_case import World, ids
+from test_recommend_use_case import MODEL, World, _prefs, ids
 
 from recommendations_service.application import recommend as recommend_module
+from recommendations_service.application.cache import (
+    CATALOG_KEY,
+    POPULARITY_KEY,
+    event_key,
+    query_embedding_key,
+)
+from recommendations_service.application.codec import CacheValueError, loads, vector_from_json
+from recommendations_service.application.embedding_keys import content_sha256
 from recommendations_service.domain.ranking import MMR_POOL, DenseSignal
 
 
@@ -64,3 +73,84 @@ def test_vectors_are_loaded_for_every_candidate_not_only_the_dense_top_30(
     assert dense.scores[popular.id] == min(dense.scores.values())  # last by dense score
     assert popular.id in ids(result)  # it did enter the pool, through popularity
     assert {e.id for e in [*near, popular]} <= set(dense.vectors)
+
+
+# --- 2. A hostile or non-conforming cache value is a miss ---------------------------------------
+
+DEEP = "[" * 200_000 + "]" * 200_000  # json.loads raises RecursionError
+
+
+def test_loads_reports_a_deeply_nested_value_as_a_cache_value_error():
+    with pytest.raises(CacheValueError):
+        loads(DEEP)
+
+
+def test_loads_reports_a_value_that_is_not_text_as_a_cache_value_error():
+    with pytest.raises(CacheValueError):
+        loads(1234)
+
+
+@pytest.mark.parametrize("hostile", [DEEP, "1234"])
+def test_a_hostile_cached_catalog_copy_is_a_miss_read_again_from_events(
+    world: World, hostile: str
+):
+    world.catalog.events = [make_event(1, "Jazz"), make_event(2, "Tango")]
+    world.cache.set(CATALOG_KEY, hostile, 60)
+
+    result = world.run()
+
+    assert result.outcome == "ok"
+    assert len(world.catalog.list_calls) == 1
+    assert sorted(ids(result)) == sorted(e.id for e in world.catalog.events)
+
+
+@pytest.mark.parametrize("hostile", [DEEP, "[1, 2]"])
+def test_a_hostile_cached_popularity_is_a_miss_read_again_from_ticketing(
+    world: World, hostile: str
+):
+    world.catalog.events = [make_event(1, "Jazz"), make_event(2, "Tango")]
+    world.signals.sales = {make_event(2, "Tango").id: 5}
+    world.cache.set(POPULARITY_KEY, hostile, 300)
+
+    result = world.run()
+
+    assert result.outcome == "ok" and not result.degraded
+    assert len(world.signals.popularity_calls) == 1
+
+
+def test_a_hostile_cached_purchased_event_is_a_miss_read_again_from_events(world: World):
+    bought = make_event(1, "Noche de jazz", days=-20)
+    world.catalog.events = [make_event(2, "Jazz")]
+    world.catalog.details = {bought.id: bought}
+    world.signals.purchases = {CUSTOMER: [purchase(bought)]}
+    world.cache.set(event_key(bought.id), DEEP, 600)
+
+    result = world.run()
+
+    assert result.outcome == "ok" and result.signals is not None
+    assert result.signals.history == "ok"
+    assert world.catalog.detail_calls == [bought.id]
+
+
+# --- 3. A cached query vector of the wrong length is a miss -------------------------------------
+
+
+def test_vector_from_json_rejects_a_vector_of_another_length():
+    assert vector_from_json("[1.0, 2.0]", 2) == [1.0, 2.0]
+    with pytest.raises(CacheValueError):
+        vector_from_json("[1.0, 2.0]", 3)
+
+
+def test_a_cached_query_vector_of_the_wrong_length_is_a_miss_not_a_store_error(world: World):
+    jazz = make_event(1, "Jazz en vivo", days=5)
+    world.catalog.events = [jazz, make_event(2, "Partido de futbol", days=6)]
+    world.preferences.records[CUSTOMER] = _prefs(world, "jazz")
+    key = query_embedding_key(MODEL, content_sha256(MODEL, "jazz"))
+    world.cache.set(key, "[1.0, 2.0, 3.0]", 3600)  # not 768 numbers
+
+    result = world.run()
+
+    assert result.signals is not None and result.signals.semantic == "ok"
+    assert [kind for texts, kind in world.embedding.calls if texts == ["jazz"]] == ["query"]
+    cached = vector_from_json(world.cache.entries[key][0], DIMENSIONS)
+    assert len(cached) == DIMENSIONS
