@@ -9,34 +9,34 @@
 
 ## 1. Decision records and service scaffolding (required)
 
-- [ ] 1.1 Write `docs/ADR-0015-caching-strategy.md` from design D7–D9: the policy table, the three invalidation styles, the Redis choice with its rejected alternatives, and what is never cached. Verify that it uses the project's ADR format and that the design and the evidence README link to it.
-- [ ] 1.2 Write `docs/ADR-0016-hybrid-recommender.md` from design D4–D6: the three rankings, weighted RRF and MMR, the provider port, `embeddinggemma` as the default, pgvector, and the privacy of OpenAI versus local Ollama. Verify as in 1.1.
-- [ ] 1.3 Scaffold `services/recommendations/` like Ticketing:
+- [x] 1.1 Write `docs/ADR-0015-caching-strategy.md` from design D7–D9: the policy table, the three invalidation styles, the Redis choice with its rejected alternatives, and what is never cached. Verify that it uses the project's ADR format and that the design and the evidence README link to it. Evidence: [ADR-0015](../../../docs/ADR-0015-caching-strategy.md).
+- [x] 1.2 Write `docs/ADR-0016-hybrid-recommender.md` from design D4–D6: the three rankings, weighted RRF and MMR, the provider port, `embeddinggemma` as the default, pgvector, and the privacy of OpenAI versus local Ollama. Verify as in 1.1. Evidence: [ADR-0016](../../../docs/ADR-0016-hybrid-recommender.md).
+- [x] 1.3 Scaffold `services/recommendations/` like Ticketing: Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/1.3-scaffold.md).
   - `pyproject.toml` with the `opentelemetry-api<1.46` pin, plus `redis`, `pgvector` and `numpy`;
   - a `Dockerfile` on port 8004;
   - `settings.py`, `main.py` with `/health`, and `http_audit.py`, ported with its tests;
   - an architecture test that forbids framework, ORM and HTTP imports in `domain/`.
 
   Verify that `ruff check .`, `mypy recommendations_service` and `pytest -q` pass and that `docker build` succeeds.
-- [ ] 1.4 Add Alembic migration `0001_recommendations`: the `vector` extension, a `customer_preferences` table (`customer_id` primary key, `text` of at most 500 characters, `updated_at`), and `event_embeddings` (design D6). Verify `alembic upgrade head` and `downgrade base` against a disposable `pgvector/pgvector:pg16` container with a PostgreSQL test.
+- [x] 1.4 Add Alembic migration `0001_recommendations`: the `vector` extension, a `customer_preferences` table (`customer_id` primary key, `text` of at most 500 characters, `updated_at`), and `event_embeddings` (design D6). Verify `alembic upgrade head` and `downgrade base` against a disposable `pgvector/pgvector:pg16` container with a PostgreSQL test. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/1.4-migration.md).
 
 ## 2. Embedding spike and provider port (required)
 
 - [ ] 2.1 Spike, asking the user before mounting the volume: start `ollama/ollama:0.40.5` with the `ollama` volume mounted read-only and `OLLAMA_NOPRUNE=1`. Embed 8 to 10 Spanish event texts and two preference queries through `/v1/embeddings`, with EmbeddingGemma's task prompts, using `embeddinggemma:300m` and `embeddinggemma-2:270m`. Record the latency on GPU and CPU and whether related pairs (jazz/saxophone, comedy/stand-up) rank above unrelated ones. Pick the model. Verify that `spike-embeddings.md` in the evidence folder holds the commands, numbers and choice.
   - If the read-only mount fails, stop and ask the user before downloading anything.
-- [ ] 2.2 Implement `EmbeddingPort` with the `openai-compatible` and `disabled` adapters (design D5): document and query prompts, batches of at most 64, a 3 s timeout, and any failure reported as unavailable, never raised. Verify with `httpx.MockTransport` tests that:
+- [x] 2.2 Implement `EmbeddingPort` with the `openai-compatible` and `disabled` adapters (design D5): document and query prompts, batches of at most 64, a 3 s timeout, and any failure reported as unavailable, never raised. Verify with `httpx.MockTransport` tests that: Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/2.2-embedding-port.md).
   - the request body holds only the texts and the model, with no ids, usernames or tokens;
   - the prompts are applied;
   - a timeout, a non-200 answer or a wrong dimension count yields unavailable.
 
 ## 3. Ticketing purchase signals (required)
 
-- [ ] 3.1 Add a `PurchaseSignalsPort` and its SQLAlchemy adapter (design D3), counting tickets with `status = 'valid'`:
+- [x] 3.1 Add a `PurchaseSignalsPort` and its SQLAlchemy adapter (design D3), counting tickets with `status = 'valid'`: Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/3-ticketing-signals.md).
   - the purchased events per customer, newest first;
   - the tickets sold per event inside a window of days.
 
   Verify with PostgreSQL tests (`TEST_POSTGRES_URL`) that cover two customers, several events and orders outside the window.
-- [ ] 3.2 Add the two private routes:
+- [x] 3.2 Add the two private routes: Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/3-ticketing-signals.md).
   - off by default behind `RECOMMENDATION_SIGNALS_ENABLED`;
   - protected by `RECOMMENDATIONS_INTERNAL_TOKEN` (at least 32 characters, checked with `compare_digest`);
   - `Cache-Control: no-store` on every response.
@@ -45,20 +45,20 @@
 
 ## 4. Ranking domain (required)
 
-- [ ] 4.1 Lexical similarity: tokenizer (accent folding, Spanish and English stopwords, `venue:` and `organizer:` tokens), sublinear TF-IDF over a corpus, and cosine. Verify with unit tests that:
+- [x] 4.1 Lexical similarity: tokenizer (accent folding, Spanish and English stopwords, `venue:` and `organizer:` tokens), sublinear TF-IDF over a corpus, and cosine. Verify with unit tests that: Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/4-ranking-domain.md).
   - "Teatro Colón" and "teatro colon" match;
   - stopwords are ignored;
   - an equal event at the same venue ranks above one elsewhere.
-- [ ] 4.2 Profile weights: the 90-day half-life times `1 + ln tickets`, plus the combination of the dense score from the history centroid and the preference query. Verify with unit tests that use fixed vectors, including the spec scenario "History drives semantic similarity".
-- [ ] 4.3 Weighted RRF (`k = 60`, weights 1.0, 0.7 and 0.3) using only the rankings present; ties by start date, then id; cold start by popularity, then by start date; MMR (`λ = 0.7`, top 30); exclusion of bought and started events. Verify with unit tests for the spec scenarios "New customer", "Near-duplicate events", "Event bought moments earlier" and "Event already started".
-- [ ] 4.4 Reasons, in the design D4 order, with at least one per item. Verify with unit tests that the purchased event is named, that a cold start with sales gives `popular`, and that no sales gives `starting_soon` with no `popular`.
+- [x] 4.2 Profile weights: the 90-day half-life times `1 + ln tickets`, plus the combination of the dense score from the history centroid and the preference query. Verify with unit tests that use fixed vectors, including the spec scenario "History drives semantic similarity". Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/4-ranking-domain.md).
+- [x] 4.3 Weighted RRF (`k = 60`, weights 1.0, 0.7 and 0.3) using only the rankings present; ties by start date, then id; cold start by popularity, then by start date; MMR (`λ = 0.7`, top 30); exclusion of bought and started events. Verify with unit tests for the spec scenarios "New customer", "Near-duplicate events", "Event bought moments earlier" and "Event already started". Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/4-ranking-domain.md).
+- [x] 4.4 Reasons, in the design D4 order, with at least one per item. Verify with unit tests that the purchased event is named, that a cold start with sales gives `popular`, and that no sales gives `starting_soon` with no `popular`. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/4-ranking-domain.md).
 
 ## 5. Recommendations adapters, use case and API (required)
 
-- [ ] 5.1 Write the httpx adapters for Identity (introspection), Events (catalog pages up to 500 events, and detail) and Ticketing (signals). Each has a 2 s timeout and forwards the sanitized `X-Request-ID`. Verify with `MockTransport` tests that:
+- [x] 5.1 Write the httpx adapters for Identity (introspection), Events (catalog pages up to 500 events, and detail) and Ticketing (signals). Each has a 2 s timeout and forwards the sanitized `X-Request-ID`. Verify with `MockTransport` tests that: Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/5.1-adapters.md).
   - a rejected token yields unauthenticated, a non-customer role yields denied, and a timeout yields unavailable;
   - the correlation ID is forwarded on every call, and an unsafe incoming one never is.
-- [ ] 5.2 Write `pg_store`: preferences upsert and read; embedding lookup by `(event_id, model, content_sha256)`; `INSERT … ON CONFLICT DO NOTHING`; the dense ranking in SQL. Verify with PostgreSQL tests against pgvector that a changed text produces a new key and that the SQL ranking matches a NumPy cosine reference.
+- [x] 5.2 Write `pg_store`: preferences upsert and read; embedding lookup by `(event_id, model, content_sha256)`; `INSERT … ON CONFLICT DO NOTHING`; the dense ranking in SQL. Verify with PostgreSQL tests against pgvector that a changed text produces a new key and that the SQL ranking matches a NumPy cosine reference. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/5.2-pg-store.md).
 - [ ] 5.3 Write the `recommend_for_customer` and preferences use cases with ports and fakes. Verify with unit tests for each spec scenario of "Degraded operation is explicit": provider down, Ticketing down without cached popularity, and Events down without a catalog copy (unavailable, no invented events).
 - [ ] 5.4 Add the HTTP routes:
   - `GET /api/v1/me/recommendations`: `limit` from 1 to 20, defaulting to 10; 401 with `WWW-Authenticate: Bearer`, 403 and 503; `ETag` and 304; `Cache-Control: private, no-cache` and `Vary: Authorization`;
