@@ -60,7 +60,7 @@
   - the correlation ID is forwarded on every call, and an unsafe incoming one never is.
 - [x] 5.2 Write `pg_store`: preferences upsert and read; embedding lookup by `(event_id, model, content_sha256)`; `INSERT … ON CONFLICT DO NOTHING`; the dense ranking in SQL. Verify with PostgreSQL tests against pgvector that a changed text produces a new key and that the SQL ranking matches a NumPy cosine reference. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/5.2-pg-store.md).
 - [x] 5.3 Write the `recommend_for_customer` and preferences use cases with ports and fakes. Verify with unit tests for each spec scenario of "Degraded operation is explicit": provider down, Ticketing down without cached popularity, and Events down without a catalog copy (unavailable, no invented events). Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/5.3-use-cases.md).
-- [ ] 5.4 Add the HTTP routes:
+- [x] 5.4 Add the HTTP routes: Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/5.4-http-routes.md).
   - `GET /api/v1/me/recommendations`: `limit` from 1 to 20, defaulting to 10; 401 with `WWW-Authenticate: Bearer`, 403 and 503; `ETag` and 304; `Cache-Control: private, no-cache` and `Vary: Authorization`;
   - `GET` and `PUT /api/v1/me/preferences`: at most 500 characters, 422 leaving the stored text unchanged, `no-store`.
 
