@@ -221,12 +221,15 @@ class FakeEmbedding:
 
     def __init__(self) -> None:
         self.reason: Reason | None = None
+        self.fail_from_call: int | None = None  # 1-based: that call and later ones time out
         self.calls: list[tuple[list[str], EmbeddingKind]] = []
 
     def embed(self, texts: Sequence[str], kind: EmbeddingKind) -> EmbeddingResult:
         self.calls.append((list(texts), kind))
         if self.reason is not None:
             return EmbeddingResult.unavailable(self.reason)
+        if self.fail_from_call is not None and len(self.calls) >= self.fail_from_call:
+            return EmbeddingResult.unavailable("timeout")
         return EmbeddingResult.ok([toy_vector(t) for t in texts])
 
     def texts(self, kind: EmbeddingKind | None = None) -> list[str]:
