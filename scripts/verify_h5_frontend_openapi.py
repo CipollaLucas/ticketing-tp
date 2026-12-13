@@ -1,7 +1,8 @@
 """H5 browser API contract ownership against live, disposable OpenAPI schemas.
 
-Exact public methods used by frontend/src/coreApi.ts. Refuses non-H5 Compose
-projects and never contacts Legacy or a production URL.
+Exact public methods used by frontend/src/coreApi.ts and, for Stage II, by
+frontend/src/recommendationsApi.ts. Refuses non-H5 Compose projects and never
+contacts Legacy or a production URL.
 """
 import json
 import os
@@ -11,6 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "frontend" / "src" / "coreApi.ts"
+RECOMMENDATIONS_SOURCE = ROOT / "frontend" / "src" / "recommendationsApi.ts"
+# Only these disposable Compose projects may be inspected: CI, and the local UAT stack of the guides.
+ALLOWED_PROJECTS = ("h5-gateway-ci", "h5-gateway-uat")
+PORTS = {"h3-identity": "8001", "h3-events": "8002", "h4-ticketing": "8003", "h5-recommendations": "8004"}
 GATEWAY = ROOT / "gateway" / "three-service-preview.conf"
 FILES = [
     "-f", "docker-compose.h3-contract.yml",
@@ -34,27 +39,52 @@ CONTRACTS = [
     ("myTickets", "GET", "/api/v1/me/tickets", "h4-ticketing", "'/me/tickets'"),
 ]
 
+# Stage II: the same shape, for the methods of frontend/src/recommendationsApi.ts (owner h5-recommendations).
+RECOMMENDATIONS_CONTRACTS = [
+    ("fetchRecommendations", "GET", "/api/v1/me/recommendations", "h5-recommendations", "/me/recommendations"),
+    ("fetchPreferences", "GET", "/api/v1/me/preferences", "h5-recommendations", "'/me/preferences'"),
+    ("savePreferences", "PUT", "/api/v1/me/preferences", "h5-recommendations", "'/me/preferences'"),
+]
 
-def schema(service: str) -> dict:
+# Gateway routing priority remains a separate check in h5_gateway_contract_check.
+REQUIRED_GATEWAY_FRAGMENTS = [
+    "location ^~ /api/v1/internal/",
+    "location = /api/v1/orders { proxy_pass http://h4-ticketing:8003; }",
+    "location = /api/v1/me/tickets { proxy_pass http://h4-ticketing:8003; }",
+    "location = /api/v1/me/recommendations { proxy_pass http://h5-recommendations:8004; }",
+    "location = /api/v1/me/preferences { proxy_pass http://h5-recommendations:8004; }",
+    "location ~ ^/api/v1/events/[^/]+/inventory/?$",
+    "location ~ ^/api/v1/events/[^/]+/zones/?$",
+]
+# Since the public Events reads are cached, their location is a block, not a one-line rule.
+REQUIRED_GATEWAY_PATTERNS = [
+    r"location /api/v1/events/ \{\s*proxy_pass http://h3-events:8002;",
+]
+
+
+def project_name(env: dict) -> str:
+    """The disposable Compose project to inspect, or a refusal for anything else."""
+    project = env.get("H5_PROJECT")
+    if project not in ALLOWED_PROJECTS:
+        raise SystemExit("REFUSED: only disposable H5 project")
+    return project
+
+
+def schema(project: str, service: str) -> dict:
     result = subprocess.run(
-        ["docker", "compose", "-p", "h5-gateway-ci", *FILES, "exec",
+        ["docker", "compose", "-p", project, *FILES, "exec",
          "-T", service, "python", "-c",
          "import json,urllib.request; print(json.dumps(json.load("
-         "urllib.request.urlopen('http://127.0.0.1:"
-         + {"h3-identity": "8001", "h3-events": "8002", "h4-ticketing": "8003"}[service]
+         "urllib.request.urlopen('http://127.0.0.1:" + PORTS[service]
          + "/openapi.json',timeout=5))))"],
         cwd=ROOT, capture_output=True, text=True, timeout=20, check=True,
     )
     return json.loads(result.stdout)
 
 
-def main() -> None:
-    if os.environ.get("H5_PROJECT") != "h5-gateway-ci":
-        raise SystemExit("REFUSED: only disposable H5 project")
-    source = SOURCE.read_text(encoding="utf-8")
-    gateway = GATEWAY.read_text(encoding="utf-8")
-    openapi = {owner: schema(owner) for owner in ("h3-identity", "h3-events", "h4-ticketing")}
-    for method_name, method, path, owner, needle in CONTRACTS:
+def check_contracts(source: str, contracts: list, openapi: dict) -> int:
+    """Check each frontend function: it exists, uses its path, and exactly one live schema owns it."""
+    for method_name, method, path, owner, needle in contracts:
         function = re.search(r"export async function " + re.escape(method_name) + r"\(", source)
         if not function:
             raise AssertionError("Missing React API function: " + method_name)
@@ -69,20 +99,28 @@ def main() -> None:
             if other != owner and method.lower() in schema_doc.get("paths", {}).get(path, {}):
                 raise AssertionError(f"Ambiguous owner: {method} {path} in {owner} and {other}")
         print(f"PASS: {method} {path} owned by {owner}")
-    # Gateway routing priority remains a separate check in h5_gateway_contract_check.
-    required = [
-        "location ^~ /api/v1/internal/",
-        "location = /api/v1/orders { proxy_pass http://h4-ticketing:8003; }",
-        "location = /api/v1/me/tickets { proxy_pass http://h4-ticketing:8003; }",
-        "location /api/v1/events/ { proxy_pass http://h3-events:8002; }",
-        "location ~ ^/api/v1/events/[^/]+/inventory/?$",
-        "location ~ ^/api/v1/events/[^/]+/zones/?$",
-    ]
-    if any(fragment not in gateway for fragment in required):
+    return len(contracts)
+
+
+def check_gateway(gateway: str) -> None:
+    missing = [fragment for fragment in REQUIRED_GATEWAY_FRAGMENTS if fragment not in gateway]
+    missing += [pattern for pattern in REQUIRED_GATEWAY_PATTERNS if not re.search(pattern, gateway)]
+    if missing:
         raise AssertionError("Gateway ownership rule missing")
     if "proxy_pass http://backend:" in gateway or "proxy_pass http://legacy" in gateway:
         raise AssertionError("Legacy fallback must not exist")
-    print(f"PASS: {len(CONTRACTS)} React operations match independently owned OpenAPI methods")
+
+
+def main() -> None:
+    project = project_name(os.environ)
+    source = SOURCE.read_text(encoding="utf-8")
+    recommendations_source = RECOMMENDATIONS_SOURCE.read_text(encoding="utf-8")
+    gateway = GATEWAY.read_text(encoding="utf-8")
+    openapi = {owner: schema(project, owner) for owner in PORTS}
+    checked = check_contracts(source, CONTRACTS, openapi)
+    checked += check_contracts(recommendations_source, RECOMMENDATIONS_CONTRACTS, openapi)
+    check_gateway(gateway)
+    print(f"PASS: {checked} React operations match independently owned OpenAPI methods")
     print("LIMIT: this is method/path ownership, not full response/error-schema parity")
 
 

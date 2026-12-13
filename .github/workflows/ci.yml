@@ -485,7 +485,10 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:5173/ >/dev/null
-      - name: Exercise real React workspace in Chromium without Legacy
+      - name: Seed the Stage II demo dataset for the browser UAT (synthetic, through the Gateway)
+        run: |
+          DEMO_ADMIN_PASSWORD="$H3_TEST_PASSWORD" docker compose -p "$H5_PROJECT" -f docker-compose.h3-contract.yml -f docker-compose.h4-live.yml -f docker-compose.h5-gateway-preview.yml run --rm --no-deps -T -e DEMO_SEED_PASSWORD -e DEMO_ADMIN_PASSWORD h5-recommendations python -m demo.seed --gateway-url http://h5-gateway:8080 | tail -n 2
+      - name: Exercise real React workspace and the recommendations carousel in Chromium without Legacy
         env:
           H5_DISPOSABLE_BROWSER_UAT: "yes"
         run: python scripts/h5_react_browser_uat.py
@@ -549,6 +552,8 @@ jobs:
           python -m unittest discover -s scripts -p test_h5_gateway_contract_check.py -v
           python -m unittest discover -s scripts -p test_verify_h5_correlation.py -v
           python -m unittest discover -s scripts -p test_verify_stage_ii_faults.py -v
+          python -m unittest discover -s scripts -p test_verify_h5_frontend_openapi.py -v
+          python -m unittest discover -s scripts -p test_h5_browser_uat_helpers.py -v
       - name: Test fail-closed cutover abort guard
         run: python -m unittest discover -s scripts -p test_h5_abort_guard.py -v
       - name: Demonstrate disposable post-write abort is blocked
