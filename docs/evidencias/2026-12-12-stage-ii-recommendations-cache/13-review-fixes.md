@@ -97,6 +97,16 @@ scripts gateway contract check                              -> Ran 30 tests OK; 
 openspec validate stage-ii-recommendations-cache --strict   -> Change 'stage-ii-recommendations-cache' is valid
 ```
 
+Docs checks, run after the last edit:
+
+```text
+relative-link check over the evidence README, 13-review-fixes.md, docs/ENTREGA-ETAPA-II.md, tasks.md and the review-folder README
+                                                            -> 199 relative links, 199 resolved, 0 missing
+secrets scan of the evidence folder (the command of the README, "Verification of this README")
+                                                            -> 26 matches (25 before); the new one is the fake value in 13-artifacts/gateway_request_id_probe.sh:33; none is a secret
+secrets scan of ../2026-12-13-stage-ii-agent-review/        -> 123 matches in 134 files, all read, none is a secret (see that README)
+```
+
 The 13 new Recommendations tests are the 4 reindex, 1 fingerprint, 1 limit-of-50, and 7 in the deadline file (767 + 13 = 780). `ruff` 0.17.7 in this virtualenv reports `EXE002` on every file because this checkout lives on a mount where all files have the executable bit; that is an artefact of the local filesystem, not of the code, and the check was run with `--ignore EXE002` (all other rules are the repository's own configuration).
 
 ## Not verified

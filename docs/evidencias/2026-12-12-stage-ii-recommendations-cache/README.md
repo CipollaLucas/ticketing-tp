@@ -202,7 +202,7 @@ Command, run from this folder on 2026-12-13 over every file including this READM
 grep -rEin 'passw[o]rd=|toke[n]=|secre[t]=|api[_-]?ke[y]|bearer [a-z0-9]|ey[J]|[0-9a-f]{64}' . | cut -d: -f1,2 | sort -V
 ```
 
-Real output (file and line of each match; 25 matches, none is a secret; run again on 2026-12-13 after adding `10.1-evaluation.md`, which has no match; the only change is that the README match moved from line 138 to 139 because of the new 10.1 row):
+Real output (file and line of each match; 26 matches, none is a secret; run again on 2026-12-13 after the review fixes: the README match moved from line 139 to 143 because of the new rows, and `13-artifacts/gateway_request_id_probe.sh:33` is new, a fake authentication value; `10.1-evaluation.md`, `11-hardening.md`, `12-qa-frontend-fixes.md` and `13-review-fixes.md` have no match):
 
 ```
 1.4-migration.md:10
@@ -228,7 +228,8 @@ Real output (file and line of each match; 25 matches, none is a secret; run agai
 9.4-guide-run.md:227
 9.4-guide-run.md:540
 9.5-delivery-docs.md:64
-README.md:139
+13-artifacts/gateway_request_id_probe.sh:33
+README.md:143
 spike-embeddings.md:47
 ```
 
@@ -236,7 +237,8 @@ Every match was read and is harmless:
 
 - `1.4-migration.md:10`, `3-ticketing-signals.md:24`, `5.2-pg-store.md:26`: a `docker run` for a disposable PostgreSQL whose password is the placeholder `<throwaway>`, not a value.
 - `2.2-embedding-port.md:9` and `:54`: the name of the setting that holds the embedding provider's credential and the name of a test that mentions it; no value.
-- `5.1-adapters.md:25` and `:60`, `5.4-http-routes.md:99`, `6.3-gateway.md:65`, `7.3-demo-seed.md:58`, `7.4-smoke.md:117`, `:174`, `:374`, `:448`, `:580`, `:1026`, `9.5-delivery-docs.md:64` and `README.md:139`: the word for the authentication scheme, in prose or in a check label ("401 with a ... challenge"); the pattern matches that word followed by a space and a letter.
+- `5.1-adapters.md:25` and `:60`, `5.4-http-routes.md:99`, `6.3-gateway.md:65`, `7.3-demo-seed.md:58`, `7.4-smoke.md:117`, `:174`, `:374`, `:448`, `:580`, `:1026`, `9.5-delivery-docs.md:64` and `README.md:143`: the word for the authentication scheme, in prose or in a check label ("401 with a ... challenge"); the pattern matches that word followed by a space and a letter.
+- `13-artifacts/gateway_request_id_probe.sh:33`: an `Authorization` header with the scheme word and the fake value `probe-not-a-token`, sent to a stub nginx in the probe; not a credential.
 - `6.3-gateway.md:72`: an `Authorization` header of the form scheme plus the dummy word `test-token`, which a stub upstream saw; a fixed dummy word used in the test, not a credential.
 - `7.1-7.2-compose.md:13`: an environment assignment whose right side is a reference to a process variable (no value). `:366`: an `export` of the signals-token variable with the placeholder `<that value>`.
 - `7.4-smoke.md:24`: a call signature in prose whose password argument is the literal ellipsis.
