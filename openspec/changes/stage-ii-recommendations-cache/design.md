@@ -157,7 +157,7 @@ Each request has a 3 s timeout and at most 64 texts. A failure or timeout makes 
 - documents: `title: {name} | text: {venue}. {description}`;
 - preference queries: `task: search result | query: {text}`.
 
-The adapter shipped before task 2.1. Task 2.1, which checks the prompt format, the Spanish ordering on the demo data and the alternative `embeddinggemma-2:270m`, is still pending. The default model is therefore a documented choice, not a measured one, and the `openai-compatible` adapter has been run only against Ollama-style and stub endpoints, never against OpenAI. The chosen model id is configuration, so the check changes no spec.
+The adapter shipped before task 2.1. Task 2.1 ran on 2026-12-13 (evidence: `spike-embeddings.md`): `embeddinggemma:300m` returns 768 dimensions and ranks the related events above every unrelated one for three Spanish queries on synthetic data, on CPU and GPU, so the default stays. The alternative `embeddinggemma-2:270m` could not be run there (MLX runtime missing) and has 512 dimensions, which the `vector(768)` store would not accept without a migration. The pinned image `ollama/ollama:0.40.5` did not find `embeddinggemma:300m` in the shared `ollama` volume (`ollama/ollama:0.32.5` did), which is an open decision on the overlay's image pin. The `openai-compatible` adapter has been run against Ollama and stub endpoints, never against OpenAI. The chosen model id is configuration, so the check changes no spec.
 
 **Dimensions.** The store is `vector(768)` and the adapter sends no `dimensions` parameter. An OpenAI-compatible provider must return 768-dimensional vectors; otherwise the semantic signal is always `unavailable`.
 
@@ -423,4 +423,4 @@ sequenceDiagram
 ## Open Questions
 
 - The fusion weights, `λ` and the half-life are starting values. The optional evaluation may tune them; that changes no spec.
-- Whether `embeddinggemma-2:270m` beats `embeddinggemma:300m` on the demo data. Task 2.1 decides; either way, only configuration changes.
+- Whether `embeddinggemma-2:270m` beats `embeddinggemma:300m` on the demo data: not answerable here (it did not run, and it has 512 dimensions); see D5.

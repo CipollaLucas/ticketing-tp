@@ -24,6 +24,7 @@
 
 - [ ] 2.1 Spike, asking the user before mounting the volume: start `ollama/ollama:0.40.5` with the `ollama` volume mounted read-only and `OLLAMA_NOPRUNE=1`. Embed 8 to 10 Spanish event texts and two preference queries through `/v1/embeddings`, with EmbeddingGemma's task prompts, using `embeddinggemma:300m` and `embeddinggemma-2:270m`. Record the latency on GPU and CPU and whether related pairs (jazz/saxophone, comedy/stand-up) rank above unrelated ones. Pick the model. Verify that `spike-embeddings.md` in the evidence folder holds the commands, numbers and choice.
   - If the read-only mount fails, stop and ask the user before downloading anything.
+  - Status 2026-12-13 (not ticked): the spike ran after the user approved the read-only mount ([evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/spike-embeddings.md)). The mount works, and `embeddinggemma:300m` is confirmed at 768 dimensions and ranks related texts first (query margins +0.236, +0.266, +0.115), on CPU and on the RTX 2070. Two clauses of the task text were NOT met: the pinned `ollama/ollama:0.40.5` reports `embeddinggemma:300m` of the shared volume as not found (the run used `ollama/ollama:0.32.5`), and `embeddinggemma-2:270m` could not be run (it needs the MLX runtime, absent from the Linux images, and has 512 dimensions). The choice stays `embeddinggemma:300m`. Ticking waits for a decision on the image pin and on that wording.
 - [x] 2.2 Implement `EmbeddingPort` with the `openai-compatible` and `disabled` adapters (design D5): document and query prompts, batches of at most 64, a 3 s timeout, and any failure reported as unavailable, never raised. Verify with `httpx.MockTransport` tests that: Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/2.2-embedding-port.md).
   - the request body holds only the texts and the model, with no ids, usernames or tokens;
   - the prompts are applied;
@@ -85,8 +86,9 @@
 
   Verify that `docker compose … config` resolves and that the stack comes up healthy with the H5 guide's commands, extended with the new services. Evidence: [compose and bring-up](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md), [smoke service](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md), [guide commands on a fresh stack](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md). Caveat: the Gateway has no healthcheck of its own (it is `running`, the other nine services report `healthy`); nothing here uses Ollama.
 - [ ] 7.2 Add `docker-compose.h5-ollama.yml` (external model volume and `H5_OLLAMA_VOLUME`/`H5_OLLAMA_MOUNT_MODE`) and `docker-compose.h5-ollama-gpu.yml` (NVIDIA device reservation). Verify that `config` resolves with and without the GPU file, and that with `H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro` the `reindex` embeds every seeded event.
+  - Status 2026-12-13 (not ticked): `config` resolves with and without the GPU file, and with `H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro` the `reindex` embedded 24 of 24 seeded events and a second run embedded 0 ([evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md), section "Run with real Ollama"), but only with `ollama/ollama:0.32.5` swapped in from a file outside the repo. With the image the overlay pins (0.40.5) the model of that volume is not found and `reindex` cannot embed. Ticking waits for the decision on the pin (see 2.1).
 - [x] 7.3 Write the synthetic demo dataset and its seed under `services/recommendations/demo/` (design D13), which creates and publishes events, zones and purchases through the Gateway only. Verify that the seed runs against the local stack and that each of the three customers gets a different top 3. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.3-demo-seed.md). Caveat: the semantic (Ollama) side of the per-persona top 3 is not measured; lexical + popularity only (see the evidence).
-- [ ] 7.4 Write `h5_recommendations_smoke.py`, which runs inside a container against the Gateway. It covers:
+- [x] 7.4 Write `h5_recommendations_smoke.py`, which runs inside a container against the Gateway. It covers:
   - cold start versus personalized results;
   - a purchased event excluded on the next request;
   - a preference save that forces `MISS`, then `HIT`;
@@ -97,7 +99,7 @@
   - no `/api/v1/me/*` response with `HIT`;
   - a rejected purchase of an unpublished event that is still cached.
 
-  It prints the recommendation request's correlation ID. Verify that it passes on the local stack, both without and with the Ollama overlay.
+  It prints the recommendation request's correlation ID. Verify that it passes on the local stack, both without and with the Ollama overlay. Evidence: [smoke and runs](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md), including "Run with real Ollama (2026-12-13)": `H5_EXPECT_SEMANTIC=ok`, 50 checks, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`, exit 0. Caveat: the run with a model used `ollama/ollama:0.32.5` swapped in from a Compose file outside the repo, because the pinned 0.40.5 cannot serve the model of the shared volume (see 2.1 and 7.2); quality was measured on synthetic data only.
 - [x] 7.5 Write `scripts/verify_stage_ii_faults.py`, run from the host against the stack. It:
   - stops Redis and expects a 200 with `BYPASS`;
   - stops Events and expects a catalog `STALE` and recommendations served from the catalog copy, or a 503 without a copy;
@@ -137,11 +139,11 @@
 
 ## Descoped / deferred
 
-Nothing below was dropped silently. Each item stays unticked above and is listed here with its reason.
+Nothing below was dropped silently. Each item not done stays unticked above and is listed here with its reason; 7.4 is ticked and listed only for its caveat.
 
-- **2.1 Embedding spike:** deferred. It needs the user's approval to mount the existing `ollama` Docker volume read-only (`H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro`) and then to run the real model. Until then the embedding adapter is verified against a fake and a throwaway stub server only, and the semantic ranking quality is not measured.
-- **7.2 (live `reindex` clause):** deferred for the same reason. `config` resolves with and without the GPU overlay; embedding every seeded event with the local model has not run.
-- **7.4 (with-Ollama run):** deferred for the same reason. The smoke passes without a model (48 checks) and with a stub provider (50 checks); the run with `H5_EXPECT_SEMANTIC=ok` against real Ollama must print `H5_RECOMMENDATIONS_HIT_OBSERVED=true` and is still owed.
+- **2.1 Embedding spike:** ran on 2026-12-13 with the user's read-only approval, but is not ticked: two clauses were not met. The pinned image `ollama/ollama:0.40.5` cannot serve `embeddinggemma:300m` from the shared `ollama` volume (the run used 0.32.5 on the same read-only volume), and `embeddinggemma-2:270m` could not be run here (MLX runtime missing; 512 dimensions, not 768). `embeddinggemma:300m` works (768 dimensions, related texts ranked first, CPU and GPU measured) and stays the default. The quality was measured on 10 synthetic texts and 3 queries only. See [spike-embeddings.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/spike-embeddings.md).
+- **7.2 (live `reindex` clause):** ran, not ticked. With `ollama/ollama:0.32.5` on the read-only volume `reindex` embedded 24 of 24 events and a second run embedded 0; with the image the overlay pins (0.40.5) it cannot. Decision needed on the image pin (or the own-volume procedure of the guide), which is a repository change outside this unit.
+- **7.4 (with-Ollama run):** done and ticked (50 checks, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`), with the same caveat about the 0.32.5 image. Observation, not fixed: `similar_to_purchase` is added whenever the nearest purchase has a similarity above 0, which with dense cosines is almost always, and `matches_preferences` is built from shared words only; the ranking is sound but these two labels overstate the relation when the semantic signal is on.
 - **7.7 (green run and its link):** deferred until the branch is pushed and the PR is open. The CI jobs were only simulated locally (see the 7.7 evidence).
 - **9.2, 9.3:** deferred until the PR exists (the PR, its CI link and the orq-lite `critic` and `qa` reviews on the PR head).
 - **10.1 (hit-rate@5 evaluation) and 10.2 (conversational side panel):** could tier, not started. The required and should groups took the available time.
