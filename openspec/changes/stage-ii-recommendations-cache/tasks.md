@@ -104,7 +104,7 @@
   - switches to the `disabled` provider and expects `degraded` with the semantic signal reported.
 
   It restarts what it stopped. Verify that it passes locally and record the log. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.5-faults.md). Caveat: the default stack already runs the `disabled` provider, so the script asserts that state rather than switching to it; the `semantic: ok` path is not covered by this script.
-- [ ] 7.6 Extend `scripts/verify_h5_correlation.py` to require the recommendation request's ID in the Gateway, Recommendations, Identity, Events and Ticketing logs. Verify it against the smoke log on the local stack.
+- [x] 7.6 Extend `scripts/verify_h5_correlation.py` to require the recommendation request's ID in the Gateway, Recommendations, Identity, Events and Ticketing logs. Verify it against the smoke log on the local stack. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.6-correlation.md). Caveat: the Events log carries the ID only when the Recommendations catalog copy was cold; the check fails (with a hint) otherwise, so run the smoke on a fresh stack or with `H5_TRACE_COLD_WAIT_SECONDS=61`.
 - [ ] 7.7 CI:
   - add a `recommendations` job with the `pgvector/pgvector:pg16` and `redis:7-alpine` services, running ruff, mypy, pytest, `alembic upgrade head`, a health probe and `docker build`;
   - extend `h5-gateway-stage-i` with the new secret, the build, migration and start of Recommendations and Redis, the smoke, the fault script and the correlation check, and run `scripts/test_h5_gateway_contract_check.py` (the unit tests of the contract check).
