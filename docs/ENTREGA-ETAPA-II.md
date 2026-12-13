@@ -49,14 +49,14 @@ flowchart LR
     R -.->|opcional| M[Proveedor de embeddings\nOllama u OpenAI compatible]
 ```
 
-El Gateway sigue respondiendo 404 a `/api/v1/internal/` desde el navegador. Los diagramas de secuencia (recomendación con caché vacía y con HIT, guardado de preferencias, caídas de Redis y de Events) están en la sección *Sequence diagrams* del [design](../openspec/changes/stage-ii-recommendations-cache/design.md).
+El Gateway sigue respondiendo 404 a `/api/v1/internal/` desde el navegador. Los diagramas de secuencia (recomendación con caché vacía y con HIT, guardado de preferencias, caídas de Redis y de Events) están en la sección *Sequence diagrams* del [design](../openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/design.md).
 
 ## Decisiones
 
 - [ADR-0015](ADR-0015-caching-strategy.md): estrategia de caché por tipo de dato (design D7 a D9).
 - [ADR-0016](ADR-0016-hybrid-recommender.md): recomendador híbrido por contenido y proveedores de embeddings (design D4 a D6).
 - Estado de ambos ADR: **Accepted** desde el 13/12/2026, en el archivo del change, después del merge de #117 y de la CI en verde sobre su cabeza `b9183de`.
-- [Design](../openspec/changes/stage-ii-recommendations-cache/design.md), D1 a D14: cuarto servicio H5 (D1), lectura por API sin replicar (D2), señales de Ticketing tras un puerto (D3), ranking híbrido (D4), proveedor de embeddings con `embeddinggemma` por defecto (D5), vectores en pgvector por contenido (D6), política de caché (D7), `proxy_cache` del Gateway en dos locations (D8), Redis cache-aside que se omite si cae (D9), cabeceras y 304 en Events (D10), Compose, Ollama y CI (D11), React (D12), datos de demo y evaluación opcional (D13), panel conversacional como extra fuera de las specs (D14, **no está en este change**: pasó a su propio change, `stage-ii-event-chat`, con PR aparte).
+- [Design](../openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/design.md), D1 a D14: cuarto servicio H5 (D1), lectura por API sin replicar (D2), señales de Ticketing tras un puerto (D3), ranking híbrido (D4), proveedor de embeddings con `embeddinggemma` por defecto (D5), vectores en pgvector por contenido (D6), política de caché (D7), `proxy_cache` del Gateway en dos locations (D8), Redis cache-aside que se omite si cae (D9), cabeceras y 304 en Events (D10), Compose, Ollama y CI (D11), React (D12), datos de demo y evaluación opcional (D13), panel conversacional como extra fuera de las specs (D14, **no está en este change**: pasó a su propio change, `stage-ii-event-chat`, con PR aparte).
 - Dos cambios deliberados a specs durante la implementación: un escenario del requisito de diversidad MMR se reescribió y se agregó el de "evento débilmente relevante", y la spec `caching-policy` se enmendó para que una lista degradada nunca se cachee (por eso, sin modelo, una request repetida es `MISS` y no `HIT`).
 
 ## Evidencias y trazabilidad
@@ -137,7 +137,7 @@ La Etapa II es **aditiva**: no borra ni cambia el esquema de ningún otro servic
 6. **Servicios nuevos:** revertir el PR elimina `h5-recommendations`, `h5-recommendations-db` y `h5-redis` del Compose. La base está en tmpfs, así que no hay datos que migrar. No se borra nada en Identity, Events ni Ticketing.
 7. **OpenSpec:** si el change no se aprueba no se archiva; si se revierte el archivo, `openspec validate --all --strict` debe seguir pasando.
 
-Detalle en la sección *Rollback plan* del [proposal](../openspec/changes/stage-ii-recommendations-cache/proposal.md).
+Detalle en la sección *Rollback plan* del [proposal](../openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/proposal.md).
 
 ## Comandos de reproducción
 

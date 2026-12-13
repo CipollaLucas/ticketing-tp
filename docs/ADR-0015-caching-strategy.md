@@ -120,4 +120,4 @@ Legacy is untouched.
 
 ## Verification
 
-Each row of the policy table maps to a scenario in the `caching-policy` spec of the change (`openspec/changes/stage-ii-recommendations-cache/specs/caching-policy/spec.md`). Results are recorded in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/`.
+Each row of the policy table maps to a scenario in the `caching-policy` spec (main spec `openspec/specs/caching-policy/spec.md`; delta in the archived change, `openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/specs/caching-policy/spec.md`). Results are recorded in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/`.

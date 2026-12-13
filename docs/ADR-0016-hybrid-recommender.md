@@ -109,4 +109,4 @@ Set the embedding provider to `disabled` (`EMBEDDING_PROVIDER=disabled`): the se
 
 ## Verification
 
-Each decision maps to a scenario in the `event-recommendations` and `customer-preferences` specs of the change (`openspec/changes/stage-ii-recommendations-cache/specs/`). Results are recorded in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/`.
+Each decision maps to a scenario in the `event-recommendations` and `customer-preferences` specs (main specs in `openspec/specs/`; deltas in the archived change, `openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/specs/`). Results are recorded in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/`.
