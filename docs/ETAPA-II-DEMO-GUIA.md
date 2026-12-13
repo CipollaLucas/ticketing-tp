@@ -4,7 +4,7 @@ Esta guía levanta desde cero la composición H5 con el servicio de Recomendacio
 
 H5 es un entorno descartable de prueba: las bases viven en memoria, no hay fallback a Legacy y **el corte a producción sigue en NO-GO**. Los datos de la demo son inventados: ningún usuario, organizador, evento ni precio corresponde a una persona o a un hecho real.
 
-Estado de verificación: los comandos de las secciones 1, 3 a 9 y 11 se ejecutaron tal como están escritos (bloque por bloque, en el orden de la guía) con bash, en un stack nuevo, **sin Ollama** (proveedor de embeddings `disabled`). La sección 2 (agregar los secretos a `~/.h5-demo.env`) no se ejecutó: en la verificación se la emuló con variables de entorno generadas solo en memoria del proceso, con los mismos nombres. zsh y macOS no se probaron. La evidencia, con cada comando y su salida real, está en [9.4-guide-run.md](evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md). La sección 10 (modelo semántico con Ollama) es **opcional y no está verificada** en esta rama: depende del spike de la tarea 2.1, pendiente de la aprobación de quien lo usa. No se afirma ningún resultado semántico.
+Estado de verificación: los comandos de las secciones 1, 3 a 9 y 11 se ejecutaron tal como están escritos (bloque por bloque, en el orden de la guía) con bash, en un stack nuevo, **sin Ollama** (proveedor de embeddings `disabled`). La sección 2 (agregar los secretos a `~/.h5-demo.env`) no se ejecutó: en la verificación se la emuló con variables de entorno generadas solo en memoria del proceso, con los mismos nombres. zsh y macOS no se probaron. La evidencia, con cada comando y su salida real, está en [9.4-guide-run.md](evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md). La sección 10 (modelo semántico con Ollama, opcional) se ejecutó **por separado el 2026-12-13** con el modelo real `embeddinggemma:300m`, montando el volumen `ollama` en solo lectura, y con una salvedad importante: con el archivo `docker-compose.h5-ollama.yml` tal como está (imagen `ollama/ollama:0.40.5`) esa máquina **no encuentra** el modelo de ese volumen; la corrida usó `ollama/ollama:0.32.5` (ver el paso 1 de la sección 10). Se verificó el `reindex` (24 eventos embebidos, y cero en la segunda corrida), el smoke con `H5_EXPECT_SEMANTIC=ok` (50 comprobaciones, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`), el `MISS` y luego `HIT` de la lista, la invalidación al guardar una preferencia y la correlación de un mismo ID en los cinco logs. Los comandos de la sección 10 no se ejecutaron literalmente como están escritos aquí (la corrida usó un archivo de Compose adicional y una consola de larga duración); no se probó el montaje con una GPU en la guía completa ni los pasos que quedan marcados como no verificados. Evidencia: [spike-embeddings.md](evidencias/2026-12-12-stage-ii-recommendations-cache/spike-embeddings.md), [7.1-7.2-compose.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md) y [7.4-smoke.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md). La calidad semántica se midió solo con datos sintéticos (24 eventos, 3 perfiles y pocas preferencias): demuestra que el modelo y el servicio funcionan juntos, no la calidad con datos reales.
 
 La guía de H5 en bash (con su guion de microservicios) está en el PR #116 y no forma parte de esta rama; esta guía no depende de ella y escribe el levantamiento completo.
 
@@ -150,7 +150,7 @@ reindex: the embedding provider is disabled; nothing to embed
 exit=1
 ```
 
-Con un modelo (sección 10) imprime una línea `reindex: events seen: N, already stored: M, embedded: K, failed: 0`, y una segunda corrida no embebe nada.
+Con un modelo (sección 10) imprime una línea `reindex: events seen: N, already stored: M, embedded: K, failed: 0`, y una segunda corrida no embebe nada. Observado con el modelo real: `reindex: events seen: 24, already stored: 0, embedded: 24, failed: 0` y luego `reindex: events seen: 24, already stored: 24, embedded: 0, failed: 0`, con código de salida 0.
 
 ## 6. Preparar la demo: sesiones y atajos
 
@@ -342,7 +342,7 @@ strategy=hybrid degraded=True semantic=disabled
 
 - El guardado responde 200 con `Cache-Control: no-store`.
 - La primera lista después de guardar es `MISS` y aparece un motivo nuevo, `matches_preferences` (el evento de jazz sube por la preferencia).
-- La segunda es **`MISS` otra vez, con el mismo `ETag`**: sin modelo la lista es degradada y no se guarda. **Con un modelo sano (sección 10) esta segunda consulta debería ser `HIT`; aquí no se pudo observar.**
+- La segunda es **`MISS` otra vez, con el mismo `ETag`**: sin modelo la lista es degradada y no se guarda. **Con un modelo sano (sección 10) esta segunda consulta es `HIT`**: se observó el 2026-12-13 (`MISS` tras guardar, `HIT` en la siguiente) y está en [7.4-smoke.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md).
 
 ### 7.4 304 con If-None-Match
 
@@ -578,20 +578,31 @@ PASS: everything stopped was restarted and is healthy
 PASS: all 26 Stage II fault-injection checks
 ```
 
-## 10. Opcional: modelo semántico con Ollama (NO verificado en esta rama)
+## 10. Opcional: modelo semántico con Ollama (verificado el 2026-12-13, con una salvedad)
 
-Esta sección **no se ejecutó**: el spike de la tarea 2.1 (qué modelo, con qué volumen) espera la aprobación de quien usa el volumen `ollama`, y no se levantó ningún contenedor de Ollama. Solo se verificó que los archivos Compose se resuelven (`docker compose config`). No se afirma ningún resultado semántico, ni el `HIT` de la caché, ni el contenido de `reindex`: lo que sigue es lo que debería ocurrir según el diseño.
+Esta sección se ejecutó el 2026-12-13 en la máquina del equipo con el modelo real `embeddinggemma:300m` (768 dimensiones). Se montó el volumen `ollama` **en solo lectura** y no se descargó ni se escribió nada en él. La corrida **no usó la imagen del archivo Compose tal como está**: ver el paso 1. Lo que se midió y se vio, con las salidas reales, está en [spike-embeddings.md](evidencias/2026-12-12-stage-ii-recommendations-cache/spike-embeddings.md), [7.1-7.2-compose.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md) y [7.4-smoke.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md).
 
 Dos archivos Compose opcionales, siempre **después** de los tres de H5 y nunca en CI:
 
 - `docker-compose.h5-ollama.yml`: un contenedor `h5-ollama` (imagen `ollama/ollama:0.40.5`, CPU) y el modelo `embeddinggemma:300m`.
 - `docker-compose.h5-ollama-gpu.yml`: solo la reserva de GPU NVIDIA; se agrega además del anterior si hay GPU.
 
-El volumen de modelos es **externo**: Compose nunca lo crea ni lo borra (ni siquiera con `down -v`, que de todos modos esta guía no usa). Para reutilizar los modelos que ya están descargados en el volumen `ollama` sin escribir en él:
+El volumen de modelos es **externo**: Compose nunca lo crea ni lo borra (ni siquiera con `down -v`, que de todos modos esta guía no usa).
+
+**Paso 1: qué imagen de Ollama.** Con el volumen `ollama` de esta máquina, la imagen que fija el archivo (`ollama/ollama:0.40.5`) **no encuentra** `embeddinggemma:300m` (responde `model 'embeddinggemma:300m' not found`; en su log: `bad manifest`), así que `reindex` no puede embeber nada. La imagen `ollama/ollama:0.32.5`, local, sí lo sirve desde el mismo volumen en solo lectura. Para usarla sin tocar el repositorio se agrega un archivo de Compose descartable con solo la imagen (no contiene secretos). Si en tu máquina la imagen fijada sí encuentra el modelo (por ejemplo, con un volumen propio donde lo bajaste con esa versión), omití estas dos líneas:
+
+```sh
+printf 'services:\n  h5-ollama:\n    image: ollama/ollama:0.32.5\n' > /tmp/h5-ollama-imagen.yml
+```
+
+La decisión de fijar otra versión en el archivo del repositorio queda pendiente (no se cambió en esta rama).
+
+**Paso 2: levantar y calentar.**
 
 ```sh
 export H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro
 F=("${F[@]}" -f docker-compose.h5-ollama.yml)        # CPU
+F=("${F[@]}" -f /tmp/h5-ollama-imagen.yml)           # imagen 0.32.5 (ver el paso 1)
 F=("${F[@]}" -f docker-compose.h5-ollama-gpu.yml)    # solo si hay GPU NVIDIA
 dc config -q && echo "compose ok"
 dc up -d --wait h5-ollama h5-recommendations h5-gateway
@@ -600,18 +611,24 @@ dc exec -T h5-recommendations python -m recommendations_service.reindex
 H5_EXPECT_SEMANTIC=ok dc run --rm --no-deps h5-recommendations-smoke | tail -n 3
 ```
 
-Hay que usar el **mismo** conjunto `F` en todos los comandos posteriores, `down` incluido (con `--remove-orphans` un `h5-ollama` sobrante se elimina igual).
+Hay que usar el **mismo** conjunto `F` en todos los comandos posteriores, `down` incluido (con `--remove-orphans` un `h5-ollama` sobrante se elimina igual). En la verificación se usó CPU (el archivo de GPU solo se probó en el spike, ver más abajo). Antes del `reindex` hay que haber cargado los datos de la sección 5.1; si no, no hay eventos que embeber.
 
-Con un modelo sano:
+Observado con el modelo real (CPU):
 
-- `X-Recommendations-Cache` pasa a `MISS` y luego `HIT` en la segunda consulta (7.3), porque la lista ya no está degradada.
+- `ollama list` lista `embeddinggemma:300m` (621 MB).
+- `reindex`: `reindex: events seen: 24, already stored: 0, embedded: 24, failed: 0`; la segunda corrida: `already stored: 24, embedded: 0`. Los 24 vectores guardados tienen 768 dimensiones.
+- El smoke con `H5_EXPECT_SEMANTIC=ok` imprime `H5_RECOMMENDATIONS_SEMANTIC_MODE=ok degraded=false`, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`, `PASS: all 50 Stage II recommendation and cache checks` y termina con código 0.
+- `X-Recommendations-Cache` pasa a `MISS` y luego `HIT` en la segunda consulta (7.3), porque la lista ya no está degradada (`degraded=False semantic=ok`).
 - Tras guardar una preferencia, la primera consulta es `MISS` y la siguiente `HIT`.
-- `reindex` imprime cuántos eventos embebió, y una segunda corrida embebe cero.
+- Los eventos que coinciden con la preferencia suben: con `jazz en vivo con saxo y piano` los cinco primeros son de jazz; con `comedia y stand-up, quiero reírme`, los tres primeros son de humor. Con el modelo apagado, preferencias sin palabras en común con los eventos no mueven la lista; con el modelo encendido sí (por ejemplo `algo para disfrutar con los chicos` sube la función de títeres al segundo lugar). Para preferencias muy abstractas el efecto es modesto.
+- Los motivos son **solo orientativos** con el modelo activo: `matches_preferences` se arma con palabras compartidas (no aparece si el acierto viene solo del modelo) y `similar_to_purchase` aparece casi siempre; la lista ordenada es la fuente confiable.
 
-Qué pasa si el montaje de solo lectura falla: `ollama serve` puede querer escribir un archivo de claves bajo `~/.ollama` al arrancar. Con `ro` eso puede dejar `h5-ollama` sin pasar su chequeo de salud; como `h5-recommendations` espera a que `h5-ollama` esté sano, **también el Gateway queda sin arrancar**. Salidas, de la más simple a la más costosa:
+Medidas del spike (`embeddinggemma:300m`, una corrida por configuración, orden de magnitud): CPU, primera llamada en frío 1,7 s y 0,3 s por texto en caliente; GPU (RTX 2070), 0,3 s por texto en caliente pero **26 s en frío**, más que el tiempo límite de 3 s del adaptador: la primera consulta a un Ollama de GPU recién arrancado puede salir degradada. Por eso conviene correr `reindex` primero (sección 5.2). El modelo `embeddinggemma-2:270m` no se pudo usar en esta máquina (necesita un runtime que las imágenes de Linux no traen, y tiene 512 dimensiones, no 768).
+
+Qué pasa si el montaje de solo lectura falla: `ollama serve` puede querer escribir un archivo de claves bajo `~/.ollama` al arrancar. Con `ro` eso puede dejar `h5-ollama` sin pasar su chequeo de salud; como `h5-recommendations` espera a que `h5-ollama` esté sano, **también el Gateway queda sin arrancar**. En la verificación el montaje de solo lectura **funcionó** (la única escritura rechazada fue un archivo de caché, que Ollama registró como advertencia), y el problema real fue la versión de la imagen (paso 1). Si algo de esto falla, las salidas, de la más simple a la más costosa:
 
 1. Quitar el archivo `docker-compose.h5-ollama.yml` de `F` y volver a levantar: vuelve el modo sin modelo (`EMBEDDING_PROVIDER=disabled`).
-2. Crear un volumen propio `h5-ollama-models` (`docker volume create h5-ollama-models`), no definir `H5_OLLAMA_VOLUME` ni `H5_OLLAMA_MOUNT_MODE`, y bajar el modelo dentro con `dc exec -T h5-ollama ollama pull embeddinggemma:300m` (hace falta red). Comprobar antes el espacio en disco.
+2. Crear un volumen propio `h5-ollama-models` (`docker volume create h5-ollama-models`), no definir `H5_OLLAMA_VOLUME` ni `H5_OLLAMA_MOUNT_MODE`, y bajar el modelo dentro con `dc exec -T h5-ollama ollama pull embeddinggemma:300m` (hace falta red; no se probó). Comprobar antes el espacio en disco.
 3. Copiar el contenido del volumen `ollama` al volumen propio con un contenedor descartable que monte `ollama` en solo lectura. No está probado y duplica el tamaño de los modelos en disco.
 
 ## 11. Apagar (equivalente al paso 6 de H5)
