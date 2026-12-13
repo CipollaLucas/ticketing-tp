@@ -65,7 +65,7 @@ recommendations_service/
   application/rate_limit.py   ChatRateLimiter: fixed window over CachePort.increment, in-process fallback.
   application/recommend.py    + RecommendForCustomer.retrieve_page(customer_id, query, exclude, request_id, k)
   application/ports.py   + CachePort.increment(key, ttl_seconds) -> int
-  adapters/redis_cache.py     + increment: INCR + EXPIRE in one MULTI, CacheUnavailable on any failure
+  adapters/redis_cache.py     + increment: INCR + PEXPIRE in one MULTI, CacheUnavailable on any failure
   adapters/null_cache.py      + increment: raises CacheUnavailable (so the in-process counter applies)
   adapters/chat_ollama.py     OllamaChat (native POST {base}/api/chat, stream true) and DisabledChat
   adapters/chat_openai_compat.py   OpenAiCompatChat (POST {base}/chat/completions, stream true)
@@ -357,7 +357,7 @@ Everything above the 200 rows is decided **before** the response starts. A strea
 - U29 measured three concurrent turns at 1.7, 3.1 and 4.9 s, because Ollama serializes them.
 
 **Per-customer rate limit (Redis, fixed window).** At most `CHAT_RATE_LIMIT = 20` messages per customer per `CHAT_RATE_WINDOW_SECONDS = 600`.
-- The key is `rec:v1:chat:rate:{customer_id}:{window_index}`, where `window_index = floor(now / window)`. The new `CachePort.increment(key, ttl)` runs `INCR` and `EXPIRE` in one `MULTI`, with a TTL equal to the seconds left in the window plus 1. This key joins the key table of `stage-ii-recommendations-cache` design D9; it is the only chat key in Redis.
+- The key is `rec:v1:chat:rate:{customer_id}:{window_index}`, where `window_index = floor(now / window)`. The new `CachePort.increment(key, ttl_ms)` runs `INCR` and `PEXPIRE` in one `MULTI`, with a TTL equal to the milliseconds left in the window, rounded down, at least 1, computed from the service clock. The counter therefore ends with its window to the millisecond: a whole-second TTL either outlives the window or, rounded down, lets a fresh counter start inside the same window. This key joins the key table of `stage-ii-recommendations-cache` design D9; it is the only chat key in Redis.
 - A count above the limit gets 429 with `Retry-After` set to the seconds left (at least 1), checked after authentication and before retrieval. Requests rejected earlier (404, 401, 403, 422) are not counted. A 429 is counted, which does not matter in a fixed window.
 - The key holds the customer id, as the existing `list_key(customer_id)` already does, and no message text.
 
@@ -635,4 +635,12 @@ The domain and both adapters deviate from the text above in these ways; none con
 - The whole-turn deadline is enforced by a watchdog that shuts the socket down, so a silent provider cannot overrun it.
 - The generator must be consumed in a single thread.
 
-Code comments written while the chat was part of `stage-ii-recommendations-cache` cite "design D14"; they mean this document as a whole.
+The retrieval page, the limiter and the JSON route deviate in these ways; none contradicts the specs:
+- The query rule's vocabulary holds the tokens of every upcoming published event, not only the ranking candidates, so a word of an event already shown or bought still counts as a catalog word.
+- The page tells "no encontré" (`no_events`) from "no tengo más" (`no_more`) by whether any event was excluded as already shown; a catalog left with purchases only is `no_events`.
+- The rate-limit counter's TTL is in milliseconds (D10).
+- The route reads the body in a dependency, so the order is 404, 401, then 422, as D9 lists it; the OpenAPI document keeps the body schema.
+- The request deadline of the recommendations endpoints covers only the steps before the model; the model has its own deadline, `CHAT_TIMEOUT_SECONDS` from the start of the turn.
+- The log line's outcome also takes `fixed` (a fixed answer without the model), `refused` (401, 403, 503, or the catalog unavailable) and `cancelled` (the turn closed before `done`), and it adds `model_ms`. It still holds no text.
+- `history` is sent oldest first; the query rule reads its last item as the latest earlier message.
+- With `WEB_CONCURRENCY` above 1 the service warns at start, because the in-process fallback counter multiplies the limit by the number of workers while Redis is down.

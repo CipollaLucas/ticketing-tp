@@ -61,7 +61,7 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - the captured body has `stream`, `reasoning_effort`, `max_tokens` and the schema with the page's references, and no `response_format` when `CHAT_JSON_SCHEMA` is off;
   - the `Authorization` header is absent without a key, and with a known key no log record, exception message or response contains it, even when the fake provider echoes it in a 401 body.
   Done: commit `32f768e`, plus the shared deadline fix of 2.2. Verified only against a fake HTTP server; a paid provider is not exercised (no key), and the local run against Ollama's `/v1` endpoint is task 5.2. Results as in 2.1.
-- [ ] 2.4 Retrieval page and query rule:
+- [x] 2.4 Retrieval page and query rule:
   - `RecommendForCustomer.retrieve_page(customer_id, query, exclude, request_id, k)`: the ranking pipeline of `stage-ii-recommendations-cache` design D4 with a query-only profile, excluding purchased and shown events, returning the page and the remaining count;
   - `chat_query(message, history, vocabulary)` in `domain/chat.py` (decision 3, option (d)): the message alone when it shares a token with the catalog vocabulary of the lexical model, otherwise the latest earlier message followed by the message.
 
@@ -73,7 +73,9 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - the catalog unavailable without a copy is `unavailable`, and the provider down still retrieves;
   - no cache key derived from the query is written, and the embedding request holds no customer identity;
   - the query rule on the scenarios "Topic change", "Reference-only message", "Asking for more in words" and "Reference that contains a catalog word".
-- [ ] 2.5 Rate limiter: `CachePort.increment(key, ttl)` in `RedisCache` (`INCR` and `EXPIRE` in one `MULTI`, `CacheUnavailable` on failure), in `NullCache` (always unavailable) and in the test fakes; `application/rate_limit.py` with the fixed window, `Retry-After`, and the in-process fallback. Verify with unit tests on a fake clock:
+
+  Done: commit `6f2217f`. Results with 2.6.
+- [x] 2.5 Rate limiter: `CachePort.increment(key, ttl_ms)` in `RedisCache` (`INCR` and `PEXPIRE` in one `MULTI`, `CacheUnavailable` on failure), in `NullCache` (always unavailable) and in the test fakes; `application/rate_limit.py` with the fixed window, `Retry-After`, and the in-process fallback. Verify with unit tests on a fake clock:
   - the 21st message in a window is refused with the right `Retry-After`;
   - the next window accepts;
   - the limit is per customer;
@@ -81,7 +83,9 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - the key holds the customer id and window index but no text, and its TTL ends with the window.
 
   Run against the real Redis of the test stack as the other Redis tests do.
-- [ ] 2.6 Use case `application/chat.py` (`AnswerChat`, yielding `token`, `replace` and `done` events) and the JSON mode of `POST /api/v1/me/chat` in `http.py`:
+
+  Done: commits `d945451`, `ac33aa3`. The task review found that the counter, with a whole-second TTL rounded down, could expire up to 1 s before its window ended, so a late burst got 20 more messages in the same window; reproduced on the fake cache and on a real Redis. `ac33aa3` moves the TTL to milliseconds (`PEXPIRE`), with a regression test on the fake cache and on a real Redis (20 messages early, a burst at the end of the window, the 21st refused); a scoped re-review confirmed the fix. Results: rate-limit, Redis-cache and chat route and use-case files 258 passed against a disposable Redis; whole service 1255 passed, 26 skipped (all PostgreSQL) with Redis and without PostgreSQL.
+- [x] 2.6 Use case `application/chat.py` (`AnswerChat`, yielding `token`, `replace` and `done` events) and the JSON mode of `POST /api/v1/me/chat` in `http.py`:
   - the `CHAT_ENABLED` dependency (404 before the bearer);
   - body limits (422, no echo; `shown_event_ids` at most 50 UUIDs; `history` at most 3 items of 1 to 500 characters);
   - bearer and Identity (401, 403, 503);
@@ -93,6 +97,8 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - one log line per turn without text.
 
   Verify with HTTP tests on a fake `ChatPort`, one per `event-chat` scenario that does not need the real model or the stream (those are 3.1 and 5.2), and a `caplog` check that neither the message, the history, the answer nor any reasoning is logged. Run `ruff check .`, `mypy recommendations_service tests` and `pytest -q -rs` in `services/recommendations`.
+
+  Done: commit `a6dd0d7` (and `76b684b`, which updates the chat code comments to this change's decision numbers). Task review: spec PASS for 2.4 and 2.6, FAIL for 2.5 (fixed, see 2.5); code quality PASS. Results before the 2.5 fix: whole service 1274 passed with PostgreSQL and Redis (1237 passed, 37 skipped without them); `ruff` clean; `mypy` reported no issues in 87 files; 25 mutation checks caught, among them the limiter, the release of the concurrency cap, the cited-cards rule and the last-resort guard. The scenario-to-test map is in the implementer's report; stream-mode scenarios are 3.1 and real-model scenarios 5.2.
 - [ ] 2.7 Gateway and Compose (can run beside 2.1–2.6):
   - `location = /api/v1/me/chat` with `proxy_buffering off`, `proxy_read_timeout 35s`, `client_max_body_size 16k` and no cache directive;
   - `scripts/h5_gateway_contract_check.py`: the route owner, and a rule that only this location may set `proxy_buffering off` or change `proxy_read_timeout` (to at least 35 s), with tests in `scripts/test_h5_gateway_contract_check.py`;
