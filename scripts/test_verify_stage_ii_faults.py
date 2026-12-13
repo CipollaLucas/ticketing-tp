@@ -25,6 +25,43 @@ class ParseComposePsTests(unittest.TestCase):
             faults.parse_compose_ps("not json")
 
 
+class ProjectTests(unittest.TestCase):
+    GOOD = {
+        "H5_DISPOSABLE_UAT": "yes",
+        "H3_INTERNAL_TOKEN": "a" * 32,
+        "H4_SALES_TOKEN": "b" * 32,
+        "H5_SIGNALS_TOKEN": "c" * 32,
+        "H3_TEST_PASSWORD": "d" * 16,
+        "DEMO_SEED_PASSWORD": "e" * 16,
+    }
+
+    def test_defaults_to_the_local_uat_project(self):
+        self.assertEqual(faults.validate_environment(self.GOOD).project, "h5-gateway-uat")
+
+    def test_the_ci_project_is_accepted(self):
+        env = dict(self.GOOD, H5_PROJECT="h5-gateway-ci")
+        self.assertEqual(faults.validate_environment(env).project, "h5-gateway-ci")
+
+    def test_an_empty_value_means_the_default(self):
+        env = dict(self.GOOD, H5_PROJECT="")
+        self.assertEqual(faults.validate_environment(env).project, "h5-gateway-uat")
+
+    def test_any_other_project_is_refused(self):
+        for project in ("defensoria", "ticketing-tp", "h5-gateway-uat-2", "h5-gateway-"):
+            with self.assertRaises(faults.FaultError) as raised:
+                faults.validate_environment(dict(self.GOOD, H5_PROJECT=project))
+            self.assertTrue(str(raised.exception).startswith("REFUSED"))
+
+    def test_the_guard_follows_the_chosen_project(self):
+        rows = [{"Name": "h5-gateway-ci-h5-redis-1", "Service": "h5-redis"}]
+        with self.assertRaises(faults.FaultError):
+            faults.container_name(rows, "h5-redis")
+        self.assertEqual(
+            faults.container_name(rows, "h5-redis", project="h5-gateway-ci"),
+            "h5-gateway-ci-h5-redis-1",
+        )
+
+
 class ContainerNameTests(unittest.TestCase):
     ROWS = [
         {"Name": "h5-gateway-uat-h5-redis-1", "Service": "h5-redis"},

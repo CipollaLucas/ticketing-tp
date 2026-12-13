@@ -22,6 +22,9 @@ was started with, plus DEMO_SEED_PASSWORD):
 
     H5_DISPOSABLE_UAT=yes python scripts/verify_stage_ii_faults.py [--seed]
 
+`H5_PROJECT` (optional) names the Compose project of the stack: `h5-gateway-uat` (default) or
+`h5-gateway-ci` (the CI job); any other value is refused.
+
 `--seed` first runs the in-container smoke (`h5-recommendations-smoke`), which seeds the demo data.
 """
 
@@ -39,7 +42,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-PROJECT = "h5-gateway-uat"
+PROJECT = "h5-gateway-uat"  # the local default; CI runs the same stack as h5-gateway-ci (H5_PROJECT)
+ALLOWED_PROJECTS = (PROJECT, "h5-gateway-ci")
 COMPOSE_FILES = (
     "docker-compose.h3-contract.yml",
     "docker-compose.h4-live.yml",
@@ -92,15 +96,18 @@ def parse_compose_ps(text: str) -> list[dict[str, Any]]:
     return rows
 
 
-def container_name(rows: Sequence[Mapping[str, Any]], service: str) -> str:
+def container_name(
+    rows: Sequence[Mapping[str, Any]], service: str, project: str | None = None
+) -> str:
     """The exact container name of a service; refuses anything outside the H5 project."""
+    project = project or PROJECT
     for row in rows:
         if row.get("Service") == service:
             name = str(row.get("Name", ""))
-            if not name.startswith(PROJECT + "-"):
-                raise FaultError(f"{service}: container {name!r} is outside project {PROJECT}")
+            if not name.startswith(project + "-"):
+                raise FaultError(f"{service}: container {name!r} is outside project {project}")
             return name
-    raise FaultError(f"{service}: no container in project {PROJECT} (is the stack up?)")
+    raise FaultError(f"{service}: no container in project {project} (is the stack up?)")
 
 
 def require_faultable(service: str) -> None:
@@ -191,6 +198,7 @@ def unavailable_signals(summary: Mapping[str, Any]) -> list[str]:
 class Config:
     password: str
     gateway: str = GATEWAY
+    project: str = PROJECT
 
 
 def validate_environment(env: Mapping[str, str]) -> Config:
@@ -202,7 +210,10 @@ def validate_environment(env: Mapping[str, str]) -> Config:
     password = env["DEMO_SEED_PASSWORD"]
     if len(password) < MIN_PASSWORD_LENGTH:
         raise FaultError(f"REFUSED: DEMO_SEED_PASSWORD must have at least {MIN_PASSWORD_LENGTH} characters")
-    return Config(password=password)
+    project = env.get("H5_PROJECT") or PROJECT
+    if project not in ALLOWED_PROJECTS:
+        raise FaultError(f"REFUSED: H5_PROJECT must be one of {', '.join(ALLOWED_PROJECTS)}")
+    return Config(password=password, project=project)
 
 
 class StopGuard:
@@ -555,6 +566,8 @@ def main(argv: Sequence[str]) -> int:
         print(str(error))
         return 2
     seed = "--seed" in argv
+    global PROJECT
+    PROJECT = config.project
     guard = StopGuard(start=docker_start, wait_healthy=wait_healthy)
     scenario = Faults(config, ledger, guard)
 
