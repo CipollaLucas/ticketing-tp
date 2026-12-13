@@ -135,7 +135,7 @@ CI en GitHub Actions comprueba backend y frontend Legacy, servicios Identity/Eve
 
 - **Etapa I:** funciones de ticketera, UI React, autenticación, eventos, inventario y compra simulada.
 - **H1–H5:** migración incremental a componentes hexagonales y tres microservicios independientes, con Gateway y aceptación de alcance académico.
-- **Etapa II (en revisión, PR pendiente):** recomendación y caché. Implementada y verificada localmente; la CI de GitHub, las revisiones y el spike con un modelo de embeddings real están pendientes. Ver [entrega de Etapa II](docs/ENTREGA-ETAPA-II.md) y la [guía de demo](docs/ETAPA-II-DEMO-GUIA.md).
+- **Etapa II (en revisión, [PR #117](https://github.com/CipollaLucas/ticketing-tp/pull/117)):** recomendación y caché. Implementada y verificada localmente y con el modelo de embeddings real; CI de GitHub en verde y revisiones de agentes de IA hechas; falta la revisión humana. El chat de eventos va en un change y un PR aparte (`stage-ii-event-chat`). Ver [entrega de Etapa II](docs/ENTREGA-ETAPA-II.md) y la [guía de demo](docs/ETAPA-II-DEMO-GUIA.md).
 - **Etapa III (pendiente):** colas, devoluciones, búsqueda avanzada y *stress tests*.
 
 El change [`h5-gateway-stage-i-cutover`](openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/tasks.md) está **archivado** desde [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), después de la aceptación de las revisiones técnica y QA ([decisión](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)). La aceptación no autoriza producción.

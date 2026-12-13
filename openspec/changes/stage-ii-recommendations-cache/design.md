@@ -300,6 +300,8 @@ The optional evaluation (`evaluate.py`) holds out the latest purchase and report
 
 ### D14. Stretch: a conversational panel, outside this spec set
 
+> **Moved (2026-12-13):** the panel is specified, designed and built in its own change, `stage-ii-event-chat` (branch `feat/stage-ii-event-chat`, separate PR). The text below is the original stretch note and is kept as history; the new change supersedes it.
+
 If every required and should-have task is done, a side panel could answer free-text requests. It would use the hybrid ranking with the query as an extra profile part, plus a `ChatPort` (`gemma4:e4b` on Ollama, or OpenAI through the same compatible adapter). The chat model would be allowed to cite only the retrieved event ids, and its output would be validated. If it failed, the panel would fall back to the plain list.
 
 Its requirements would be added to the specs through `openspec-update-change` before any code. Because event descriptions are written by owners, they would reach the prompt as delimited data, not instructions.

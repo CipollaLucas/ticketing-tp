@@ -130,11 +130,7 @@
 ## 10. Optional extensions (could)
 
 - [x] 10.1 Write `services/recommendations/evaluate.py`: hold out each persona's latest purchase and report hit-rate@5 for popularity, lexical plus popularity, and hybrid. Verify that the output is saved to the evidence folder with the synthetic-data caveat. Evidence: [10.1-evaluation.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/10.1-evaluation.md). Caveat: the data and the tastes are synthetic and written by the same author as the rules, so the numbers check that the pipeline recovers those rules and are not recommendation quality; the 3 personas alone are anecdotal, so the script also holds out the latest purchase of 200 simulated customers.
-- [ ] 10.2 Conversational side panel (design D14):
-  - first add its requirements to this change's specs with `openspec-update-change`, after the user approves them;
-  - then implement a `ChatPort` with `gemma4:e4b` that may cite only retrieved event ids and has a validated fallback.
-
-  Verify with its own spec scenarios and a local run.
+- 10.2 Conversational side panel (design D14): moved out of this change on 2026-12-13 to its own OpenSpec change, `stage-ii-event-chat`, on branch `feat/stage-ii-event-chat` with its own PR. Its requirements, design and tasks live there; nothing of it ships in this change. See `## Descoped / deferred`.
 
 ## 11. Hardening and review fixes (required)
 
@@ -158,9 +154,8 @@ Nothing below was dropped silently. Each item not done stays unticked above and 
 - **Done with real Ollama, with caveats:** 2.1, 7.2 and 7.4 ran on 2026-12-13 and are ticked. Caveats that stay: the quality was measured on synthetic data and a small sample (10 texts, 3 queries, 24 demo events), not on real catalogues; the GPU cold start (26 s) is above the adapter's 3 s timeout, so the first request to a cold GPU Ollama degrades (run `reindex` first); `embeddinggemma-2:270m` was attempted and is not runnable here (MLX runtime missing, 512 dimensions); and the original image pin `0.40.5` could not read this machine's shared volume, so the overlay now defaults to `0.32.5`.
 - **Known limit, not fixed:** with the semantic signal on, `similar_to_purchase` is added whenever the nearest purchase has a similarity above 0, which with dense cosines is almost always, and `matches_preferences` is built from shared words only; the ranking is sound but these two labels overstate the relation. The 10.1 evaluation measured the nearest-purchase cosines with `embeddinggemma:300m` (same-category median 0.618, other-category median 0.400, lowest 0.231) as input for a future threshold; none was applied.
 - **Known limit, qualified in the spec, not fixed:** the exclusion of already bought events covers the customer's 50 most recent purchased events (`PURCHASES_LIMIT = 50`, the purchases the service fetches from Ticketing). A customer holding tickets for more than 50 distinct events can be recommended one of their oldest. The `event-recommendations` spec says so (critic finding `S2-REC-OWNED-EVENT-BEYOND-50-PURCHASES`); fetching up to 200, Ticketing's maximum, while the profile keeps 50 is a one-line follow-up that was not taken.
-- **7.7 (green run and its link):** deferred until the branch is pushed and the PR is open. The CI jobs were only simulated locally (see the 7.7 evidence).
 - **10.1 (hit-rate@5 evaluation):** done and ticked (2026-12-13), with the synthetic-data caveat above; hybrid was measured with a throwaway Ollama container; no difference from lexical plus popularity was detected on that data (differences larger than about 5 points are unlikely), and the weight-sensitivity differences were not tested for significance.
-- **10.2 (conversational side panel):** could tier, not started. The required and should groups took the available time.
+- **10.2 (conversational side panel):** moved to its own change `stage-ii-event-chat` (branch `feat/stage-ii-event-chat`, separate PR, after this one), so that this change can be reviewed, archived and merged as it is. The chat reuses this change's ranking and specs; it is not part of this change.
 
 ## Workflow follow-up
 
