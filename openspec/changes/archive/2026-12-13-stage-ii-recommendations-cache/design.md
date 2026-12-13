@@ -80,7 +80,7 @@ There is no migration; the existing indexes cover these queries at this scale.
 
 ### D4. Hybrid content-based ranking: three rankings, weighted RRF, then MMR
 
-See [ADR-0016](../../../docs/ADR-0016-hybrid-recommender.md) for the recorded decision (D4–D6).
+See [ADR-0016](../../../../docs/ADR-0016-hybrid-recommender.md) for the recorded decision (D4–D6).
 
 ```mermaid
 flowchart LR
@@ -185,7 +185,7 @@ The table is `event_embeddings(event_id, model, content_sha256, dims, embedding 
 
 ### D7. Caching policy by type of data (ADR-0015)
 
-See [ADR-0015](../../../docs/ADR-0015-caching-strategy.md) for the recorded decision (D7–D9).
+See [ADR-0015](../../../../docs/ADR-0015-caching-strategy.md) for the recorded decision (D7–D9).
 
 | Data | Browser | Gateway (CDN role) | Redis (Recommendations) | Invalidation |
 |---|---|---|---|---|
@@ -299,6 +299,8 @@ The seed goes through the Gateway only, as a user would, so the demo and the smo
 The optional evaluation (`evaluate.py`) holds out the latest purchase and reports hit-rate@5 for popularity only, lexical plus popularity, and hybrid, with the service's own ranking code. Besides the named personas it builds a simulated population (200 customers by default, seeded) because the personas alone are anecdotal: three trials, since the cold-start persona has no purchase to hold out. For that population it adds percentile-bootstrap intervals (also for the paired differences between strategies), a weight-sensitivity table (the RRF weights changed only inside the report) and a descriptive summary of the nearest-purchase dense similarity. With synthetic data it validates the pipeline, not real-world quality, and the evidence says so.
 
 ### D14. Stretch: a conversational panel, outside this spec set
+
+> **Moved (2026-12-13):** the panel is specified, designed and built in its own change, `stage-ii-event-chat` (branch `feat/stage-ii-event-chat`, separate PR). The text below is the original stretch note and is kept as history; the new change supersedes it.
 
 If every required and should-have task is done, a side panel could answer free-text requests. It would use the hybrid ranking with the query as an extra profile part, plus a `ChatPort` (`gemma4:e4b` on Ollama, or OpenAI through the same compatible adapter). The chat model would be allowed to cite only the retrieved event ids, and its output would be validated. If it failed, the panel would fall back to the plain list.
 

@@ -1,6 +1,6 @@
 # ADR-0015 — Caching strategy by type of data
 
-Status: Proposed — implemented in this change; acceptance pending PR review and CI (2026-12-13; proposed 2026-12-12). Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D7–D9); implemented in that change. The status becomes Accepted in the archive commit, after the pull request is approved and CI is green. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0013](ADR-0013-events-ticketing-sale-gate.md). No production cutover (still NO-GO).
+Status: Accepted (2026-12-13; proposed 2026-12-12). Implemented and merged in [PR #117](https://github.com/CipollaLucas/ticketing-tp/pull/117) (`1dcc948`), with CI green on its head `b9183de`; accepted when the change was archived. Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D7–D9); implemented in that change. The status becomes Accepted in the archive commit, after the pull request is approved and CI is green. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0013](ADR-0013-events-ticketing-sale-gate.md). No production cutover (still NO-GO).
 
 ## Context
 
@@ -120,4 +120,4 @@ Legacy is untouched.
 
 ## Verification
 
-Each row of the policy table maps to a scenario in the `caching-policy` spec of the change (`openspec/changes/stage-ii-recommendations-cache/specs/caching-policy/spec.md`). Results are recorded in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/`.
+Each row of the policy table maps to a scenario in the `caching-policy` spec (main spec `openspec/specs/caching-policy/spec.md`; delta in the archived change, `openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/specs/caching-policy/spec.md`). Results are recorded in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/`.

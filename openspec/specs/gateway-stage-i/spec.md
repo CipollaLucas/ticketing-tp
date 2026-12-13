@@ -7,7 +7,7 @@ Exposes the Stage I public API through one gateway entrypoint that routes each r
 ## Requirements
 
 ### Requirement: Browser-facing API routes have a single service owner
-The system SHALL provide one opt-in public /api/v1 entrypoint routing to Identity, Events and Ticketing without routing any Identity-authenticated request to Legacy.
+The system SHALL provide one opt-in public /api/v1 entrypoint routing to Identity, Events, Ticketing and Recommendations without routing any Identity-authenticated request to Legacy.
 
 #### Scenario: Valid public route
 - **WHEN** a browser calls a documented Stage I public route via the Gateway
@@ -16,6 +16,15 @@ The system SHALL provide one opt-in public /api/v1 entrypoint routing to Identit
 #### Scenario: Unsupported or internal route
 - **WHEN** a browser requests an unsupported path or an internal service endpoint
 - **THEN** the Gateway rejects it without forwarding it to Legacy or exposing internal credentials.
+
+#### Scenario: Recommendation and preference routes
+- **GIVEN** the isolated Gateway UAT with Recommendations running
+- **WHEN** a browser calls `/api/v1/me/recommendations` or `/api/v1/me/preferences` through the Gateway
+- **THEN** Recommendations handles the request, and neither Legacy nor another service receives it.
+
+#### Scenario: Private purchase signals
+- **WHEN** a browser requests Ticketing's private purchase-signal routes through the Gateway
+- **THEN** the Gateway answers 404 without forwarding the request.
 
 ### Requirement: Independent deployment is demonstrable
 The system SHALL run independent backend processes with distinct PostgreSQL persistence and migrations.
@@ -50,6 +59,11 @@ Each handled request SHALL be observable with method, route, status, monotonic d
 - **GIVEN** a customer purchase made through the Gateway
 - **WHEN** Ticketing verifies the buyer with Identity and the event with Events
 - **THEN** the Gateway, Identity, Events and Ticketing logs each record the purchase's correlation identifier with a duration.
+
+#### Scenario: Recommendation correlated across every hop
+- **GIVEN** a customer's recommendation request made through the Gateway while the distributed cache is empty
+- **WHEN** Recommendations verifies the customer with Identity and reads Events and Ticketing
+- **THEN** the Gateway, Recommendations, Identity, Events and Ticketing logs each record the request's correlation identifier with a duration.
 
 ### Requirement: Cutover is reversible and explicitly authorized
 The system SHALL keep full Gateway/cutover disabled by default.
