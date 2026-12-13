@@ -4,21 +4,7 @@
 - **Priority:** groups are marked by tier, *required*, *should* or *could*. The PR is due on 2026-12-14. A *should* or *could* group starts only after every *required* group is done.
 - **Tests first:** each code task is test-driven. Write the failing test, make it pass, then refactor.
 - **Ticking:** a task is ticked only after its verification has actually run, with a link to its evidence in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/` (the evidence folder below).
-- **Unfinished work:** anything not done moves to `## 11. Hardening and review fixes (required)
-
-Work done after the first implementation, from a hardening pass and from the two AI-agent reviews of the PR (`critic`, `qa`, on `4182dd3`) and the task reviews of 10.1 and the hardening. Each item has its evidence; the review record is [docs/evidencias/2026-12-13-stage-ii-agent-review/README.md](../../../docs/evidencias/2026-12-13-stage-ii-agent-review/README.md).
-
-- [x] 11.1 Embedding warm-up at start, `/ready`, a 4 s request deadline (with a 1 s reserve for the catalog call) and the Gateway route table. Evidence: [11-hardening.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/11-hardening.md).
-- [x] 11.2 The two cached Gateway locations answer a cache HIT with the CURRENT request's `X-Request-ID` (`proxy_hide_header` plus `add_header ... $request_id always`); the contract check enforces it and an isolated nginx probe records HIT and MISS against the access log (critic `S2-GW-CACHE-HIT-STALE-REQUEST-ID`). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
-- [x] 11.3 Identity sends `Cache-Control: no-store` on every `/api/v1` response, errors included (QA F-QA-01). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
-- [x] 11.4 `reindex` has its own embedding timeout, `EMBEDDING_REINDEX_TIMEOUT_SECONDS` (default 60), so a loaded CPU does not time out every batch; the per-request timeout is unchanged (QA F-QA-04). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
-- [x] 11.5 The `event-recommendations` spec says that the exclusion of bought events covers the 50 most recent purchases (`PURCHASES_LIMIT`), with a scenario, in design D4, in the deferred list below and in the delivery documents (critic `S2-REC-OWNED-EVENT-BEYOND-50-PURCHASES`; code unchanged). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
-- [x] 11.6 A test shows that another embedding model id is a list-cache MISS, checked by removing the model from the fingerprint (critic `S2-REC-FINGERPRINT-MODEL-UNTESTED`). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
-- [x] 11.7 Frontend fixes: the recommendations section no longer overflows at narrow widths (QA F-QA-02) and a preferences load failure is no longer shown as a failed save (QA F-QA-03). Evidence: [12-qa-frontend-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/12-qa-frontend-fixes.md).
-
-The QA latency figures with the real model were taken while another process was loading the CPU (the QA agent said so); read them as a worst case, not as the service's speed.
-
-## Descoped / deferred` with its reason.
+- **Unfinished work:** anything not done moves to `## Descoped / deferred` with its reason.
 - **Disk:** run `df -h /home` before any image build.
 
 ## 1. Decision records and service scaffolding (required)
@@ -149,6 +135,20 @@ The QA latency figures with the real model were taken while another process was 
   - then implement a `ChatPort` with `gemma4:e4b` that may cite only retrieved event ids and has a validated fallback.
 
   Verify with its own spec scenarios and a local run.
+
+## 11. Hardening and review fixes (required)
+
+Work done after the first implementation, from a hardening pass and from the two AI-agent reviews of the PR (`critic`, `qa`, on `4182dd3`) and the task reviews of 10.1 and the hardening. Each item has its evidence; the review record is [docs/evidencias/2026-12-13-stage-ii-agent-review/README.md](../../../docs/evidencias/2026-12-13-stage-ii-agent-review/README.md).
+
+- [x] 11.1 Embedding warm-up at start, `/ready`, a 4 s request deadline (with a 1 s reserve for the catalog call) and the Gateway route table. Evidence: [11-hardening.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/11-hardening.md).
+- [x] 11.2 The two cached Gateway locations answer a cache HIT with the CURRENT request's `X-Request-ID` (`proxy_hide_header` plus `add_header ... $request_id always`); the contract check enforces it and an isolated nginx probe records HIT and MISS against the access log (critic `S2-GW-CACHE-HIT-STALE-REQUEST-ID`). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.3 Identity sends `Cache-Control: no-store` on every `/api/v1` response, errors included (QA F-QA-01). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.4 `reindex` has its own embedding timeout, `EMBEDDING_REINDEX_TIMEOUT_SECONDS` (default 60), so a loaded CPU does not time out every batch; the per-request timeout is unchanged (QA F-QA-04). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.5 The `event-recommendations` spec says that the exclusion of bought events covers the 50 most recent purchases (`PURCHASES_LIMIT`), with a scenario, in design D4, in the deferred list below and in the delivery documents (critic `S2-REC-OWNED-EVENT-BEYOND-50-PURCHASES`; code unchanged). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.6 A test shows that another embedding model id is a list-cache MISS, checked by removing the model from the fingerprint (critic `S2-REC-FINGERPRINT-MODEL-UNTESTED`). Evidence: [13-review-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md).
+- [x] 11.7 Frontend fixes: the recommendations section no longer overflows at narrow widths (QA F-QA-02) and a preferences load failure is no longer shown as a failed save (QA F-QA-03). Evidence: [12-qa-frontend-fixes.md](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/12-qa-frontend-fixes.md).
+
+The QA latency figures with the real model were taken while another process was loading the CPU (the QA agent said so); read them as a worst case, not as the service's speed.
 
 ## Descoped / deferred
 
