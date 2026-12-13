@@ -458,6 +458,104 @@ def test_the_gate_is_a_constant_of_eight_words():
     assert STREAM_GATE_WORDS == 8
 
 
+# --------------------------------------------------------------------------- what is left to send
+
+# Rule 4 of prompt v3 asks for one sentence on an off-topic question: answers this short are real.
+SHORT_ANSWER = "No hay eventos de teatro."  # 5 words: below the gate
+RULE_4_ANSWER = "Solo puedo ayudarte a encontrar eventos de la ticketera."  # 9 words
+
+
+def in_pieces(raw: str, size: int = 3) -> list[str]:
+    return [raw[start : start + size] for start in range(0, len(raw), size)]
+
+
+# (id, chunks, refs, validates): every recorded reply plus the two short synthetic ones.
+REPLIES = [
+    ("g1", G1_CHUNKS, G1_REFS, True),
+    ("g3", G3_CHUNKS, G3_REFS, True),
+    ("short", in_pieces(reply(SHORT_ANSWER)), ("E1",), True),
+    ("rule4", in_pieces(reply(RULE_4_ANSWER)), ("E1",), True),
+    ("u3_english", U3_ENGLISH_CHUNKS, U3_ENGLISH_REFS, False),
+    ("u3_mixed", U3_MIXED_CHUNKS, U3_MIXED_REFS, False),
+    ("link", LINK_CHUNKS, LINK_REFS, False),
+    ("cut", CUT_CHUNKS, CUT_REFS, False),
+    ("mangled", in_pieces(MANGLED_CONTENT), MANGLED_REFS, False),
+]
+
+
+def streamed_and_checked(chunks: list[str], refs: tuple[str, ...]):
+    _, guard, _, _ = run_stream(chunks)
+    return guard, validate_reply("".join(chunks), refs)
+
+
+def test_a_short_valid_answer_is_left_whole_to_send_after_the_final_validation():
+    guard, check = streamed_and_checked(in_pieces(reply(SHORT_ANSWER)), ("E1",))
+
+    assert check.ok and check.answer == SHORT_ANSWER
+    assert guard.shown == ""  # the guard released none of it
+    assert guard.unsent(check.answer) == SHORT_ANSWER  # so the caller sends it as one token
+
+
+@pytest.mark.parametrize(
+    ("chunks", "refs"),
+    [
+        (G1_CHUNKS, G1_REFS),
+        (G3_CHUNKS, G3_REFS),
+        (in_pieces(reply(RULE_4_ANSWER)), ("E1",)),
+    ],
+    ids=["g1", "g3", "rule4"],
+)
+def test_an_answer_the_guard_released_whole_leaves_nothing_to_send(chunks, refs):
+    guard, check = streamed_and_checked(chunks, refs)
+
+    assert check.ok
+    assert guard.shown == check.answer
+    assert guard.unsent(check.answer) == ""
+
+
+@pytest.mark.parametrize(
+    ("chunks", "refs", "validates"),
+    [case[1:] for case in REPLIES],
+    ids=[case[0] for case in REPLIES],
+)
+def test_the_shown_text_starts_every_validated_answer_and_the_rest_completes_it(
+    chunks, refs, validates
+):
+    guard, check = streamed_and_checked(chunks, refs)
+
+    assert check.ok is validates
+    if check.ok:
+        assert check.answer.startswith(guard.shown)
+        assert guard.shown + guard.unsent(check.answer) == check.answer
+
+
+def test_a_shown_text_that_does_not_start_the_answer_leaves_nothing_to_send():
+    guard = StreamGuard()
+    guard.feed(RULE_4_ANSWER)
+    guard.finish()
+
+    # The text shown is not the text checked, so the caller replaces it instead.
+    assert guard.unsent("Solo puedo ayudarte con eventos.") is None
+    assert guard.unsent(SHORT_ANSWER) is None
+
+
+def test_after_a_stop_nothing_is_left_to_send():
+    _, guard, _, stopped_at = run_stream(LINK_CHUNKS)
+
+    assert stopped_at is not None and guard.violation == "link"
+    assert guard.unsent(guard.shown) is None
+    assert guard.unsent(guard.shown + "Y más texto.") is None
+
+
+def test_asking_what_is_left_changes_nothing():
+    guard = StreamGuard()
+    guard.feed(SHORT_ANSWER)
+    guard.finish()
+
+    assert guard.unsent(SHORT_ANSWER) == guard.unsent(SHORT_ANSWER) == SHORT_ANSWER
+    assert guard.shown == "" and guard.violation is None
+
+
 # --------------------------------------------------------------------------- final validation
 
 

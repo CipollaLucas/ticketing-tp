@@ -440,8 +440,9 @@ class StreamGuard:
 
     On a stop `violation` is set and nothing more is ever released. `finish()` is called when the
     answer string closed: it checks the whole answer and releases the held tail. An answer shorter
-    than the gate is never released here: the caller sends it after the final validation, so no
-    unchecked short text is shown either. `shown` is everything released.
+    than the gate is never released here, so no unchecked short text is shown: once
+    `validate_reply` passed, the caller sends `unsent(check.answer)`, when not empty, as one last
+    `token` before `done`. `shown` is everything released.
     """
 
     def __init__(self) -> None:
@@ -465,6 +466,18 @@ class StreamGuard:
             return ""
         self._finished = True
         return self._release(self._received)
+
+    def unsent(self, validated_answer: str) -> str | None:
+        """The part of an answer that passed `validate_reply` that was not shown yet.
+
+        It is the whole answer when it was shorter than the gate, and "" when `finish()` released
+        it all. `None` when the guard stopped the stream, or when `shown` does not start the
+        validated answer: the text shown is then not the text checked, and the caller treats the
+        reply as invalid and replaces what was shown with the fallback. Changes nothing.
+        """
+        if self.violation is not None or not validated_answer.startswith(self._shown):
+            return None
+        return validated_answer[len(self._shown) :]
 
     def _release(self, complete: str) -> str:
         violation = _hard_violation(self._received)
