@@ -31,13 +31,27 @@ response is complete (every signal ok) and a HIT was observed, so the run with a
 without proving the cache hit. In a degraded mode the invalidation checks (a purchase, a preference
 save) only see a MISS that any implementation would give; they are labeled as such and are not proof.
 
-Chat (`stage-ii-event-chat` task 2.8, provider `disabled`). The fresh customer, after its purchase,
-asks for the event it bought by name, so a missing exclusion would show. The smoke covers 401 without a
-bearer, 403 for an owner, 422 for 501 characters, 51 shown ids and 4 history items (nothing echoed),
-the 200 `disabled` fallback with `has_more`, a next page that repeats none of the shown events, events
-that are in the catalog and not purchased, `no-store` and no Gateway `HIT` on two identical messages,
-and 429 with `Retry-After` once a second fresh customer passes `H5_CHAT_RATE_LIMIT` (it must equal the
-service's `CHAT_RATE_LIMIT`; the preview overlay passes the same variable to both, and CI lowers it).
+Chat (`stage-ii-event-chat` task 2.8). `H5_EXPECT_CHAT` says which provider the stack runs:
+`disabled` (the preview overlay's default, CI) or `model` (the default of `docker-compose.h5-ollama.yml`);
+an explicit value from the shell wins over either. The fresh customer, after its purchase, asks for the
+event it bought by name, so a missing exclusion would show. Both modes cover 401 without a bearer, 403
+for an owner, 422 for 501 characters, 51 shown ids and 4 history items (nothing echoed), 200s with
+`no-store` and no Gateway `HIT` on two identical messages, at most 3 events per reply, all in the catalog
+and none purchased, a next page that repeats none of the shown events, and 429 with `Retry-After` once a
+second fresh customer passes `H5_CHAT_RATE_LIMIT` within one window of `H5_CHAT_RATE_WINDOW_SECONDS`
+(both must equal the service's `CHAT_RATE_LIMIT` and `CHAT_RATE_WINDOW_SECONDS`: the preview overlay
+passes the same variables to both, and CI lowers the limit). Only the first reply's check depends on
+the mode: `disabled` expects the `disabled` fallback with `has_more`; `model` expects a model answer
+(`degraded: false`) or a model fallback (`busy`, `unavailable`, `timeout`, `invalid_output`). In `model`
+mode a reply may cite no event, and the next-page check is then reported as not observable.
+
+A real turn costs up to `CHAT_TIMEOUT_SECONDS`, so the smoke sends as few as the checks allow: the first,
+the repeated and the next-page message. The limited customer's messages show every upcoming event of the
+catalog (when they fit in the 50 `shown_event_ids`), so the service answers each with the fixed "no
+tengo más" text and never calls the model; the limiter counts them all the same, before retrieval. If the
+window changes between the first and the last limited message, the limit check is repeated once with a
+fresh customer.
+
 Every chat message of the run carries one random marker. `H5_CHAT_MARKER=<marker>` and
 `H5_CHAT_TRACE_ID=<32 hex>` are printed so that `scripts/verify_h5_correlation.py` can find the chat
 request in the Gateway, Recommendations, Identity and Ticketing logs and prove no log holds the text.
@@ -83,8 +97,15 @@ DEFAULT_CHAT_RATE_LIMIT = 20
 # The chat checks send three counted messages as one customer before the limit check.
 MIN_CHAT_RATE_LIMIT = 3
 MAX_CHAT_RATE_LIMIT = 100
-CHAT_WINDOW_SECONDS = 600  # the service's CHAT_RATE_WINDOW_SECONDS, unchanged by the overlay
+# The service's CHAT_RATE_WINDOW_SECONDS. At least a minute, so the limit check fits in one window.
+DEFAULT_CHAT_WINDOW_SECONDS = 600
+MIN_CHAT_WINDOW_SECONDS = 60
+MAX_CHAT_WINDOW_SECONDS = 86_400
 CHAT_MARKER = re.compile(r"chatmark[0-9a-f]{24}\Z")
+# The provider the stack runs: the preview overlay passes disabled, docker-compose.h5-ollama.yml model.
+EXPECT_CHAT_VALUES = ("disabled", "model")
+# The reasons a model turn may fall back with (design D9); `disabled` comes only from no model.
+MODEL_FALLBACK_REASONS = ("busy", "unavailable", "timeout", "invalid_output")
 
 
 class SmokeRefused(Exception):
@@ -102,6 +123,8 @@ class Config:
     expect_semantic: str
     trace_cold_wait: int = 0
     chat_rate_limit: int = DEFAULT_CHAT_RATE_LIMIT
+    expect_chat: str = "disabled"
+    chat_window_seconds: int = DEFAULT_CHAT_WINDOW_SECONDS
 
 
 def validate_environment(env: Mapping[str, str]) -> Config:
@@ -134,7 +157,31 @@ def validate_environment(env: Mapping[str, str]) -> Config:
             f"REFUSED: H5_CHAT_RATE_LIMIT must be {MIN_CHAT_RATE_LIMIT} to {MAX_CHAT_RATE_LIMIT}"
             " (the service's CHAT_RATE_LIMIT)"
         )
-    return Config(password, admin_password, expect, int(wait_text), int(limit_text))
+    window_text = env.get("H5_CHAT_RATE_WINDOW_SECONDS", "") or str(DEFAULT_CHAT_WINDOW_SECONDS)
+    if (
+        not window_text.isdigit()
+        or not MIN_CHAT_WINDOW_SECONDS <= int(window_text) <= MAX_CHAT_WINDOW_SECONDS
+    ):
+        raise SmokeRefused(
+            f"REFUSED: H5_CHAT_RATE_WINDOW_SECONDS must be {MIN_CHAT_WINDOW_SECONDS} to "
+            f"{MAX_CHAT_WINDOW_SECONDS} (the service's CHAT_RATE_WINDOW_SECONDS)"
+        )
+    expect_chat = env.get("H5_EXPECT_CHAT", "")
+    if expect_chat not in EXPECT_CHAT_VALUES:
+        raise SmokeRefused(
+            "REFUSED: H5_EXPECT_CHAT must be disabled or model, the chat provider of the stack "
+            "(docker-compose.h5-gateway-preview.yml passes disabled, docker-compose.h5-ollama.yml "
+            "passes model; export it to override)"
+        )
+    return Config(
+        password,
+        admin_password,
+        expect,
+        int(wait_text),
+        int(limit_text),
+        expect_chat,
+        int(window_text),
+    )
 
 
 # --- Pure helpers ------------------------------------------------------------------------------
@@ -253,10 +300,56 @@ def is_disabled_fallback(body: Mapping[str, Any]) -> bool:
     )
 
 
-def retry_after_ok(reply: httpx.Response) -> bool:
+def is_model_reply(body: Mapping[str, Any]) -> bool:
+    """A model turn's answer: `degraded: false` with no reason (grounded, or a fixed answer), or a
+    fallback with a model reason; a non-empty answer and at most 3 events either way."""
+    events = body.get("events")
+    if not isinstance(events, list) or len(events) > MAX_CHAT_CARDS:
+        return False
+    if not isinstance(body.get("answer"), str) or not body["answer"]:
+        return False
+    if body.get("degraded") is False:
+        return body.get("fallback_reason") is None
+    if body.get("degraded") is True:
+        return body.get("fallback_reason") in MODEL_FALLBACK_REASONS
+    return False
+
+
+def chat_reply_ok(body: Mapping[str, Any], expect_chat: str) -> bool:
+    """The first reply's check, the only one that depends on the provider."""
+    return is_disabled_fallback(body) if expect_chat == "disabled" else is_model_reply(body)
+
+
+def reply_outcome(body: Mapping[str, Any]) -> str:
+    if body.get("degraded") is True:
+        return f"a fallback ({body.get('fallback_reason')})"
+    return "an answer without fallback"
+
+
+def retry_after_ok(reply: httpx.Response, window: int = DEFAULT_CHAT_WINDOW_SECONDS) -> bool:
     """`Retry-After` in whole seconds, at least 1 and within the window."""
     value = reply.headers.get("Retry-After", "")
-    return value.isdigit() and 1 <= int(value) <= CHAT_WINDOW_SECONDS
+    return value.isdigit() and 1 <= int(value) <= window
+
+
+def window_index(timestamp: float, window: int) -> int:
+    """The service's fixed window: `floor(now / window)`."""
+    return int(timestamp // window)
+
+
+def shown_without_model(reply: httpx.Response, draft_event_id: str) -> list[str] | None:
+    """Every upcoming event of the catalog, plus the smoke's own unpublished event (Recommendations'
+    catalog copy may still list it for up to 60 s), when they fit in `shown_event_ids`. With them all
+    shown no event is left, so the service answers without the model. None when they do not fit or
+    the catalog page is not whole."""
+    if reply.status_code != 200:
+        return None
+    body = reply.json()
+    ids = [str(item["id"]) for item in body.get("items", [])]
+    if len(ids) != body.get("total"):
+        return None
+    shown = list(dict.fromkeys([*ids, draft_event_id]))
+    return shown if len(shown) <= MAX_SHOWN_EVENTS else None
 
 
 def no_store(reply: httpx.Response) -> bool:
@@ -811,10 +904,14 @@ def section_chat(
     token: str,
     purchased_id: str,
     purchased_name: str,
+    draft_event_id: str,
+    now: Callable[[], float] = time.time,
 ) -> None:
-    """The chat through the Gateway with the `disabled` provider (task 2.8). `token` belongs to a
-    customer who bought `purchased_id`; its message names that event, so the event would be first on
-    the page if the exclusion were missing."""
+    """The chat through the Gateway (task 2.8), with the provider `config.expect_chat` names.
+    `token` belongs to a customer who bought `purchased_id`; its message names that event, so the
+    event would be first on the page if the exclusion were missing. `draft_event_id` is the smoke's
+    own event, unpublished a moment ago. `now` is the wall clock the service's window follows."""
+    model = config.expect_chat == "model"
     marker = chat_marker()
     # Printed so that the correlation check can prove no service log holds the message text.
     checks.out(chat_marker_line(marker))
@@ -847,12 +944,18 @@ def section_chat(
 
     first = chat(probe, token, message)
     first_body = must(first, 200, "the first chat message")
-    shown = chat_event_ids(first_body)
     checks.check(
-        "chat: 200 with the disabled fallback (degraded, fallback_reason disabled, has_more)",
-        is_disabled_fallback(first_body),
+        "chat: 200 with a model answer (degraded false) or a model fallback "
+        f"({', '.join(MODEL_FALLBACK_REASONS)})"
+        if model
+        else "chat: 200 with the disabled fallback (degraded, fallback_reason disabled, has_more)",
+        chat_reply_ok(first_body, config.expect_chat),
         f"degraded {first_body.get('degraded')}, reason {first_body.get('fallback_reason')}, "
-        f"has_more {first_body.get('has_more')}, {len(shown)} events",
+        f"has_more {first_body.get('has_more')}, {len(first_body.get('events', []))} events",
+    )
+    checks.out(
+        f"NOTE: chat: the first reply is {reply_outcome(first_body)} with "
+        f"{len(first_body.get('events', []))} events"
     )
     trace = chat_trace_line(first.headers.get("X-Request-ID"))
     checks.check("chat: the Gateway correlation ID reaches the chat response", trace is not None)
@@ -860,7 +963,7 @@ def section_chat(
         checks.out(trace)
 
     repeat = chat(probe, token, message)
-    must(repeat, 200, "the repeated chat message")
+    repeat_body = must(repeat, 200, "the repeated chat message")
     checks.check(
         "chat: two identical messages are both no-store, neither a Gateway HIT, and "
         "Recommendations answered both",
@@ -873,22 +976,27 @@ def section_chat(
         f"{repeat.headers.get('X-Cache-Status')}",
     )
 
-    more = chat(probe, token, message, shown=shown, history=[message])
-    more_body = must(more, 200, "the chat message with shown events")
-    again = chat_event_ids(more_body)
-    checks.check(
-        f"chat: the next page holds none of the shown events ({len(shown)} shown, "
-        f"{len(again)} returned)",
-        bool(again) and not set(again) & set(shown) and no_store(more),
-        f"{len(set(again) & set(shown))} repeated",
-    )
+    bodies = [first_body, repeat_body]
+    shown = list(dict.fromkeys(chat_event_ids(first_body) + chat_event_ids(repeat_body)))
+    if shown or not model:
+        more = chat(probe, token, message, shown=shown, history=[message])
+        more_body = must(more, 200, "the chat message with shown events")
+        bodies.append(more_body)
+        again = chat_event_ids(more_body)
+        checks.check(
+            f"chat: the next page holds none of the shown events ({len(shown)} shown, "
+            f"{len(again)} returned)",
+            (model or bool(again)) and not set(again) & set(shown) and no_store(more),
+            f"{len(set(again) & set(shown))} repeated",
+        )
+    else:  # a model may cite nothing; the disabled fallback always returns events
+        checks.out(
+            "NOTE: chat: the next-page exclusion is not observable: the model cited no event in "
+            "either reply (not counted)"
+        )
 
-    returned = set(shown) | set(chat_event_ids(repeat.json())) | set(again)
-    names = {
-        str(event["id"]): event["name"]
-        for body in (first_body, repeat.json(), more_body)
-        for event in body["events"]
-    }
+    returned = {event_id for body in bodies for event_id in chat_event_ids(body)}
+    names = {str(event["id"]): event["name"] for body in bodies for event in body["events"]}
     in_catalog = [
         event_id
         for event_id in sorted(returned)
@@ -897,30 +1005,87 @@ def section_chat(
         and detail.json().get("name") == names[event_id]
     ]
     checks.check(
-        f"chat: every returned event is in the catalog ({len(in_catalog)} of {len(returned)})",
-        len(in_catalog) == len(returned) > 0,
+        f"chat: every reply has at most 3 events, all in the catalog ({len(in_catalog)} of "
+        f"{len(returned)})",
+        all(len(body["events"]) <= MAX_CHAT_CARDS for body in bodies)
+        and len(in_catalog) == len(returned)
+        and (model or len(returned) > 0),
     )
     checks.check(
         "chat: no chat event is purchased (the event the customer bought, named in the message, "
         "is excluded)",
         purchased_id not in returned,
     )
+    section_chat_limit(probe, checks, config, token, marker, draft_event_id, now)
 
-    limited = register_customer(probe, "smokechat")
-    answered = [
-        chat(probe, limited, f"Busco algo para el fin de semana, mensaje {n} {marker}").status_code
-        for n in range(1, config.chat_rate_limit + 1)
-    ]
-    checks.check(
-        f"chat: the first {config.chat_rate_limit} messages of a customer are answered",
-        answered == [200] * config.chat_rate_limit,
-        f"statuses {sorted(set(answered))}",
+
+def section_chat_limit(
+    probe: Probe,
+    checks: Checks,
+    config: Config,
+    token: str,
+    marker: str,
+    draft_event_id: str,
+    now: Callable[[], float],
+) -> None:
+    """A fresh customer sends `chat_rate_limit` messages, all answered, then one more: 429. The
+    messages show every upcoming event when they fit, so no model is called. A window that ends
+    between the first and the last message resets the counter, so that attempt is repeated once
+    with another fresh customer."""
+    limit, window = config.chat_rate_limit, config.chat_window_seconds
+    shown = shown_without_model(
+        probe.get("/api/v1/events?limit=100", headers=bearer(token)), draft_event_id
     )
-    refused = chat(probe, limited, f"Uno más, por favor {marker}")
+    if shown is None:
+        checks.out(
+            "NOTE: chat: the catalog has more upcoming events than fit in shown_event_ids: every "
+            "limited message reaches the chat provider"
+        )
+    replies: list[httpx.Response] = []
+    refused: httpx.Response | None = None
+    rolled = True
+    for attempt in (1, 2):
+        start = window_index(now(), window)
+        limited = register_customer(probe, "smokechat")
+        replies = [
+            chat(probe, limited, f"Busco algo para el fin de semana, mensaje {n} {marker}", shown)
+            for n in range(1, limit + 1)
+        ]
+        refused = chat(probe, limited, f"Uno más, por favor {marker}", shown)
+        rolled = window_index(now(), window) != start
+        if not rolled:
+            break
+        checks.out(
+            f"NOTE: chat: the rate-limit window changed during attempt {attempt}: "
+            + ("repeating with a fresh customer" if attempt == 1 else "giving up")
+        )
+    assert refused is not None
+    statuses = [reply.status_code for reply in replies]
+    fixed = sum(
+        1
+        for reply in replies
+        if reply.status_code == 200
+        and not reply.json().get("events")
+        and reply.json().get("has_more") is False
+    )
+    checks.out(
+        f"NOTE: chat: {fixed} of {limit} limited messages got the fixed answer without events "
+        "(the model is not called for them)"
+    )
+    window_note = ", the window changed in both attempts" if rolled else ""
     checks.check(
-        f"chat: message {config.chat_rate_limit + 1} gets 429 with Retry-After and no-store",
-        refused.status_code == 429 and retry_after_ok(refused) and no_store(refused),
-        f"status {refused.status_code}, Retry-After {refused.headers.get('Retry-After')}",
+        f"chat: the first {limit} messages of a customer are answered",
+        statuses == [200] * limit and not rolled,
+        f"statuses {sorted(set(statuses))}{window_note}",
+    )
+    checks.check(
+        f"chat: message {limit + 1} gets 429 with Retry-After and no-store",
+        refused.status_code == 429
+        and retry_after_ok(refused, window)
+        and no_store(refused)
+        and not rolled,
+        f"status {refused.status_code}, Retry-After {refused.headers.get('Retry-After')}"
+        f"{window_note}",
     )
 
 
@@ -962,7 +1127,9 @@ def run(client: httpx.Client, config: Config, out: Callable[[str], Any] = print)
     )
     section_unpublished(probe, checks, owner_token, fresh_token, event_id, zone_id)
     section_catalog(probe, checks, fresh_token)
-    section_chat(probe, checks, config, owner_token, fresh_token, purchased_id, purchased_name)
+    section_chat(
+        probe, checks, config, owner_token, fresh_token, purchased_id, purchased_name, event_id
+    )
     section_revocation(probe, checks, fresh_token)
 
     if config.expect_semantic == "ok":

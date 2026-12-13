@@ -6,7 +6,9 @@ cache status a repeated request must report in each mode, the PASS/FAIL ledger a
 that proves no `/api/v1/me/*` response was ever served from the Gateway cache.
 """
 
+import itertools
 import json
+from collections.abc import Callable
 from uuid import UUID
 
 import httpx
@@ -19,6 +21,7 @@ ENV = {
     "H5_GATEWAY_URL": "http://h5-gateway:8080",
     "DEMO_SEED_PASSWORD": "Demo-only-0123456789",
     "DEMO_ADMIN_PASSWORD": "Admin-only-0123456789",
+    "H5_EXPECT_CHAT": "disabled",
 }
 
 
@@ -466,39 +469,187 @@ def test_retry_after_is_whole_seconds_within_the_window(value: str | None, valid
     assert smoke.retry_after_ok(httpx.Response(429, headers=headers)) is valid
 
 
+# --- What the chat must answer in each mode (fix round 1, review I1 and M9) -------------------
+
+
+@pytest.mark.parametrize("mode", ["disabled", "model"])
+def test_the_chat_expectation_is_read_from_the_environment(mode: str) -> None:
+    assert smoke.validate_environment({**ENV, "H5_EXPECT_CHAT": mode}).expect_chat == mode
+
+
+@pytest.mark.parametrize("bad", [None, "", "ollama", "Model", "auto", "openai_compat"])
+def test_an_unknown_chat_expectation_is_refused_with_a_usage_message(bad: str | None) -> None:
+    env = {k: v for k, v in ENV.items() if k != "H5_EXPECT_CHAT"}
+    if bad is not None:
+        env["H5_EXPECT_CHAT"] = bad
+    with pytest.raises(smoke.SmokeRefused) as refused:
+        smoke.validate_environment(env)
+    message = str(refused.value)
+    assert "H5_EXPECT_CHAT must be disabled or model" in message
+    assert "docker-compose.h5-ollama.yml" in message
+
+
+def test_an_unknown_chat_expectation_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    assert smoke.main({**ENV, "H5_EXPECT_CHAT": "ollama"}) == 2
+    assert "H5_EXPECT_CHAT must be disabled or model" in capsys.readouterr().err
+
+
+def test_the_chat_window_defaults_to_the_service_default() -> None:
+    assert smoke.validate_environment(ENV).chat_window_seconds == 600
+    window = {**ENV, "H5_CHAT_RATE_WINDOW_SECONDS": "120"}
+    assert smoke.validate_environment(window).chat_window_seconds == 120
+
+
+@pytest.mark.parametrize("bad", ["0", "59", "86401", "ten", "-600"])
+def test_a_chat_window_the_smoke_cannot_use_is_refused(bad: str) -> None:
+    with pytest.raises(smoke.SmokeRefused) as refused:
+        smoke.validate_environment({**ENV, "H5_CHAT_RATE_WINDOW_SECONDS": bad})
+    assert "H5_CHAT_RATE_WINDOW_SECONDS" in str(refused.value)
+
+
+def grounded(events: list[str], has_more: bool = True) -> dict:
+    return {**fallback(events, has_more=has_more, reason=None), "answer": "Te recomiendo 'E'."}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        grounded(["a", "b"]),
+        grounded([]),
+        grounded(["a"], has_more=False),
+        *(fallback(["a", "b", "c"], reason=reason) for reason in smoke.MODEL_FALLBACK_REASONS),
+    ],
+)
+def test_a_model_answer_or_a_model_fallback_is_a_model_reply(body: dict) -> None:
+    assert smoke.is_model_reply(body)
+    assert smoke.chat_reply_ok(body, "model")
+    assert not smoke.chat_reply_ok(body, "disabled")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        fallback(["a"]),  # the disabled provider's fallback is not a model reply
+        fallback(["a"], reason="rate_limited"),
+        {**grounded(["a"]), "fallback_reason": "timeout"},
+        {**fallback(["a"], reason="timeout"), "degraded": False},
+        {**grounded(["a"]), "answer": ""},
+        grounded(["a", "b", "c", "d"]),
+        {**grounded(["a"]), "degraded": None},
+    ],
+)
+def test_anything_else_is_not_a_model_reply(body: dict) -> None:
+    assert not smoke.is_model_reply(body)
+
+
+def test_the_disabled_fallback_is_accepted_in_disabled_mode_only() -> None:
+    assert smoke.chat_reply_ok(fallback(["a", "b", "c"]), "disabled")
+    assert not smoke.chat_reply_ok(fallback(["a", "b", "c"]), "model")
+
+
+def test_retry_after_is_bounded_by_the_configured_window() -> None:
+    reply = httpx.Response(429, headers={"Retry-After": "100"})
+    assert smoke.retry_after_ok(reply, 120)
+    assert not smoke.retry_after_ok(reply, 60)
+
+
+def test_the_window_index_is_the_service_s_fixed_window() -> None:
+    assert smoke.window_index(599.999, 600) == 0
+    assert smoke.window_index(600.0, 600) == 1
+    assert smoke.window_index(1_765_000_000.0, 600) == 2_941_666
+
+
+DRAFT = str(UUID(int=999))
+
+
+def listing(ids: list[str], status: int = 200) -> httpx.Response:
+    return httpx.Response(status, json={"items": [{"id": i} for i in ids], "total": len(ids)})
+
+
+def test_every_upcoming_event_and_the_draft_are_shown_when_they_fit() -> None:
+    ids = [str(UUID(int=n)) for n in range(1, 50)]
+    assert smoke.shown_without_model(listing(ids), DRAFT) == [*ids, DRAFT]
+
+
+def test_a_catalog_too_big_to_show_whole_gives_no_shown_list() -> None:
+    ids = [str(UUID(int=n)) for n in range(1, 51)]
+    assert smoke.shown_without_model(listing(ids), DRAFT) is None
+
+
+def test_an_unavailable_catalog_gives_no_shown_list() -> None:
+    assert smoke.shown_without_model(listing([], status=503), DRAFT) is None
+
+
+def test_a_partial_page_of_the_catalog_gives_no_shown_list() -> None:
+    reply = httpx.Response(200, json={"items": [{"id": DRAFT}], "total": 2})
+    assert smoke.shown_without_model(reply, str(UUID(int=7))) is None
+
+
 # A fake Gateway that answers the chat as design D9 says, for the chat section of the smoke.
 
 CATALOG = [str(UUID(int=n)) for n in range(1, 13)]
 PURCHASED = CATALOG[0]
 OWNER_TOKEN = "owner-token"
+MODEL_REPLIES = ("grounded", "grounded_empty", *smoke.MODEL_FALLBACK_REASONS)
+
+
+class FakeClock:
+    """Wall-clock seconds the fake Gateway moves forward on every chat request."""
+
+    def __init__(self, now: float = 1_000.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
 
 
 class FakeGateway:
-    """Chat, event details, registration and login. Flags break one rule at a time."""
+    """Chat, the catalog, event details, registration and login. `reply` is what a page that is not
+    empty gets: `disabled`, `grounded` (cites two), `grounded_empty` (cites none) or a model
+    fallback reason. The counter is a fixed window on `clock`. Flags break one rule at a time."""
 
-    def __init__(self, limit: int = 5, **breaks: bool) -> None:
+    def __init__(
+        self,
+        limit: int = 5,
+        reply: str = "disabled",
+        *,
+        catalog: list[str] | None = None,
+        clock: FakeClock | None = None,
+        step: float = 0.0,
+        window: int = 600,
+        **breaks: bool,
+    ) -> None:
         self.limit = limit
+        self.reply = reply
+        self.catalog = CATALOG if catalog is None else catalog
+        self.clock = clock or FakeClock()
+        self.step = step
+        self.window = window
         self.breaks = breaks
-        self.counts: dict[str, int] = {}
+        self.counts: dict[tuple[str, int], int] = {}
         self.chat_bodies: list[dict] = []
         self.chat_tokens: list[str] = []
+        self.model_turns = 0
         self.request_ids = 0
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        if request.url.path == smoke.CHAT_PATH:
+        path = request.url.path
+        if path == smoke.CHAT_PATH:
             return self.chat(request)
-        if request.url.path == "/api/v1/auth/register":
+        if path == "/api/v1/auth/register":
             return httpx.Response(201, json={})
-        if request.url.path == "/api/v1/auth/login":
-            return httpx.Response(
-                200, json={"access_token": json.loads(request.content)["username"]}
-            )
-        event_id = request.url.path.rsplit("/", 1)[-1]
-        if request.url.path.startswith("/api/v1/events/") and event_id in CATALOG:
+        if path == "/api/v1/auth/login":
+            username = json.loads(request.content)["username"]
+            return httpx.Response(200, json={"access_token": username})
+        if path == "/api/v1/events":
+            return listing(self.catalog[:100])
+        event_id = path.rsplit("/", 1)[-1]
+        if path.startswith("/api/v1/events/") and event_id in self.catalog:
             return httpx.Response(200, json={"id": event_id, "name": f"Event {event_id}"})
         return httpx.Response(404, json={"detail": "Not found"})
 
     def chat(self, request: httpx.Request) -> httpx.Response:
+        self.clock.now += self.step
         store = {"Cache-Control": "no-store"}
         if self.breaks.get("cacheable"):
             store = {"Cache-Control": "private, max-age=60"}
@@ -507,9 +658,8 @@ class FakeGateway:
         self.chat_bodies.append(body)
         self.chat_tokens.append(token)
         if not token:
-            return httpx.Response(
-                401, json={"detail": "x"}, headers={**store, "WWW-Authenticate": "Bearer"}
-            )
+            headers = {**store, "WWW-Authenticate": "Bearer"}
+            return httpx.Response(401, json={"detail": "x"}, headers=headers)
         too_long = len(body["message"]) > 500
         if (
             (too_long and not self.breaks.get("long_accepted"))
@@ -520,32 +670,73 @@ class FakeGateway:
             return httpx.Response(422, json={"detail": [{"msg": echo}]}, headers=store)
         if token == OWNER_TOKEN:
             return httpx.Response(403, json={"detail": "Customer role required"}, headers=store)
-        self.counts[token] = self.counts.get(token, 0) + 1
-        if self.counts[token] > self.limit and not self.breaks.get("no_limit"):
-            return httpx.Response(
-                429, json={"detail": "x"}, headers={**store, "Retry-After": "120"}
-            )
+        key = (token, int(self.clock.now // self.window))
+        self.counts[key] = self.counts.get(key, 0) + 1
+        if self.counts[key] > self.limit and not self.breaks.get("no_limit"):
+            left = self.window - self.clock.now % self.window
+            headers = {**store, "Retry-After": str(max(1, int(-(-left // 1))))}
+            return httpx.Response(429, json={"detail": "x"}, headers=headers)
         shown = set(body.get("shown_event_ids", []))
         if self.breaks.get("shown_ignored"):
             shown = set()
         excluded = shown if self.breaks.get("purchased_offered") else shown | {PURCHASED}
-        page = [e for e in CATALOG if e not in excluded][:5]
+        page = [e for e in self.catalog if e not in excluded][:5]
         self.request_ids += 1
         headers = {**store, "X-Request-ID": f"{self.request_ids:032x}"}
         if self.breaks.get("hit"):
             headers["X-Cache-Status"] = "HIT"
-        return httpx.Response(200, json=fallback(page[:3]), headers=headers)
+        if not page:  # the fixed "no tengo más" answer: the model is not called
+            answer = {**grounded([], has_more=False), "answer": "No tengo más eventos."}
+            return httpx.Response(200, json=answer, headers=headers)
+        if self.reply != "disabled":
+            self.model_turns += 1
+        if self.reply == "grounded":
+            answer = grounded(page[:2], has_more=len(page) > 2)
+        elif self.reply == "grounded_empty":
+            answer = grounded([], has_more=True)
+        elif self.reply == "too_many_cards":
+            answer = grounded(page[:4])
+        else:
+            answer = fallback(page[:3], reason=self.reply)
+        return httpx.Response(200, json=answer, headers=headers)
 
 
-def run_chat_section(gateway: FakeGateway, limit: int = 5) -> tuple[smoke.Checks, list[str]]:
+def run_chat_section(
+    gateway: FakeGateway,
+    limit: int = 5,
+    expect_chat: str = "disabled",
+    window: int = 600,
+    now: Callable[[], float] | None = None,
+) -> tuple[smoke.Checks, list[str]]:
     lines: list[str] = []
     checks = smoke.Checks(out=lines.append)
     probe = smoke.Probe(
         httpx.Client(base_url="http://gateway", transport=httpx.MockTransport(gateway))
     )
-    config = smoke.Config("p" * 20, "a" * 20, "auto", chat_rate_limit=limit)
-    smoke.section_chat(probe, checks, config, OWNER_TOKEN, "customer-token", PURCHASED, "Event 1")
+    config = smoke.Config(
+        "p" * 20,
+        "a" * 20,
+        "auto",
+        chat_rate_limit=limit,
+        expect_chat=expect_chat,
+        chat_window_seconds=window,
+    )
+    smoke.section_chat(
+        probe,
+        checks,
+        config,
+        OWNER_TOKEN,
+        "customer-token",
+        PURCHASED,
+        "Event 1",
+        DRAFT,
+        now=now or gateway.clock,
+    )
     return checks, lines
+
+
+def limited_counts(gateway: FakeGateway) -> list[int]:
+    return sorted(n for (token, _), n in gateway.counts.items() if token != "customer-token")
 
 
 def test_the_chat_section_passes_on_a_gateway_that_keeps_the_contract() -> None:
@@ -560,7 +751,8 @@ def test_the_chat_section_passes_on_a_gateway_that_keeps_the_contract() -> None:
     # Every chat message of the run carries the marker, so no log may hold any of them.
     assert all(marker in body["message"] for body in gateway.chat_bodies)
     # The limit check used its own customer: limit answered, then one refused.
-    assert sorted(gateway.counts.values()) == [3, 6]
+    assert limited_counts(gateway) == [6]
+    assert sum(n for (token, _), n in gateway.counts.items() if token == "customer-token") == 3
 
 
 def test_the_chat_section_names_the_purchased_event_in_its_message() -> None:
@@ -572,6 +764,62 @@ def test_the_chat_section_names_the_purchased_event_in_its_message() -> None:
         if token == "customer-token" and len(body["message"]) <= 500
     ]
     assert answered and all("'Event 1'" in message for message in answered)
+
+
+def test_the_limited_messages_show_every_upcoming_event_so_no_model_is_called() -> None:
+    gateway = FakeGateway(limit=5, reply="grounded")
+    checks, lines = run_chat_section(gateway, expect_chat="model")
+    assert checks.failed == [], lines
+    limited = [
+        body
+        for token, body in zip(gateway.chat_tokens, gateway.chat_bodies, strict=True)
+        if token.startswith("smokechat")
+    ]
+    assert len(limited) == 6
+    assert all(set(body["shown_event_ids"]) == {*CATALOG, DRAFT} for body in limited)
+    # first, repeat and the next page: the only turns that reach the model
+    assert gateway.model_turns == 3
+    assert any("5 of 5 limited messages got the fixed answer" in line for line in lines)
+
+
+def test_with_a_catalog_too_big_to_show_the_limited_messages_reach_the_model() -> None:
+    catalog = [str(UUID(int=n)) for n in range(1, 61)]
+    gateway = FakeGateway(limit=5, reply="grounded", catalog=catalog)
+    checks, lines = run_chat_section(gateway, expect_chat="model")
+    assert checks.failed == [], lines
+    assert gateway.model_turns == 3 + 5
+    assert any("more upcoming events than fit in shown_event_ids" in line for line in lines)
+
+
+@pytest.mark.parametrize("reply", ["grounded", *smoke.MODEL_FALLBACK_REASONS])
+def test_the_chat_section_passes_in_model_mode_on_a_model_reply(reply: str) -> None:
+    checks, lines = run_chat_section(FakeGateway(reply=reply), expect_chat="model")
+    assert checks.failed == [], lines
+    assert any(line.startswith("NOTE: chat: the first reply is") for line in lines)
+
+
+def test_a_model_reply_that_cites_nothing_passes_and_skips_the_unobservable_next_page() -> None:
+    gateway = FakeGateway(reply="grounded_empty")
+    checks, lines = run_chat_section(gateway, expect_chat="model")
+    assert checks.failed == [], lines
+    assert any("the next-page exclusion is not observable" in line for line in lines)
+    assert gateway.model_turns == 2  # no next-page turn
+
+
+def test_the_disabled_fallback_fails_in_model_mode() -> None:
+    checks, _ = run_chat_section(FakeGateway(reply="disabled"), expect_chat="model")
+    assert any("a model answer" in label for label in checks.failed)
+
+
+@pytest.mark.parametrize("reply", ["grounded", *smoke.MODEL_FALLBACK_REASONS])
+def test_a_model_reply_fails_in_disabled_mode(reply: str) -> None:
+    checks, _ = run_chat_section(FakeGateway(reply=reply), expect_chat="disabled")
+    assert any("disabled fallback" in label for label in checks.failed)
+
+
+def test_more_than_3_events_fail_in_model_mode() -> None:
+    checks, _ = run_chat_section(FakeGateway(reply="too_many_cards"), expect_chat="model")
+    assert any("at most 3 events" in label for label in checks.failed)
 
 
 @pytest.mark.parametrize(
@@ -586,10 +834,13 @@ def test_the_chat_section_names_the_purchased_event_in_its_message() -> None:
         ("echo", "501 characters"),
     ],
 )
+@pytest.mark.parametrize(("mode", "reply"), [("disabled", "disabled"), ("model", "grounded")])
 def test_the_chat_section_fails_on_a_gateway_that_breaks_a_rule(
-    broken: str, failed_check: str
+    broken: str, failed_check: str, mode: str, reply: str
 ) -> None:
-    checks, lines = run_chat_section(FakeGateway(limit=5, **{broken: True}))
+    gateway = FakeGateway(limit=5, reply=reply)
+    gateway.breaks = {broken: True}
+    checks, lines = run_chat_section(gateway, expect_chat=mode)
     assert any(failed_check in label for label in checks.failed), lines
 
 
@@ -597,3 +848,33 @@ def test_the_chat_limit_of_the_smoke_must_match_the_service() -> None:
     # The service allows 20 but the smoke believes 5: the 6th message is not refused.
     checks, _ = run_chat_section(FakeGateway(limit=20), limit=5)
     assert any("429" in label for label in checks.failed)
+
+
+def test_the_429_check_survives_a_window_that_ends_during_the_limited_messages() -> None:
+    # 8 chat requests before the limited ones, one second each: the first attempt's messages
+    # straddle the end of a window (its 6th message would be the 4th of a fresh window, a 200).
+    gateway = FakeGateway(limit=5, clock=FakeClock(600.0 - 8 - 3), step=1.0)
+    checks, lines = run_chat_section(gateway)
+    assert checks.failed == [], lines
+    assert any("window changed during attempt 1" in line for line in lines)
+    assert limited_counts(gateway) == [2, 4, 6]  # attempt 1 split 2 + 4, attempt 2 whole
+
+
+def test_a_window_that_ends_during_both_attempts_fails_the_limit_checks() -> None:
+    gateway = FakeGateway(limit=5, clock=FakeClock(0.0), step=11.0, window=60)
+    checks, lines = run_chat_section(gateway, window=60)
+    failed = " ".join(checks.failed)
+    assert "429" in failed and "answered" in failed, lines
+
+
+def test_a_429_seen_across_a_window_change_is_not_counted_as_a_pass() -> None:
+    # The fake Gateway's clock stands still, so it answers 5 and refuses the 6th in both attempts;
+    # the smoke's clock moves a whole window per read, so neither attempt sat inside one window and
+    # its 200s and 429 prove nothing about the limit.
+    ticks = itertools.count(0.0, 600.0)
+    gateway = FakeGateway(limit=5)
+    checks, lines = run_chat_section(gateway, now=lambda: next(ticks))
+    failed = " ".join(checks.failed)
+    assert "429" in failed and "answered" in failed, lines
+    assert any("window changed during attempt 2: giving up" in line for line in lines)
+    assert limited_counts(gateway) == [6, 6]  # two fresh customers, each refused at its 6th

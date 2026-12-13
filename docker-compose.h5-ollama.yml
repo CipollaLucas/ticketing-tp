@@ -44,6 +44,12 @@ services:
       h5-ollama:
         condition: service_healthy
 
+  # The Recommendations smoke on this stack talks to the chat model: it expects a model answer or a
+  # model fallback, not the disabled one. With H5_CHAT_PROVIDER=disabled, export H5_EXPECT_CHAT=disabled.
+  h5-recommendations-smoke:
+    environment:
+      H5_EXPECT_CHAT: ${H5_EXPECT_CHAT:-model}
+
 volumes:
   h5-ollama-models:
     external: true
