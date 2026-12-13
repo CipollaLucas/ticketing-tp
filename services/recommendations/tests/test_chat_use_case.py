@@ -334,6 +334,53 @@ def test_a_port_whose_stream_call_raises_is_the_unavailable_fallback(world: Chat
     assert_fallback(turn(world), "unavailable")
 
 
+# A port whose generator raises when it is closed (U33 review M1): closing it is trouble with the
+# model, never an exception out of the turn, and only the exception's type is logged.
+CLOSE_ERROR = RuntimeError("reply text Rule 4 says")
+
+
+def test_a_port_whose_close_raises_after_a_guard_stop_is_still_the_fallback(
+    world: ChatWorld, caplog
+):
+    caplog.set_level(logging.DEBUG)
+    chat = world.chat = FakeChat(LINK_CHUNKS, close_raises=CLOSE_ERROR)
+
+    events = turn(world)
+
+    assert_fallback(events, "invalid_output")
+    assert chat.closed == 1 and chat.served < len(LINK_CHUNKS)
+    assert "chat provider error: RuntimeError" in caplog.text
+    assert "Rule 4" not in caplog.text
+
+
+def test_a_valid_reply_from_a_port_whose_close_raises_stays_grounded(world: ChatWorld, caplog):
+    caplog.set_level(logging.DEBUG)
+    # The use case closes the port right after its last piece, before the generator's own end.
+    world.chat = FakeChat.answering(GROUNDED, ["E1"], close_raises=CLOSE_ERROR)
+
+    done = done_of(turn(world))
+
+    assert (done.answer, done.degraded) == (GROUNDED, False)
+    assert "Rule 4" not in caplog.text
+
+
+def test_a_port_whose_close_raises_on_a_mid_turn_close_still_releases_the_slot(caplog):
+    caplog.set_level(logging.DEBUG)
+    world = ChatWorld(max_concurrent=1)
+    world.catalog.events = jazz_catalog()
+    chat = world.chat = FakeChat.answering(GROUNDED, ["E1"], close_raises=CLOSE_ERROR)
+    started = start(world)
+    assert started.events is not None
+    assert isinstance(next(started.events), ChatToken)
+
+    started.events.close()  # the client went away: this must not raise
+
+    assert chat.closed == 1
+    assert "chat provider error: RuntimeError" in caplog.text and "Rule 4" not in caplog.text
+    assert any("outcome=cancelled" in line for line in chat_lines(caplog))
+    assert done_of(turn(world)).fallback_reason is None  # the slot is free again
+
+
 # --- The concurrency cap -----------------------------------------------------------------------
 
 

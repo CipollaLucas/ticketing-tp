@@ -8,6 +8,7 @@ import threading
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
+from typing import Any
 
 from fakes import (
     FakeCache,
@@ -23,7 +24,7 @@ from fakes import (
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from recommendations_service.application.chat import AnswerChat
+from recommendations_service.application.chat import AnswerChat, ChatStart
 from recommendations_service.application.preferences import ReadPreferences, SavePreferences
 from recommendations_service.application.rate_limit import ChatRateLimiter
 from recommendations_service.application.recommend import RecommendForCustomer
@@ -55,11 +56,16 @@ def chunks(text: str, size: int = 7) -> list[str]:
 class FakeChat:
     """A chat port that streams scripted pieces, then a last piece with `stop` or `failure`.
 
-    It records each request, how many pieces it served, whether its generator was closed and in
-    which threads it ran. It keeps every generator it returned, so garbage collection cannot close
-    one: `closed` counts only an explicit `close()` or a stream that ran to its end. `raises` is raised before the piece at `raise_at`. With `gate`, the
-    stream signals `entered` and then waits for the gate before its first piece (a generation
-    still in progress).
+    It records each request, how many pieces it served, whether its generator was closed, and the
+    threads it ran in: `threads` holds the thread of its start, of every piece and of its end or
+    close, and `close_threads` the thread of each end or close alone. It keeps every generator it
+    returned, so garbage collection cannot close one: `closed` counts only an explicit `close()`
+    or a stream that ran to its end. `raises` is raised before the piece at `raise_at`;
+    `close_raises` is raised when the generator is closed before its end (a port whose close
+    fails). With `gate`, the stream signals `entered` and then waits for the gate before its first
+    piece (a generation still in progress). With `pause_at`, it signals `paused` before that piece
+    and waits for `resume` (a model that goes quiet in the middle of its reply); once `resume` is
+    set, no stream pauses again.
     """
 
     def __init__(
@@ -72,6 +78,8 @@ class FakeChat:
         raise_at: int = 0,
         gate: threading.Event | None = None,
         enabled: bool = True,
+        close_raises: Exception | None = None,
+        pause_at: int | None = None,
     ) -> None:
         self.pieces = list(pieces)
         self.stop = stop
@@ -81,10 +89,15 @@ class FakeChat:
         self.gate = gate
         self.entered = threading.Event()
         self.enabled = enabled
+        self.close_raises = close_raises
+        self.pause_at = pause_at
+        self.paused = threading.Event()
+        self.resume = threading.Event()
         self.requests: list[ChatRequest] = []
         self.served = 0
         self.closed = 0
         self.threads: set[int] = set()
+        self.close_threads: list[int] = []
         self.generators: list[Generator[ChatPiece, None, None]] = []
 
     @classmethod
@@ -106,6 +119,9 @@ class FakeChat:
             for index, text in enumerate(self.pieces):
                 if self.raises is not None and index == self.raise_at:
                     raise self.raises
+                if index == self.pause_at and not self.resume.is_set():
+                    self.paused.set()
+                    self.resume.wait(10)
                 self.threads.add(threading.get_ident())
                 self.served += 1
                 yield ChatPiece(text=text)
@@ -115,7 +131,13 @@ class FakeChat:
                 yield ChatPiece(failure=self.failure)
             elif self.stop is not None:
                 yield ChatPiece(stop=self.stop)
+        except GeneratorExit:
+            if self.close_raises is not None:
+                raise self.close_raises from None
+            raise
         finally:
+            self.threads.add(threading.get_ident())
+            self.close_threads.append(threading.get_ident())
             self.closed += 1
 
     @property
@@ -128,6 +150,21 @@ class FakeChat:
 
     def page_names(self, index: int = -1) -> list[str]:
         return [event["nombre"] for event in self.payload(index)["eventos"]]
+
+
+class RecordingAnswerChat(AnswerChat):
+    """The real use case, keeping every `ChatStart` it returned. A turn the code under test leaves
+    open therefore stays open (with its concurrency slot) instead of being closed by the garbage
+    collector, in whatever thread drops the last reference."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.starts: list[ChatStart] = []
+
+    def __call__(self, *args: Any, **kwargs: Any) -> ChatStart:
+        start = super().__call__(*args, **kwargs)
+        self.starts.append(start)
+        return start
 
 
 @dataclass
@@ -171,9 +208,9 @@ class ChatWorld:
         )
 
     @cached_property
-    def answer_chat(self) -> AnswerChat:
+    def answer_chat(self) -> "RecordingAnswerChat":
         extra = {} if self.monotonic is None else {"monotonic": self.monotonic}
-        return AnswerChat(
+        return RecordingAnswerChat(
             identity=self.identity,
             recommend=self.recommend,
             chat=self.chat,

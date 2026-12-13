@@ -1,7 +1,10 @@
 """Fake chat providers for the adapter tests: an `httpx.MockTransport` handler that records every
-request, and a response body served piece by piece that can advance a fake monotonic clock, fail
-mid-way, and record that it was closed. No network and no model."""
+request, a response body served piece by piece that can advance a fake monotonic clock, stall,
+fail mid-way, and record that it was closed, and the two providers' wire shapes (Ollama's NDJSON
+`message.content` lines and the OpenAI-compatible `delta.content` events). No network and no
+model."""
 
+import json
 from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
 
@@ -30,8 +33,9 @@ class Monotonic:
 
 
 class Body(httpx.SyncByteStream):
-    """A response body served one piece per read. Each read can advance the clock first, and a
-    read can raise instead (a timeout or a reset in the middle of the stream)."""
+    """A response body served one piece per read. Each read can advance the clock first, the read
+    at `stall_at` advances it by `stall` more (a provider that goes quiet), and a read can raise
+    instead (a timeout or a reset in the middle of the stream)."""
 
     def __init__(
         self,
@@ -41,12 +45,16 @@ class Body(httpx.SyncByteStream):
         step: float = 0.0,
         fail_at: int | None = None,
         error: Exception | None = None,
+        stall_at: int | None = None,
+        stall: float = 0.0,
     ) -> None:
         self.pieces = list(pieces)
         self.clock = clock
         self.step = step
         self.fail_at = fail_at
         self.error = error
+        self.stall_at = stall_at
+        self.stall = stall
         self.served = 0
         self.closed = False
 
@@ -55,7 +63,7 @@ class Body(httpx.SyncByteStream):
             if index == self.fail_at and self.error is not None:
                 raise self.error
             if self.clock is not None:
-                self.clock.advance(self.step)
+                self.clock.advance(self.step + (self.stall if index == self.stall_at else 0.0))
             self.served += 1
             yield piece
 
@@ -126,3 +134,58 @@ def chat_request(
 
 def texts(pieces: Sequence[ChatPiece]) -> str:
     return "".join(piece.text for piece in pieces)
+
+
+# --- The two providers' wire shapes ----------------------------------------------------------
+
+
+def ollama_lines(pieces: Sequence[str], *, thinking: str | None = None) -> bytes:
+    """A native `/api/chat` stream in one read: one NDJSON line per content piece (the first two
+    with a `thinking` field when given), then the `done` line."""
+    lines = []
+    for index, piece in enumerate(pieces):
+        message = {"role": "assistant", "content": piece}
+        if thinking is not None and index < 2:
+            message["thinking"] = thinking
+        lines.append(json.dumps({"message": message, "done": False}, ensure_ascii=False))
+    lines.append(json.dumps({"message": {"role": "assistant", "content": ""}, "done": True,
+                             "done_reason": "stop"}))  # fmt: skip
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def sse_chunk(content: str | None = None, *, finish: str | None = None, **delta: str) -> str:
+    """One OpenAI-compatible server-sent event: a `delta` (content, reasoning...) or a finish."""
+    if content is not None:
+        delta["content"] = content
+    data = {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+    return "data: " + json.dumps(data, ensure_ascii=False) + "\n\n"
+
+
+def sse_body(pieces: Sequence[str], *, reasoning: str | None = None, done: bool = True) -> bytes:
+    """An OpenAI-compatible stream in one read: reasoning deltas first when given, one content
+    delta per piece, then the finish and `[DONE]`."""
+    events = []
+    if reasoning is not None:
+        events.append(sse_chunk(reasoning=reasoning))
+        events.append(sse_chunk(reasoning_content=reasoning))
+    events += [sse_chunk(piece) for piece in pieces]
+    if done:
+        events.append(sse_chunk(finish="stop"))
+        events.append("data: [DONE]\n\n")
+    return "".join(events).encode("utf-8")
+
+
+def wire_reads(
+    provider: str, pieces: Sequence[str], *, reasoning: str | None = None
+) -> list[bytes]:
+    """The reply as `provider` streams it, one upstream read per chunk: Ollama's NDJSON lines
+    (`message.content`, with `message.thinking` on the first two when `reasoning` is given) or
+    the OpenAI-compatible events (`delta.content`, after `delta.reasoning` and
+    `delta.reasoning_content` deltas when given), each followed by the provider's own ending."""
+    if provider == "ollama":
+        body = ollama_lines(pieces, thinking=reasoning).decode("utf-8")
+        return [line.encode("utf-8") + b"\n" for line in body.removesuffix("\n").split("\n")]
+    if provider != "openai_compat":
+        raise ValueError(provider)
+    events = sse_body(pieces, reasoning=reasoning).decode("utf-8")
+    return [event.encode("utf-8") + b"\n\n" for event in events.removesuffix("\n\n").split("\n\n")]

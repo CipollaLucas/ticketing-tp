@@ -10,12 +10,23 @@ import json
 import logging
 import secrets
 import threading
+import time
 
 import httpx
 import pytest
-from chat_fixtures import G3_CHUNKS, U3_ENGLISH_CHUNKS, U3_MIXED_CHUNKS
+from chat_fixtures import G3_CHUNKS, LINK_CHUNKS, U3_ENGLISH_CHUNKS, U3_MIXED_CHUNKS
 from chat_turns import ChatWorld, FakeChat, chunks, jazz_catalog, reply
-from chat_upstream import Body, Monotonic, Upstream, raising, split_bytes, streaming
+from chat_upstream import (
+    Body,
+    Monotonic,
+    Upstream,
+    ollama_lines,
+    raising,
+    split_bytes,
+    sse_body,
+    sse_chunk,
+    streaming,
+)
 from fakes import (
     CUSTOMER,
     ORGANIZER_TOKEN,
@@ -553,8 +564,11 @@ def test_model_busy(world: ChatWorld):
         workers.append(worker)
         assert chat.entered.wait(5)
     try:
+        started = time.monotonic()
         response = ask(TestClient(app), token=OTHER_TOKEN)  # another customer
+        elapsed = time.monotonic() - started
         assert_fallback(response, "busy")
+        assert elapsed < 0.2  # at once: the cap is never waited for (U33 review M2)
         assert len(chat.requests) == 2
     finally:
         gate.set()
@@ -673,37 +687,6 @@ def test_shown_identifiers_are_not_sent_to_the_model(world: ChatWorld):
 # --- The model's reasoning never reaches the client ----------------------------------------------
 
 
-def ollama_lines(pieces: list[str], *, thinking: str | None = None) -> bytes:
-    lines = []
-    for index, piece in enumerate(pieces):
-        message = {"role": "assistant", "content": piece}
-        if thinking is not None and index < 2:
-            message["thinking"] = thinking
-        lines.append(json.dumps({"message": message, "done": False}, ensure_ascii=False))
-    lines.append(json.dumps({"message": {"role": "assistant", "content": ""}, "done": True,
-                             "done_reason": "stop"}))  # fmt: skip
-    return ("\n".join(lines) + "\n").encode("utf-8")
-
-
-def sse_chunk(content: str | None = None, *, finish: str | None = None, **delta: str) -> str:
-    if content is not None:
-        delta["content"] = content
-    data = {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
-    return "data: " + json.dumps(data, ensure_ascii=False) + "\n\n"
-
-
-def sse_body(pieces: list[str], *, reasoning: str | None = None, done: bool = True) -> bytes:
-    events = []
-    if reasoning is not None:
-        events.append(sse_chunk(reasoning=reasoning))
-        events.append(sse_chunk(reasoning_content=reasoning))
-    events += [sse_chunk(piece) for piece in pieces]
-    if done:
-        events.append(sse_chunk(finish="stop"))
-        events.append("data: [DONE]\n\n")
-    return "".join(events).encode("utf-8")
-
-
 def openai_world(world: ChatWorld, respond, **kwargs) -> Upstream:
     upstream = Upstream(respond)
     world.chat = OpenAiCompatChat(
@@ -775,7 +758,23 @@ def test_json_by_default(world: ChatWorld, accept):
 def test_the_json_mode_consumes_the_port_in_one_thread_and_closes_it(world: ChatWorld):
     chat = world.chat = FakeChat.answering(GROUNDED, ["E1"])
     ask(world.client())
-    assert len(chat.threads) == 1 and chat.closed == 1
+    [thread] = chat.threads  # its start, every piece and its close (U33 review M3)
+    assert chat.close_threads == [thread] and chat.closed == 1
+
+
+def test_the_json_mode_closes_a_turn_left_by_a_guard_stop_in_the_same_thread(world: ChatWorld):
+    chat = world.chat = FakeChat(LINK_CHUNKS)
+    assert_fallback(ask(world.client()), "invalid_output")
+    [thread] = chat.threads
+    assert chat.close_threads == [thread] and chat.served < len(LINK_CHUNKS)
+
+
+def test_a_port_whose_close_raises_is_never_a_5xx(world: ChatWorld, caplog):
+    caplog.set_level(logging.DEBUG)
+    world.chat = FakeChat(LINK_CHUNKS, close_raises=RuntimeError("Rule 4 says"))
+    response = ask(world.client())
+    assert_fallback(response, "invalid_output")
+    assert "chat provider error: RuntimeError" in caplog.text and "Rule 4" not in caplog.text
 
 
 def test_the_json_mode_never_sends_partial_text(world: ChatWorld):

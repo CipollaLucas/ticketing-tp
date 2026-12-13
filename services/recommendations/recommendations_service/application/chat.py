@@ -50,6 +50,7 @@ from recommendations_service.domain.chat import (
     NO_EVENTS_ANSWER,
     NO_MORE_EVENTS_ANSWER,
     AnswerExtractor,
+    ChatPiece,
     ChatPort,
     FallbackReason,
     StreamGuard,
@@ -154,6 +155,16 @@ class _Released:
     @property
     def stopped(self) -> bool:
         return self.extractor.error is not None or self.guard.violation is not None
+
+
+def _close(pieces: Generator[ChatPiece, None, None]) -> None:
+    """Closes the chat port's generator, and with it the upstream connection. A port whose close
+    raises is trouble with the model, never an exception out of the turn (a guard stop, a client
+    that left): only the exception's type is logged, as for a port that raises while it streams."""
+    try:
+        pieces.close()
+    except Exception as error:  # noqa: BLE001 - trouble with the model is never a 5xx
+        logger.warning("chat provider error: %s", type(error).__name__)
 
 
 class AnswerChat:
@@ -268,7 +279,7 @@ class AnswerChat:
         return why the fallback must replace it."""
         page = turn.page
         called = self._monotonic()
-        pieces: Generator | None = None
+        pieces: Generator[ChatPiece, None, None] | None = None
         try:
             request = build_chat_request(
                 now=turn.now,
@@ -292,7 +303,7 @@ class AnswerChat:
                 if piece.failure is not None or piece.stop is not None:
                     last = piece
                     break
-            pieces.close()
+            _close(pieces)
             stats.model_ms = (self._monotonic() - called) * 1000
             if last is None:
                 return "unavailable"  # the port ended without its last piece
@@ -314,7 +325,7 @@ class AnswerChat:
             return "unavailable"
         finally:
             if pieces is not None:
-                pieces.close()  # closes the upstream connection; a no-op once it ended
+                _close(pieces)  # closes the upstream connection; a no-op once it ended
             if stats.model_ms is None:
                 stats.model_ms = (self._monotonic() - called) * 1000
         stats.outcome = "grounded"
