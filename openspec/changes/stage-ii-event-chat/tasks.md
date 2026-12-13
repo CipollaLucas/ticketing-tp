@@ -99,13 +99,15 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   Verify with HTTP tests on a fake `ChatPort`, one per `event-chat` scenario that does not need the real model or the stream (those are 3.1 and 5.2), and a `caplog` check that neither the message, the history, the answer nor any reasoning is logged. Run `ruff check .`, `mypy recommendations_service tests` and `pytest -q -rs` in `services/recommendations`.
 
   Done: commit `a6dd0d7` (and `76b684b`, which updates the chat code comments to this change's decision numbers). Task review: spec PASS for 2.4 and 2.6, FAIL for 2.5 (fixed, see 2.5); code quality PASS. Results before the 2.5 fix: whole service 1274 passed with PostgreSQL and Redis (1237 passed, 37 skipped without them); `ruff` clean; `mypy` reported no issues in 87 files; 25 mutation checks caught, among them the limiter, the release of the concurrency cap, the cited-cards rule and the last-resort guard. The scenario-to-test map is in the implementer's report; stream-mode scenarios are 3.1 and real-model scenarios 5.2.
-- [ ] 2.7 Gateway and Compose (can run beside 2.1–2.6):
+- [x] 2.7 Gateway and Compose (can run beside 2.1–2.6):
   - `location = /api/v1/me/chat` with `proxy_buffering off`, `proxy_read_timeout 35s`, `client_max_body_size 16k` and no cache directive;
   - `scripts/h5_gateway_contract_check.py`: the route owner, and a rule that only this location may set `proxy_buffering off` or change `proxy_read_timeout` (to at least 35 s), with tests in `scripts/test_h5_gateway_contract_check.py`;
   - Compose: `CHAT_ENABLED` and `CHAT_PROVIDER: disabled` in the preview overlay; the Ollama overlay with `CHAT_PROVIDER`, `CHAT_BASE_URL` and `CHAT_API_KEY` read from `H5_CHAT_PROVIDER` (default `ollama`), `H5_CHAT_BASE_URL` (default `http://h5-ollama:11434`) and `H5_CHAT_API_KEY` (default empty).
 
   Verify that the check and its tests pass, that `nginx -t` passes in a throwaway `nginx:1.27-alpine` container, and that `docker compose … config` resolves with and without the Ollama overlays, run without `H5_CHAT_API_KEY` set.
-- [ ] 2.8 Smoke: extend `h5_recommendations_smoke.py` (CI path, `disabled` provider):
+
+  Done: commit `0fde220`. Results: the contract check passes and its tests give 51 passed; `nginx -t` passes in a throwaway container and inside the live Gateway; `docker compose … config` resolves with the three H5 files, with the Ollama overlay and with the GPU overlay added, without `H5_CHAT_API_KEY`. The contract check is stricter than this task: the chat location must also keep the 16k body limit, and the server-level `proxy_read_timeout 5s` must stay. The smoke's rate limit is lowered through the Compose variable `H5_CHAT_RATE_LIMIT` (default 20), set to 5 in the CI job.
+- [x] 2.8 Smoke: extend `h5_recommendations_smoke.py` (CI path, `disabled` provider):
   - 401 without a bearer, 403 for an owner, 422 for 501 characters, for 51 shown ids and for 4 history items;
   - 200 with `degraded: true`, `fallback_reason: disabled` and `has_more`;
   - a second request with the returned ids in `shown_event_ids` returns none of them;
@@ -115,7 +117,11 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - the correlation ID is checked in the Gateway, Recommendations, Identity and Ticketing logs, and the message text is in none of them.
 
   Verify that it passes on the local stack. CI runs it through the existing `h5-gateway-stage-i` steps.
-- [ ] 2.9 Warm-up CLI `python -m recommendations_service.chat_warmup`: one FULL-SIZE call (the real instruction and five demo events, with the same `num_ctx`) and a 180 s timeout, through the configured provider. It prints the load time and exits 0, or exits 1 with the failure reason. Verify with a test on a fake port, and run it once in 5.2.
+
+  Done: commits `fa1dc80`, `5673859`. The task review found that the Ollama run of the smoke in the Stage II demo guide (§10) would always fail, because that overlay now enables the chat with a model and the smoke expected the `disabled` answer. `5673859` adds `H5_EXPECT_CHAT` (`disabled` in the preview overlay and CI, `model` in the Ollama overlay; a shell value wins): `model` keeps every check that does not depend on the provider and accepts a grounded answer or a model fallback. It also repeats the 429 check once if the limit window changes during it. A scoped re-review confirmed the fix. Results: smoke tests 156 passed; correlation tests 28 passed; on the local stack (`disabled`), the smoke passed all 61 checks (13 of them for the chat) and the correlation check found the chat request in the Gateway, Recommendations, Identity and Ticketing logs, with a random marker from the message in none of the five service logs. `model` mode is verified with fakes only; the live run is 5.2.
+- [x] 2.9 Warm-up CLI `python -m recommendations_service.chat_warmup`: one FULL-SIZE call (the real instruction and five demo events, with the same `num_ctx`) and a 180 s timeout, through the configured provider. It prints the load time and exits 0, or exits 1 with the failure reason. Verify with a test on a fake port, and run it once in 5.2.
+
+  Done: commit `768c449`. The load time is the wall time of the whole call. Results: 20 tests on fake ports passed; whole service 1337 passed, 0 skipped with PostgreSQL and Redis; `ruff` clean; `mypy` reported no issues in 89 files. Not run against a real model yet (5.2).
 
 ## 3. Streaming (demoable with `curl -N -H 'Accept: text/event-stream'`)
 
