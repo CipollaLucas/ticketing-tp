@@ -1,5 +1,5 @@
 """HTTP routes of the recommendations, the preferences (design D4, D7, D9) and the chat
-(`stage-ii-event-chat` design D9).
+(`stage-ii-event-chat` design D9; its stream mode is in `http_chat_stream.py`).
 
 Status codes: 401 with `WWW-Authenticate: Bearer` for a missing or rejected bearer, 403 for an
 account that is not a customer, 422 for an invalid `limit` or text, 503 when Identity, the
@@ -37,6 +37,12 @@ from recommendations_service.composition import Services, get_services
 from recommendations_service.domain.catalog import EventInfo
 from recommendations_service.domain.reasons import Reason
 from recommendations_service.http_audit import correlation_id
+from recommendations_service.http_chat_stream import (
+    STREAM_HEADERS,
+    ChatEventStream,
+    done_fields,
+    wants_event_stream,
+)
 
 NO_STORE = {"Cache-Control": "no-store"}
 UNAUTHENTICATED = {**NO_STORE, "WWW-Authenticate": "Bearer"}
@@ -279,27 +285,11 @@ async def chat_body(request: Request) -> ChatBody:
         ) from None
 
 
-def _chat_event(event: EventInfo) -> dict[str, Any]:
-    return {
-        "id": event.id,
-        "name": event.name,
-        "venue": event.venue,
-        "start_at": _iso(event.start_at),
-        "end_at": _iso(event.end_at) if event.end_at is not None else None,
-    }
-
-
 def chat_response(done: ChatDone) -> dict[str, Any]:
     """The JSON mode's body: the answer of `done` (validated, fixed or the fallback), never the
-    streamed text alone, and the cards from the catalog copy."""
-    return {
-        "answer": done.answer,
-        "events": [_chat_event(e) for e in done.events],
-        "degraded": done.degraded,
-        "fallback_reason": done.fallback_reason,
-        "has_more": done.has_more,
-        "generated_at": _iso(done.generated_at),
-    }
+    streamed text alone, and the fields the stream's `done` carries (the cards from the catalog
+    copy, `degraded`, `fallback_reason`, `has_more`, `generated_at`)."""
+    return {"answer": done.answer, **done_fields(done)}
 
 
 def _whole_turn(events: Generator[ChatEvent, None, None]) -> ChatDone:
@@ -330,13 +320,16 @@ def post_chat(
     token: AccessToken,
     services: ServicesDep,
     body: Annotated[ChatBody, Depends(chat_body)],
-) -> JSONResponse:
-    """`POST /api/v1/me/chat`, JSON mode. 404 (off), 401, 422, 401/403/503 (Identity), 429 with
-    `Retry-After`, 503 (no catalog and no copy) are decided before the turn runs; after that every
-    outcome is a 200, the model's answer or a fallback. Every response is `no-store`."""
+) -> Response:
+    """`POST /api/v1/me/chat`. 404 (off), 401, 422, 401/403/503 (Identity), 429 with
+    `Retry-After`, 503 (no catalog and no copy) are decided before the turn runs, as JSON in both
+    modes; after that every outcome is a 200, the model's answer or a fallback: one JSON object,
+    or, when the request accepts `text/event-stream`, a stream of `token`, `replace` and `done`
+    frames. Every response is `no-store`."""
     answer_chat = services.answer_chat
     if answer_chat is None:
         raise HTTPException(503, CHAT_UNAVAILABLE, headers=NO_STORE)
+    streamed = wants_event_stream(",".join(request.headers.getlist("Accept")))
     # The calls before the model (Identity, Ticketing, Events, the embedding) share one deadline,
     # as the recommendations route does; the model has its own whole-turn deadline.
     with deadline.request_deadline(request.app.state.settings.request_deadline_seconds):
@@ -346,7 +339,7 @@ def post_chat(
             body.message,
             body.history,
             body.shown_event_ids,
-            mode="json",
+            mode="stream" if streamed else "json",
         )
     if start.outcome == "rate_limited":
         raise HTTPException(
@@ -356,4 +349,7 @@ def post_chat(
         )
     if start.outcome != "ok" or start.events is None:
         raise _failure(start.outcome, CHAT_UNAVAILABLE)
+    if streamed:
+        # The turn has not started: the response's own worker thread runs it, start to close.
+        return ChatEventStream(start.events, STREAM_HEADERS)
     return JSONResponse(chat_response(_whole_turn(start.events)), headers=NO_STORE)
