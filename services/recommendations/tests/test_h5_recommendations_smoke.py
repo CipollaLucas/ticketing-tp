@@ -390,9 +390,9 @@ def test_the_chat_limit_can_be_lowered_for_the_smoke() -> None:
     assert smoke.validate_environment({**ENV, "H5_CHAT_RATE_LIMIT": "5"}).chat_rate_limit == 5
 
 
-@pytest.mark.parametrize("bad", ["0", "2", "101", "-5", "five", "5.0"])
+@pytest.mark.parametrize("bad", ["0", "2", "3", "101", "-5", "five", "5.0"])
 def test_a_chat_limit_the_smoke_cannot_use_is_refused(bad: str) -> None:
-    # The chat checks send three counted messages as one customer before the limit check.
+    # The chat checks send four counted messages as one customer (three JSON, one streamed).
     with pytest.raises(smoke.SmokeRefused) as refused:
         smoke.validate_environment({**ENV, "H5_CHAT_RATE_LIMIT": bad})
     assert "H5_CHAT_RATE_LIMIT" in str(refused.value)
@@ -562,6 +562,123 @@ def test_the_window_index_is_the_service_s_fixed_window() -> None:
 DRAFT = str(UUID(int=999))
 
 
+# --- The streamed message (stage-ii-event-chat task 3.1) ------------------------------------------
+
+
+def frame(name: str, data: dict) -> str:
+    return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def done(reply: dict) -> dict:
+    return {key: value for key, value in reply.items() if key != "answer"}
+
+
+def as_stream(reply: dict, *, cards_early: bool = False) -> str:
+    """A chat answer as the stream mode sends it: a `replace` on a fallback, else one `token` per
+    word; then `done`. With `cards_early` the first frame carries the cards too."""
+    if reply["degraded"]:
+        texts = [("replace", reply["answer"])]
+    else:
+        texts = [("token", word + " ") for word in reply["answer"].split()]
+    frames = [
+        frame(
+            name, {"text": text, **({"events": reply["events"]} if cards_early and not n else {})}
+        )
+        for n, (name, text) in enumerate(texts)
+    ]
+    return "".join(frames) + frame("done", done(reply))
+
+
+def test_a_chat_stream_is_read_frame_by_frame() -> None:
+    text = frame("token", {"text": "Hola "}) + frame("done", done(grounded(["a"])))
+    assert smoke.sse_frames(text) == [("token", {"text": "Hola "}), ("done", done(grounded(["a"])))]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        '{"answer": "x"}',
+        frame("token", {"text": "Hola "}).removesuffix("\n"),  # not ended by a blank line
+        "event: token\ndata: {not json}\n\n",
+        'event: token\ndata: ["a list"]\n\n',
+        'event: cards\ndata: {"events": []}\n\n',
+        'data: {"text": "no event line"}\n\n',
+        'event: token\nid: 1\ndata: {"text": "x"}\n\n',
+    ],
+)
+def test_anything_else_is_not_a_chat_stream(text: str) -> None:
+    assert smoke.sse_frames(text) is None
+
+
+DISABLED_STREAM = [("replace", {"text": "No pude."}), ("done", done(fallback(["a", "b", "c"])))]
+
+
+def test_the_disabled_stream_is_one_replace_and_one_done() -> None:
+    assert smoke.stream_ok(DISABLED_STREAM, "disabled")
+
+
+@pytest.mark.parametrize(
+    "frames",
+    [
+        [("token", {"text": "Hola "}), *DISABLED_STREAM],  # text before the replace
+        [*DISABLED_STREAM[:1], *DISABLED_STREAM],  # two replaces
+        [DISABLED_STREAM[1], DISABLED_STREAM[0]],  # done not last
+        [("replace", {"text": "x"}), ("done", done(fallback(["a"], reason="timeout")))],
+        [("replace", {"text": "x"}), ("done", done(fallback(["a"], has_more=False)))],
+        [("replace", {"text": "x"}), ("done", done(fallback([])))],
+        [("replace", {"text": "x"}), ("done", done(fallback(["a", "b", "c", "d"])))],
+        [("replace", {"text": "x", "events": ["a"]}), DISABLED_STREAM[1]],  # a card too early
+        [("replace", {"text": ""}), DISABLED_STREAM[1]],
+        [("token", {"text": "Hola "}), ("done", done(grounded(["a"])))],
+        [DISABLED_STREAM[1]],
+    ],
+)
+def test_anything_else_fails_the_disabled_stream_check(frames: list) -> None:
+    assert not smoke.stream_ok(frames, "disabled")
+
+
+@pytest.mark.parametrize(
+    "frames",
+    [
+        [
+            ("token", {"text": "Te "}),
+            ("token", {"text": "recomiendo."}),
+            ("done", done(grounded(["a"]))),
+        ],
+        [("token", {"text": "Ninguno sirve."}), ("done", done(grounded([])))],
+        *(
+            [("replace", {"text": "No pude."}), ("done", done(fallback(["a"], reason=reason)))]
+            for reason in smoke.MODEL_FALLBACK_REASONS
+        ),
+        [  # text shown, then retracted
+            ("token", {"text": "Te recomiendo "}),
+            ("replace", {"text": "No pude."}),
+            ("done", done(fallback(["a"], reason="invalid_output"))),
+        ],
+    ],
+)
+def test_a_model_stream_is_tokens_then_done_or_a_replace_then_done(frames: list) -> None:
+    assert smoke.stream_ok(frames, "model")
+
+
+@pytest.mark.parametrize(
+    "frames",
+    [
+        DISABLED_STREAM,  # the disabled fallback is not a model turn
+        [("done", done(grounded(["a"])))],  # no text at all
+        [("token", {"text": "Hola "}), ("done", done(fallback(["a"], reason="timeout")))],
+        [("replace", {"text": "x"}), ("done", done(grounded(["a"])))],
+        [("replace", {"text": "x"}), ("token", {"text": "y "}), ("done", done(grounded([])))],
+        [("token", {"text": "Hola ", "events": [{"id": "a"}]}), ("done", done(grounded(["a"])))],
+        [("token", {"text": "Hola "}), ("done", done(grounded(["a", "b", "c", "d"])))],
+        [],
+    ],
+)
+def test_anything_else_fails_the_model_stream_check(frames: list) -> None:
+    assert not smoke.stream_ok(frames, "model")
+
+
 def listing(ids: list[str], status: int = 200) -> httpx.Response:
     return httpx.Response(status, json={"items": [{"id": i} for i in ids], "total": len(ids)})
 
@@ -649,6 +766,25 @@ class FakeGateway:
         return httpx.Response(404, json={"detail": "Not found"})
 
     def chat(self, request: httpx.Request) -> httpx.Response:
+        reply = self.chat_json(request)
+        wanted = request.headers.get("Accept") == smoke.EVENT_STREAM
+        if not wanted or reply.status_code != 200 or self.breaks.get("stream_as_json"):
+            return reply
+        answer = reply.json()
+        if self.breaks.get("stream_purchased"):
+            answer["events"] = [{"id": PURCHASED, "name": "Event 1"}]
+        if self.breaks.get("stream_events_not_a_list"):
+            answer["events"] = None
+        text = as_stream(answer, cards_early=bool(self.breaks.get("cards_early")))
+        headers = {
+            name: value
+            for name, value in reply.headers.items()
+            if name not in ("content-type", "content-length")
+        }
+        headers["Content-Type"] = smoke.EVENT_STREAM
+        return httpx.Response(200, content=text.encode(), headers=headers)
+
+    def chat_json(self, request: httpx.Request) -> httpx.Response:
         self.clock.now += self.step
         store = {"Cache-Control": "no-store"}
         if self.breaks.get("cacheable"):
@@ -752,7 +888,9 @@ def test_the_chat_section_passes_on_a_gateway_that_keeps_the_contract() -> None:
     assert all(marker in body["message"] for body in gateway.chat_bodies)
     # The limit check used its own customer: limit answered, then one refused.
     assert limited_counts(gateway) == [6]
-    assert sum(n for (token, _), n in gateway.counts.items() if token == "customer-token") == 3
+    # The customer of the other checks: first, repeat, next page and the streamed message.
+    assert sum(n for (token, _), n in gateway.counts.items() if token == "customer-token") == 4
+    assert any("chat stream: one replace (the fixed answer) and one done" in line for line in lines)
 
 
 def test_the_chat_section_names_the_purchased_event_in_its_message() -> None:
@@ -777,8 +915,8 @@ def test_the_limited_messages_show_every_upcoming_event_so_no_model_is_called() 
     ]
     assert len(limited) == 6
     assert all(set(body["shown_event_ids"]) == {*CATALOG, DRAFT} for body in limited)
-    # first, repeat and the next page: the only turns that reach the model
-    assert gateway.model_turns == 3
+    # first, repeat, the next page and the streamed message: the only turns that reach the model
+    assert gateway.model_turns == 4
     assert any("5 of 5 limited messages got the fixed answer" in line for line in lines)
 
 
@@ -787,7 +925,7 @@ def test_with_a_catalog_too_big_to_show_the_limited_messages_reach_the_model() -
     gateway = FakeGateway(limit=5, reply="grounded", catalog=catalog)
     checks, lines = run_chat_section(gateway, expect_chat="model")
     assert checks.failed == [], lines
-    assert gateway.model_turns == 3 + 5
+    assert gateway.model_turns == 4 + 5
     assert any("more upcoming events than fit in shown_event_ids" in line for line in lines)
 
 
@@ -796,6 +934,7 @@ def test_the_chat_section_passes_in_model_mode_on_a_model_reply(reply: str) -> N
     checks, lines = run_chat_section(FakeGateway(reply=reply), expect_chat="model")
     assert checks.failed == [], lines
     assert any(line.startswith("NOTE: chat: the first reply is") for line in lines)
+    assert any(line.startswith("NOTE: chat stream: ") for line in lines)
 
 
 def test_a_model_reply_that_cites_nothing_passes_and_skips_the_unobservable_next_page() -> None:
@@ -803,7 +942,7 @@ def test_a_model_reply_that_cites_nothing_passes_and_skips_the_unobservable_next
     checks, lines = run_chat_section(gateway, expect_chat="model")
     assert checks.failed == [], lines
     assert any("the next-page exclusion is not observable" in line for line in lines)
-    assert gateway.model_turns == 2  # no next-page turn
+    assert gateway.model_turns == 3  # first, repeat and the stream: no next-page turn
 
 
 def test_the_disabled_fallback_fails_in_model_mode() -> None:
@@ -832,6 +971,10 @@ def test_more_than_3_events_fail_in_model_mode() -> None:
         ("no_limit", "429"),
         ("long_accepted", "501 characters"),
         ("echo", "501 characters"),
+        ("stream_as_json", "chat stream: 200 text/event-stream"),
+        ("cards_early", "chat stream: "),
+        ("stream_purchased", "not the purchased one"),
+        ("stream_events_not_a_list", "not the purchased one"),
     ],
 )
 @pytest.mark.parametrize(("mode", "reply"), [("disabled", "disabled"), ("model", "grounded")])

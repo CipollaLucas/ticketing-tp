@@ -45,12 +45,19 @@ the mode: `disabled` expects the `disabled` fallback with `has_more`; `model` ex
 (`degraded: false`) or a model fallback (`busy`, `unavailable`, `timeout`, `invalid_output`). In `model`
 mode a reply may cite no event, and the next-page check is then reported as not observable.
 
+Last, the same customer sends its message once more as a stream (`Accept: text/event-stream`, task
+3.1): the Gateway must answer 200 `text/event-stream` with `no-store` and no `HIT`, and the frames
+must be, with `disabled`, one `replace` and one `done` (the disabled fallback); with `model`, `token`
+frames then `done`, or a `replace` then `done` with a model reason. In both, `done` is the one last
+frame and the only one with events (at most 3, none purchased). NGINX consumes the service's
+`X-Accel-Buffering: no`, so the smoke does not expect it; it only notes whether it was seen.
+
 A real turn costs up to `CHAT_TIMEOUT_SECONDS`, so the smoke sends as few as the checks allow: the first,
-the repeated and the next-page message. The limited customer's messages show every upcoming event of the
-catalog (when they fit in the 50 `shown_event_ids`), so the service answers each with the fixed "no
-tengo más" text and never calls the model; the limiter counts them all the same, before retrieval. If the
-window changes between the first and the last limited message, the limit check is repeated once with a
-fresh customer.
+the repeated, the next-page and the streamed message. The limited customer's messages show every
+upcoming event of the catalog (when they fit in the 50 `shown_event_ids`), so the service answers each
+with the fixed "no tengo más" text and never calls the model; the limiter counts them all the same,
+before retrieval. If the window changes between the first and the last limited message, the limit
+check is repeated once with a fresh customer.
 
 Every chat message of the run carries one random marker. `H5_CHAT_MARKER=<marker>` and
 `H5_CHAT_TRACE_ID=<32 hex>` are printed so that `scripts/verify_h5_correlation.py` can find the chat
@@ -59,6 +66,7 @@ request in the Gateway, Recommendations, Identity and Ticketing logs and prove n
 Exit status: 0 every check passed; 1 a check failed or a step could not run; 2 refused to run.
 """
 
+import json
 import os
 import re
 import secrets
@@ -94,8 +102,9 @@ MAX_SHOWN_EVENTS = 50
 MAX_HISTORY = 3
 MAX_CHAT_CARDS = 3
 DEFAULT_CHAT_RATE_LIMIT = 20
-# The chat checks send three counted messages as one customer before the limit check.
-MIN_CHAT_RATE_LIMIT = 3
+# The chat checks send four counted messages as one customer (three JSON, one streamed), apart from
+# the customer of the limit check.
+MIN_CHAT_RATE_LIMIT = 4
 MAX_CHAT_RATE_LIMIT = 100
 # The service's CHAT_RATE_WINDOW_SECONDS. At least a minute, so the limit check fits in one window.
 DEFAULT_CHAT_WINDOW_SECONDS = 600
@@ -106,6 +115,9 @@ CHAT_MARKER = re.compile(r"chatmark[0-9a-f]{24}\Z")
 EXPECT_CHAT_VALUES = ("disabled", "model")
 # The reasons a model turn may fall back with (design D9); `disabled` comes only from no model.
 MODEL_FALLBACK_REASONS = ("busy", "unavailable", "timeout", "invalid_output")
+# The stream mode (design D9): the frames a chat stream may hold.
+EVENT_STREAM = "text/event-stream"
+STREAM_FRAMES = ("token", "replace", "done")
 
 
 class SmokeRefused(Exception):
@@ -324,6 +336,68 @@ def reply_outcome(body: Mapping[str, Any]) -> str:
     if body.get("degraded") is True:
         return f"a fallback ({body.get('fallback_reason')})"
     return "an answer without fallback"
+
+
+def sse_frames(text: str) -> list[tuple[str, dict[str, Any]]] | None:
+    """The frames of a chat stream, or None when the body is not one: every frame is an `event:`
+    line naming `token`, `replace` or `done` and one `data:` line with a JSON object, ended by a
+    blank line, and nothing else."""
+    if not text.endswith("\n\n"):
+        return None
+    frames: list[tuple[str, dict[str, Any]]] = []
+    for block in text.removesuffix("\n\n").split("\n\n"):
+        lines = block.split("\n")
+        if (
+            len(lines) != 2
+            or not lines[0].startswith("event: ")
+            or not lines[1].startswith("data: ")
+        ):
+            return None
+        name = lines[0].removeprefix("event: ")
+        try:
+            data = json.loads(lines[1].removeprefix("data: "))
+        except ValueError:
+            return None
+        if name not in STREAM_FRAMES or not isinstance(data, dict):
+            return None
+        frames.append((name, data))
+    return frames
+
+
+def stream_ok(frames: list[tuple[str, dict[str, Any]]], expect_chat: str) -> bool:
+    """A chat stream as design D9 says. In both modes: `done` once and last, at most one `replace`
+    and right before `done`, every other frame a non-empty `text` and nothing else (cards only in
+    `done`), at most 3 cards. `disabled`: exactly a `replace` and a `done` with the disabled
+    fallback (degraded, `disabled`, `has_more`, 1 to 3 events). `model`: `token` frames and a
+    `done` without fallback, or a `replace` (after any retracted tokens) and a `done` with a model
+    reason."""
+    names = [name for name, _ in frames]
+    if not names or names.count("done") != 1 or names[-1] != "done" or names.count("replace") > 1:
+        return False
+    if "replace" in names and names.index("replace") != len(names) - 2:
+        return False
+    *before, (_, done) = frames
+    if any(set(data) != {"text"} or not data["text"] or not isinstance(data["text"], str)
+           for _, data in before):  # fmt: skip
+        return False
+    events = done.get("events")
+    if not isinstance(events, list) or len(events) > MAX_CHAT_CARDS:
+        return False
+    if expect_chat == "disabled":
+        return (
+            names == ["replace", "done"]
+            and done.get("degraded") is True
+            and done.get("fallback_reason") == "disabled"
+            and done.get("has_more") is True
+            and len(events) >= 1
+        )
+    if "replace" in names:
+        return (
+            done.get("degraded") is True and done.get("fallback_reason") in MODEL_FALLBACK_REASONS
+        )
+    return (
+        "token" in names and done.get("degraded") is False and done.get("fallback_reason") is None
+    )
 
 
 def retry_after_ok(reply: httpx.Response, window: int = DEFAULT_CHAT_WINDOW_SECONDS) -> bool:
@@ -1017,6 +1091,59 @@ def section_chat(
         purchased_id not in returned,
     )
     section_chat_limit(probe, checks, config, token, marker, draft_event_id, now)
+    section_chat_stream(probe, checks, config, token, message, purchased_id)
+
+
+def section_chat_stream(
+    probe: Probe, checks: Checks, config: Config, token: str, message: str, purchased_id: str
+) -> None:
+    """The customer's message once more, as a stream through the Gateway's chat location
+    (task 3.1). Its frames are checked whole: the provider `disabled` answers at once, and a model
+    turn ends within `CHAT_TIMEOUT_SECONDS`, below the client's timeout."""
+    reply = probe.post(
+        CHAT_PATH, json={"message": message}, headers={**bearer(token), "Accept": EVENT_STREAM}
+    )
+    media_type = reply.headers.get("Content-Type", "").split(";")[0].strip()
+    checks.check(
+        "chat stream: 200 text/event-stream through the Gateway, no-store, not a Gateway HIT",
+        reply.status_code == 200
+        and media_type == EVENT_STREAM
+        and no_store(reply)
+        and reply.headers.get("X-Cache-Status") != "HIT",
+        f"status {reply.status_code}, Content-Type {reply.headers.get('Content-Type')}, "
+        f"Cache-Control {reply.headers.get('Cache-Control')}, "
+        f"X-Cache-Status {reply.headers.get('X-Cache-Status')}",
+    )
+    frames = sse_frames(reply.text) if reply.status_code == 200 else None
+    names = [name for name, _ in frames or []]
+    checks.check(
+        "chat stream: token frames then done, or one replace then done with a model reason"
+        if config.expect_chat == "model"
+        else "chat stream: one replace (the fixed answer) and one done (the disabled fallback)",
+        frames is not None and stream_ok(frames, config.expect_chat),
+        "not a chat stream"
+        if frames is None
+        else f"frames {names}, done {[data for name, data in frames if name == 'done'][-1:]}",
+    )
+    if not frames or names[-1] != "done":
+        return
+    done = frames[-1][1]
+    cards = done.get("events")
+    cards = cards if isinstance(cards, list) else []
+    events = [str(card.get("id")) if isinstance(card, dict) else "?" for card in cards]
+    checks.check(
+        "chat stream: done holds at most 3 events and not the purchased one",
+        isinstance(done.get("events"), list)
+        and len(events) <= MAX_CHAT_CARDS
+        and purchased_id not in events,
+        f"{len(events)} events",
+    )
+    checks.out(
+        f"NOTE: chat stream: {names.count('token')} token, {names.count('replace')} replace and "
+        f"1 done frames; done degraded {done.get('degraded')}, reason "
+        f"{done.get('fallback_reason')}, {len(events)} events; X-Accel-Buffering "
+        f"{'seen' if 'X-Accel-Buffering' in reply.headers else 'not seen'} (NGINX consumes it)"
+    )
 
 
 def section_chat_limit(
