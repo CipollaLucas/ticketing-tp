@@ -69,7 +69,7 @@
 
 ## 6. Caching layers (required)
 
-- [ ] 6.1 In Events, add `Cache-Control`, a deterministic `ETag` and 304 to the catalog and detail routes, and `no-store` to the detail 404 (design D10). Verify with HTTP tests every `caching-policy` scenario for public event reads, including `If-None-Match` lists and `W/` values. Run `ruff`, `mypy` and `pytest -q -rs` in `services/events`.
+- [x] 6.1 In Events, add `Cache-Control`, a deterministic `ETag` and 304 to the catalog and detail routes, and `no-store` to the detail 404 (design D10). Verify with HTTP tests every `caching-policy` scenario for public event reads, including `If-None-Match` lists and `W/` values. Run `ruff`, `mypy` and `pytest -q -rs` in `services/events`. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/6.1-events-cache-headers.md).
 - [ ] 6.2 Implement the `CachePort` adapters `redis_cache` and `null_cache`, the keys and TTLs of design D9, the list fingerprint, the `DEL` on preference save, a miss when an item has started, no caching of degraded responses, and the `X-Recommendations-Cache` header. Verify with:
   - unit tests on an in-memory fake;
   - an integration test against Redis (`TEST_REDIS_URL`), including the `BYPASS` behavior when the server refuses connections.
