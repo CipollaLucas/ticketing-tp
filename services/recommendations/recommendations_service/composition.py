@@ -44,8 +44,18 @@ class Services:
             self.engine.dispose()
 
 
+def build_engine(settings: Settings) -> Engine:
+    """The database engine. It connects on first use, never here."""
+    return sa.create_engine(settings.database_url, pool_pre_ping=True)
+
+
+def build_catalog(settings: Settings) -> HttpCatalog:
+    """The Events catalog client; shared with the reindex warm-up (`reindex.py`)."""
+    return HttpCatalog(settings.events_service_url, settings.upstream_timeout_seconds)
+
+
 def build_services(settings: Settings) -> Services:
-    engine = sa.create_engine(settings.database_url, pool_pre_ping=True)
+    engine = build_engine(settings)
     preferences = PgPreferencesStore(engine)
     # The Redis adapter is a later task (design D9): until then there is no distributed cache.
     cache = NullCache()
@@ -62,7 +72,7 @@ def build_services(settings: Settings) -> Services:
     return Services(
         recommend=RecommendForCustomer(
             identity=identity,
-            catalog=HttpCatalog(settings.events_service_url, settings.upstream_timeout_seconds),
+            catalog=build_catalog(settings),
             signals=HttpPurchaseSignals(
                 settings.ticketing_service_url,
                 settings.recommendations_internal_token,
