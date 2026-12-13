@@ -38,6 +38,7 @@ from recommendations_service.adapters.embedding import (
     DisabledEmbedding,
     OpenAICompatibleEmbedding,
 )
+from recommendations_service.adapters.null_cache import NullCache
 from recommendations_service.application.ports import PreferenceRecord
 from recommendations_service.application.preferences import ReadPreferences, SavePreferences
 from recommendations_service.application.recommend import RecommendForCustomer
@@ -87,7 +88,7 @@ class Stack:
             save_preferences=SavePreferences(
                 identity=self.identity, store=self.preferences, cache=self.cache
             ),
-            distributed_cache=self.distributed_cache,
+            cache=self.cache if self.distributed_cache else NullCache(),
         )
 
     def app(self) -> FastAPI:

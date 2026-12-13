@@ -1,15 +1,15 @@
 """Composition root (design D1, D11): the adapters and the store built from `Settings`.
 
-Nothing here connects: the SQLAlchemy engine opens connections on first use, and the HTTP
-adapters open one per call. So building the services needs no database, no cache and no
-network, and `/health` stays dependency free. A misconfiguration (an unknown embedding
+Nothing here connects: the SQLAlchemy engine opens connections on first use, the Redis client
+too, and the HTTP adapters open one per call. So building the services needs no database, no
+cache and no network, and `/health` stays dependency free. A misconfiguration (an unknown embedding
 provider) raises `ValueError` here, which stops the app at startup.
 
 Tests replace `get_services` through `app.dependency_overrides`.
 """
 
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import sqlalchemy as sa
 from fastapi import Request
@@ -20,7 +20,9 @@ from recommendations_service.adapters.events_http import HttpCatalog
 from recommendations_service.adapters.identity_http import HttpIdentity
 from recommendations_service.adapters.null_cache import NullCache
 from recommendations_service.adapters.pg_store import PgEmbeddingStore, PgPreferencesStore
+from recommendations_service.adapters.redis_cache import RedisCache
 from recommendations_service.adapters.ticketing_http import HttpPurchaseSignals
+from recommendations_service.application.ports import CachePort
 from recommendations_service.application.preferences import ReadPreferences, SavePreferences
 from recommendations_service.application.recommend import RecommendForCustomer
 from recommendations_service.settings import Settings
@@ -30,18 +32,35 @@ _build_lock = threading.Lock()
 
 @dataclass(frozen=True)
 class Services:
-    """What the routes call. `distributed_cache` is False while the cache is the null cache:
-    the routes then report `X-Recommendations-Cache: BYPASS`, because no list is ever stored."""
+    """What the routes call, and the cache they were built with.
+
+    `distributed_cache` is derived from that cache, not a flag kept in step by hand: it is False
+    for the null cache, and the routes then report `X-Recommendations-Cache: BYPASS`, because no
+    list is ever stored."""
 
     recommend: RecommendForCustomer
     read_preferences: ReadPreferences
     save_preferences: SavePreferences
-    distributed_cache: bool = True
+    cache: CachePort = field(default_factory=NullCache)
     engine: Engine | None = None
+
+    @property
+    def distributed_cache(self) -> bool:
+        return not isinstance(self.cache, NullCache)
 
     def close(self) -> None:
         if self.engine is not None:
             self.engine.dispose()
+        if isinstance(self.cache, RedisCache):
+            self.cache.close()
+
+
+def build_cache(settings: Settings) -> CachePort:
+    """Redis when `redis_url` is set, else the null cache. A malformed URL stops the app at
+    startup (`ValueError`, without the URL in its message)."""
+    if not settings.redis_url:
+        return NullCache()
+    return RedisCache.from_url(settings.redis_url, settings.redis_socket_timeout)
 
 
 def build_engine(settings: Settings) -> Engine:
@@ -57,8 +76,6 @@ def build_catalog(settings: Settings) -> HttpCatalog:
 def build_services(settings: Settings) -> Services:
     engine = build_engine(settings)
     preferences = PgPreferencesStore(engine)
-    # The Redis adapter is a later task (design D9): until then there is no distributed cache.
-    cache = NullCache()
     identity = HttpIdentity(
         settings.identity_service_url,
         settings.identity_service_token,
@@ -66,6 +83,7 @@ def build_services(settings: Settings) -> Services:
     )
     try:
         embeddings = build_embedding_port(settings)
+        cache = build_cache(settings)
     except ValueError:
         engine.dispose()
         raise
@@ -86,7 +104,7 @@ def build_services(settings: Settings) -> Services:
         ),
         read_preferences=ReadPreferences(identity=identity, store=preferences),
         save_preferences=SavePreferences(identity=identity, store=preferences, cache=cache),
-        distributed_cache=False,
+        cache=cache,
         engine=engine,
     )
 

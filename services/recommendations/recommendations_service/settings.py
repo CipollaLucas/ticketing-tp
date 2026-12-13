@@ -6,7 +6,10 @@ class Settings(BaseSettings):
         "postgresql+psycopg://recommendations:local-recommendations-only"
         "@recommendations-db:5432/recommendations"
     )
+    # Empty means no distributed cache (the null cache). The URL may hold a password: it is a
+    # secret, never logged. The timeout is both the connect and the read timeout (design D9).
     redis_url: str = ""
+    redis_socket_timeout: float = 0.2
     identity_service_url: str = "http://identity:8001"
     events_service_url: str = "http://events:8002"
     ticketing_service_url: str = "http://ticketing:8003"
