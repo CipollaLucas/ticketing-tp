@@ -42,7 +42,7 @@ services:
 
   h5-recommendations:
     build: ./services/recommendations
-    # Migrations are idempotent, so the guide's explicit `exec ... alembic upgrade head` is optional.
+    # The container migrates its own database at start (idempotent), so no separate migration step is needed.
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn recommendations_service.main:app --host 0.0.0.0 --port 8004"]
     environment:
       DATABASE_URL: postgresql+psycopg://h5_recommendations:h5-test-only@h5-recommendations-db:5432/h5_recommendations_test

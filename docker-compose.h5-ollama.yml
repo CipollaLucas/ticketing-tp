@@ -4,6 +4,9 @@
 #   teammates:   docker volume create h5-ollama-models, then pull embeddinggemma:300m into it
 #   this machine: H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro reuses downloaded models
 #                 read-only, without writing to the other project's volume.
+# Because h5-recommendations depends_on h5-ollama being healthy, an unhealthy Ollama blocks
+# Recommendations and therefore the Gateway. That is acceptable for an optional local overlay:
+# drop the overlay to bring the stack up without a model (provider `disabled`).
 services:
   h5-ollama:
     image: ollama/ollama:0.40.5
