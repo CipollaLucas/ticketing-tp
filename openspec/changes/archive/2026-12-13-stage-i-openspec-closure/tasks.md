@@ -84,7 +84,7 @@ Each historical change's own archive task is checked in 5.1, right before archiv
 ## 8. Pull request and review
 
 - [x] 8.1 Push `chore/stage-i-openspec-closure` and open one PR to `main`. A draft is allowed early so review can start. The description must cover the reconciliation summary per change, the descope list and the 6.2 outputs. Verify that all 12 CI jobs are green on the PR head. Result: [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110). [Run 47365574373](https://github.com/CipollaLucas/ticketing-tp/actions/runs/47365574373) on head `28dede6` passed 12/12; its `openspec` job reported `--all --strict` 24/24 and `--archived` 22/22.
-- [ ] 8.2 Obtain approval from a reviewer who did not author this PR. Verify that the approval is recorded on GitHub.
+- [x] 8.2 Obtain approval from a reviewer who did not author this PR. Verify that the approval is recorded on GitHub. Evidence: #110 was squash-merged into `main` on 2026-12-13 (`bea5a03`) by CipollaLucas, who did not author it. Caveat: GitHub records that merge, not a formal approving review; on 2026-12-13 the team decided to archive this change with the merge as the record (follow-up PR `chore/openspec-archive-stage-ii`).
 
 ## Descoped / deferred
 
@@ -94,7 +94,7 @@ These items are not done. Each one lists the reason and the evidence that exists
 
 ## Workflow follow-up
 
-- After approval and green CI, archive this change as the final commit of the same PR with `openspec archive stage-i-openspec-closure --yes`. Then run `validate --all --strict` and `--archived` with 2.1.1, push, re-request approval if GitHub dismissed it, and squash-merge.
+- Deviation (2026-12-13): #110 was merged before the archive commit was added, so this change is archived in the follow-up PR `chore/openspec-archive-stage-ii`, with `validate --all --strict` and `--archived` (2.1.1).
 - Stage II, first change: consolidate the main specs by bounded context and rewrite their scenarios as Given/When/Then.
 - A separate `fix/` change for the Legacy issues found during exploration, tracked in [#111](https://github.com/CipollaLucas/ticketing-tp/issues/111):
   - the HTTP request log is never emitted, because no logging configuration exists;

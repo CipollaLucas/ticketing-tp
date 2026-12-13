@@ -40,7 +40,7 @@ The three rankings are fused with weighted Reciprocal Rank Fusion and diversifie
 
 **Decision records:** ADR-0015 (caching strategy) and ADR-0016 (hybrid recommender and model providers). ADR-0014 is reserved by #113.
 
-**Stretch goal, not in the specs:** a conversational side panel that uses retrieval-augmented generation with a local chat model (`gemma4:e4b`). It starts only after everything above is done, and its specs would be added through an update of this change first.
+**Stretch goal, not in this change:** a conversational side panel that uses retrieval-augmented generation with a local chat model (`gemma4:e4b`). It was moved to its own change, `stage-ii-event-chat` (branch `feat/stage-ii-event-chat`, separate PR), so that this change can be archived as it is.
 
 **Out of scope:**
 - event categories (Stage III search by type);

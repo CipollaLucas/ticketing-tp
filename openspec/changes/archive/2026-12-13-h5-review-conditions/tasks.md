@@ -63,6 +63,6 @@
 
 ## Workflow follow-up
 
-- After the PR is approved and CI is green, archive this change as the last commit (`openspec archive h5-review-conditions --yes`), re-validate and push.
+- Deviation (2026-12-13): #115 was approved on GitHub by CipollaLucas and squash-merged (`f887a3d`) before the archive commit was added, so this change is archived in the follow-up PR `chore/openspec-archive-stage-ii`, with `validate --all --strict` and `--archived` (2.1.1).
 - If #110 merges before this PR, rebase onto `main` (`git rebase --onto origin/main chore/stage-i-openspec-closure`) and re-run CI.
 - After the merge, confirm that #112, #33 and #34 closed.

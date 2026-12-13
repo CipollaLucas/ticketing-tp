@@ -1,6 +1,6 @@
 # Entrega Etapa II — Recomendaciones y caché (Tópicos II 2026)
 
-Estado al 13/12/2026: **Etapa II implementada y verificada localmente por el equipo, en revisión**. El PR es el [#117](https://github.com/CipollaLucas/ticketing-tp/pull/117), abierto contra `main` y reabasado sobre `main` el 13/12/2026, después del merge de #115 y #116. La CI de GitHub pasó en verde (13 de 13 jobs) sobre `515fdbb` ([corrida 49140184568](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49140184568)) y, después del rebase, sobre `bb59c6c` ([corrida 49150658974](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49150658974)), que incluye 10.1, el endurecimiento y los arreglos de las revisiones; la primera corrida ([49130394805](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49130394805)) también fue verde sobre `4182dd3`. Ningún revisor humano aprobó el change. Este documento no afirma ninguna aprobación, ninguna corrida de CI ni ningún resultado con un modelo de embeddings real que no exista (el único resultado con un modelo real es el del 13/12/2026 descrito más abajo, con sus salvedades). La fecha de entrega usada por el equipo es el 14/12/2026. No se incluye pago real y el corte a producción sigue en **NO-GO**.
+Estado al 13/12/2026: **Etapa II implementada, verificada y mergeada en `main`**. El PR [#117](https://github.com/CipollaLucas/ticketing-tp/pull/117) se mergeó el 13/12/2026 (squash `1dcc948`), después de reabasarlo sobre `main` tras el merge de #115 y #116, y el change se archivó en un PR aparte (`chore/openspec-archive-stage-ii`). La CI de GitHub pasó en verde (13 de 13 jobs) sobre la cabeza final `b9183de` ([corrida 49152293757](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49152293757)), sobre `515fdbb` ([corrida 49140184568](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49140184568)) y, después del rebase, sobre `bb59c6c` ([corrida 49150658974](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49150658974)), que incluye 10.1, el endurecimiento y los arreglos de las revisiones; la primera corrida ([49130394805](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49130394805)) también fue verde sobre `4182dd3`. El merge lo hizo CipollaLucas, que no es el autor del PR; según el equipo, lo aprobó, pero GitHub registra el merge y no una review formal. Este documento no afirma ninguna aprobación, ninguna corrida de CI ni ningún resultado con un modelo de embeddings real que no exista (el único resultado con un modelo real es el del 13/12/2026 descrito más abajo, con sus salvedades). La fecha de entrega usada por el equipo es el 14/12/2026. No se incluye pago real y el corte a producción sigue en **NO-GO**.
 
 ## Alcance previsto por el enunciado
 El enunciado pide, para la Etapa II, la integración con un sistema de recomendación y caché:
@@ -49,14 +49,14 @@ flowchart LR
     R -.->|opcional| M[Proveedor de embeddings\nOllama u OpenAI compatible]
 ```
 
-El Gateway sigue respondiendo 404 a `/api/v1/internal/` desde el navegador. Los diagramas de secuencia (recomendación con caché vacía y con HIT, guardado de preferencias, caídas de Redis y de Events) están en la sección *Sequence diagrams* del [design](../openspec/changes/stage-ii-recommendations-cache/design.md).
+El Gateway sigue respondiendo 404 a `/api/v1/internal/` desde el navegador. Los diagramas de secuencia (recomendación con caché vacía y con HIT, guardado de preferencias, caídas de Redis y de Events) están en la sección *Sequence diagrams* del [design](../openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/design.md).
 
 ## Decisiones
 
 - [ADR-0015](ADR-0015-caching-strategy.md): estrategia de caché por tipo de dato (design D7 a D9).
 - [ADR-0016](ADR-0016-hybrid-recommender.md): recomendador híbrido por contenido y proveedores de embeddings (design D4 a D6).
-- Estado de ambos ADR: **Proposed — implementados en este change; aceptación pendiente de la revisión del PR y de la CI**. Pasan a Accepted en el commit de archivo del change, no antes.
-- [Design](../openspec/changes/stage-ii-recommendations-cache/design.md), D1 a D14: cuarto servicio H5 (D1), lectura por API sin replicar (D2), señales de Ticketing tras un puerto (D3), ranking híbrido (D4), proveedor de embeddings con `embeddinggemma` por defecto (D5), vectores en pgvector por contenido (D6), política de caché (D7), `proxy_cache` del Gateway en dos locations (D8), Redis cache-aside que se omite si cae (D9), cabeceras y 304 en Events (D10), Compose, Ollama y CI (D11), React (D12), datos de demo y evaluación opcional (D13), panel conversacional como extra fuera de las specs (D14, **no implementado**).
+- Estado de ambos ADR: **Accepted** desde el 13/12/2026, en el archivo del change, después del merge de #117 y de la CI en verde sobre su cabeza `b9183de`.
+- [Design](../openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/design.md), D1 a D14: cuarto servicio H5 (D1), lectura por API sin replicar (D2), señales de Ticketing tras un puerto (D3), ranking híbrido (D4), proveedor de embeddings con `embeddinggemma` por defecto (D5), vectores en pgvector por contenido (D6), política de caché (D7), `proxy_cache` del Gateway en dos locations (D8), Redis cache-aside que se omite si cae (D9), cabeceras y 304 en Events (D10), Compose, Ollama y CI (D11), React (D12), datos de demo y evaluación opcional (D13), panel conversacional como extra fuera de las specs (D14, **no está en este change**: pasó a su propio change, `stage-ii-event-chat`, con PR aparte).
 - Dos cambios deliberados a specs durante la implementación: un escenario del requisito de diversidad MMR se reescribió y se agregó el de "evento débilmente relevante", y la spec `caching-policy` se enmendó para que una lista degradada nunca se cachee (por eso, sin modelo, una request repetida es `MISS` y no `HIT`).
 
 ## Evidencias y trazabilidad
@@ -103,23 +103,23 @@ Los datos de la demo son inventados: sirven para comprobar que el recorrido func
 | Tarea 2.1: spike con un modelo de embeddings real (Ollama, `embeddinggemma`) | **Hecha** (13/12/2026, con la aprobación del usuario para montar el volumen `ollama` en solo lectura). Texto de la tarea ajustado a lo ocurrido: `embeddinggemma:300m` medido en CPU y GPU; `embeddinggemma-2:270m` intentado, no corre aquí. Salvedades: datos sintéticos, muestra pequeña y arranque en frío de GPU de 26 s (más que el límite de 3 s). La imagen fijada antes (`0.40.5`) no encontraba el modelo de ese volumen; el archivo usa ahora `0.32.5` por defecto (`H5_OLLAMA_IMAGE` la reemplaza) |
 | Calidad del ranking semántico (señal `dense`) con un modelo real | **Medida solo con datos sintéticos**: 10 textos, 3 consultas y 24 eventos de demo; los eventos relacionados suben y se vieron listas distintas por perfil. No es la calidad con datos reales; la evaluación hit-rate@5 (tarea 10.1) se hizo sobre una población simulada y sintética (ver su fila). Con el modelo activo, los motivos `similar_to_purchase` (casi siempre presente) y `matches_preferences` (solo por palabras compartidas) son orientativos |
 | `HIT` de una lista de recomendaciones con Ollama | **Observado** el 13/12/2026 (smoke con `H5_RECOMMENDATIONS_HIT_OBSERVED=true`; `MISS` y luego `HIT`), también con los archivos del repositorio sin cambios locales. La sección 10 de la guía está actualizada con esto |
-| CI en GitHub | [Corrida 49140184568](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49140184568): 13 de 13 jobs en verde sobre `515fdbb`. Los commits posteriores que cambien código necesitan su propia corrida |
+| CI en GitHub | [Corrida 49152293757](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49152293757): 13 de 13 jobs en verde sobre `b9183de`, la cabeza final de #117. Antes: [corrida 49150658974](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49150658974) sobre `bb59c6c` (después del rebase) y [corrida 49140184568](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49140184568) sobre `515fdbb` |
 | Tarea 8.4: UAT en Chromium y verificación del OpenAPI de Recomendaciones | **Hecha localmente, con salvedades** (ver la fila 8.4 de la tabla de evidencias): Playwright 1.56 de la CI sin correr, 404/503 a través del Gateway, modo demo y 422 del servidor sin comprobar en el navegador |
 | Tarea 9.3: revisiones técnica y QA de agentes de IA (roles `critic` y `qa` de orq-lite) sobre la cabeza del PR | **Hecha**. Primera pasada hecha sobre `4182dd3`: ambos ACCEPT WITH CONDITIONS, sin hallazgos críticos, altos ni medios, 3 + 4 LOW, todos corregidos ([registro](evidencias/2026-12-13-stage-ii-agent-review/README.md), [correcciones](evidencias/2026-12-12-stage-ii-recommendations-cache/13-review-fixes.md)). Re-revisión acotada hecha (agente de IA, rango `4182dd3..a3dc7e5`, con stack H5 en vivo): su único hallazgo fue de documentación (ubicación de la sección 11 en tasks.md), corregido; confirmado por la coordinación |
-| Revisión de revisores humanos | **PENDIENTE** (tabla siguiente) |
+| Revisión de revisores humanos | CipollaLucas mergeó #117 el 13/12/2026 y, según el equipo, lo aprobó. GitHub no registra una review formal (tabla siguiente) |
 | Evaluación offline hit-rate@5 (tarea 10.1) | **Hecha**, solo con datos sintéticos generados con reglas del mismo autor: mide si el pipeline recupera esas reglas, no la calidad con usuarios reales. 200 clientes simulados con la última compra retenida: popularidad 36,5 % [30,0 %; 43,0 %], léxico más popularidad 65,5 % [58,5 %; 72,0 %], híbrido 65,0 % [58,5 %; 71,5 %] (no se detectó diferencia entre el híbrido y el léxico en estos datos; es poco probable una diferencia mayor a unos 5 puntos). Evidencia: [10.1](evidencias/2026-12-12-stage-ii-recommendations-cache/10.1-evaluation.md) |
-| Panel conversacional (D14, tarea 10.2) | Opcional: no implementado |
+| Panel conversacional (D14, tarea 10.2) | Opcional: fuera de este change; se implementa en el change `stage-ii-event-chat` (rama `feat/stage-ii-event-chat`, PR aparte) |
 | Corte a producción | Sigue en NO-GO, igual que antes de este change |
 
 ## Revisores
 
-No hay aprobaciones registradas. La tabla se completa cuando existan.
+GitHub no registra reviews formales en #117: registra el merge del 13/12/2026, hecho por CipollaLucas.
 
 | Revisor | Tipo | Estado |
 | --- | --- | --- |
-| Lucas | Humano | PENDIENTE |
-| CipollaLucas | Humano | PENDIENTE |
-| karmanino | Humano | PENDIENTE |
+| Lucas | Humano | Sin revisión registrada en GitHub |
+| CipollaLucas | Humano | Mergeó #117 el 13/12/2026 (`1dcc948`); según el equipo, lo aprobó. Sin review formal en GitHub |
+| karmanino | Humano | Sin revisión registrada en GitHub |
 | Agente `critic` (orq-lite, Claude Opus 5.5) | IA, revisión técnica | Hecha (tarea 9.3). Primera pasada sobre `4182dd3`: ACCEPT WITH CONDITIONS, 3 LOW corregidos; la re-revisión acotada los verificó |
 | Agente `qa` (orq-lite, Claude Opus 5.5) | IA, revisión de QA | Hecha (tarea 9.3). Primera pasada sobre `4182dd3`: ACCEPT WITH CONDITIONS, 4 LOW corregidos; la re-revisión acotada los verificó. Las latencias con Ollama se midieron con la CPU ocupada por otro proceso |
 
@@ -137,7 +137,7 @@ La Etapa II es **aditiva**: no borra ni cambia el esquema de ningún otro servic
 6. **Servicios nuevos:** revertir el PR elimina `h5-recommendations`, `h5-recommendations-db` y `h5-redis` del Compose. La base está en tmpfs, así que no hay datos que migrar. No se borra nada en Identity, Events ni Ticketing.
 7. **OpenSpec:** si el change no se aprueba no se archiva; si se revierte el archivo, `openspec validate --all --strict` debe seguir pasando.
 
-Detalle en la sección *Rollback plan* del [proposal](../openspec/changes/stage-ii-recommendations-cache/proposal.md).
+Detalle en la sección *Rollback plan* del [proposal](../openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/proposal.md).
 
 ## Comandos de reproducción
 
@@ -172,4 +172,4 @@ Un cliente autenticado ve, en la vista del catálogo después de iniciar sesión
 
 ## Próximas etapas
 - Etapa III: colas/backpressure, devoluciones, búsqueda multicriterio (incluye categorías de eventos), pruebas de carga y validación de arquitectura de microservicios/fallos parciales.
-- Antes de cerrar la Etapa II: PR, CI en GitHub, revisiones (IA y humanas), archivado del change después de la aprobación y la CI verde.
+- Etapa II cerrada el 13/12/2026: #117 mergeado con la CI en verde y el change archivado. El chat de eventos sigue en su propio change, `stage-ii-event-chat`.

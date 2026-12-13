@@ -1,6 +1,6 @@
 # ADR-0016 — Hybrid content-based recommender and embedding providers
 
-Status: Proposed — implemented in this change; acceptance pending PR review and CI (2026-12-13; proposed 2026-12-12). Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D4–D6); implemented in that change. The status becomes Accepted in the archive commit, after the pull request is approved and CI is green. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0015](ADR-0015-caching-strategy.md). No production cutover (still NO-GO).
+Status: Accepted (2026-12-13; proposed 2026-12-12). Implemented and merged in [PR #117](https://github.com/CipollaLucas/ticketing-tp/pull/117) (`1dcc948`), with CI green on its head `b9183de`; accepted when the change was archived. Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D4–D6); implemented in that change. The status becomes Accepted in the archive commit, after the pull request is approved and CI is green. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0015](ADR-0015-caching-strategy.md). No production cutover (still NO-GO).
 
 ## Context
 
@@ -109,4 +109,4 @@ Set the embedding provider to `disabled` (`EMBEDDING_PROVIDER=disabled`): the se
 
 ## Verification
 
-Each decision maps to a scenario in the `event-recommendations` and `customer-preferences` specs of the change (`openspec/changes/stage-ii-recommendations-cache/specs/`). Results are recorded in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/`.
+Each decision maps to a scenario in the `event-recommendations` and `customer-preferences` specs (main specs in `openspec/specs/`; deltas in the archived change, `openspec/changes/archive/2026-12-13-stage-ii-recommendations-cache/specs/`). Results are recorded in `docs/evidencias/2026-12-12-stage-ii-recommendations-cache/`.
