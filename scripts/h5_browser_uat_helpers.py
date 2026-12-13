@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 RECOMMENDATIONS_PATH = "/api/v1/me/recommendations"
 PREFERENCES_PATH = "/api/v1/me/preferences"
+CHAT_PATH = "/api/v1/me/chat"
 
 
 @dataclass(frozen=True)

@@ -1,9 +1,10 @@
-"""Real Chromium H5 browser UAT (Stage I workspace, Stage II recommendations), never pointed at Legacy.
+"""Real Chromium H5 browser UAT (Stage I workspace, Stage II recommendations and event chat), never pointed at Legacy.
 
 Only executable against loopback Vite with H5 isolated Gateway proxy.
 Run after the disposable H5 HTTP smoke has passed. Stage II needs the synthetic demo dataset to be
 seeded first (`python -m demo.seed`, see docs/ETAPA-II-DEMO-GUIA.md) and DEMO_SEED_PASSWORD in the
 environment: the demo customers are read-only here; anything that writes uses a disposable customer.
+The event chat runs with the `disabled` provider of the preview overlay: every answer is the fallback.
 """
 import os
 import re
@@ -13,6 +14,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 from h5_browser_uat_helpers import (
+    CHAT_PATH,
     PREFERENCES_PATH,
     RECOMMENDATIONS_PATH,
     RequestLog,
@@ -28,6 +30,12 @@ except ValueError as error:
 EVIDENCE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "h5-browser"
 SESSION_EXPIRED = "Sesión inválida o vencida. Volvé a iniciar sesión."
 EVENT_DETAIL_PATH = re.compile(r"^/api/v1/events/[0-9a-f-]{36}$")
+# The event chat panel (stage-ii-event-chat task 4.2) and the texts of the `disabled` provider's answer.
+CHAT_TOGGLE = "Asistente de eventos"
+CHAT_FIELD = "Tu mensaje"
+CHAT_MESSAGE = "Busco jazz en vivo"
+CHAT_FALLBACK = "No pude preparar una respuesta automática en este momento."
+CHAT_DEGRADED = "La respuesta automática no está disponible en este momento."
 
 
 def login(page, username: str, password: str) -> None:
@@ -268,6 +276,131 @@ def seeded_customer(browser, demo_password: str, failures: list) -> None:
     context.close()
 
 
+def chat_card_names(page) -> list:
+    return page.locator(".chat-log .chat-card strong").all_text_contents()
+
+
+def chat_panel(browser, demo_password: str, failures: list) -> None:
+    """A seeded customer opens the chat panel by keyboard, sends a message (`disabled` provider), sees
+    the degraded notice and the cards, asks for more, closes with Escape, opens a card and logs out."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    log = RequestLog()
+    page = observed_page(context, log, failures)
+    page.goto(BASE + "/#workspace", wait_until="domcontentloaded")
+    login(page, "demo-jazz", demo_password)
+    open_catalog(page)
+    expect(page.locator(".reco-card").first).to_be_visible(timeout=15000)
+    toggle = page.get_by_role("button", name=CHAT_TOGGLE, exact=True)
+    panel = page.locator("#chat-panel")
+    expect(toggle).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(panel).to_be_hidden()
+    assert log.count(CHAT_PATH) == 0, "the panel called the chat before any message"
+
+    # Keyboard only: Enter on the toggle opens the panel with the focus in the labelled field.
+    toggle.focus()
+    page.keyboard.press("Enter")
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(panel).to_be_visible()
+    field = page.get_by_label(CHAT_FIELD, exact=True)
+    expect(field).to_be_focused()
+    page.keyboard.type(CHAT_MESSAGE)
+    with page.expect_request(lambda r: r.url.endswith(CHAT_PATH) and r.method == "POST") as sent, \
+            page.expect_response(lambda r: r.url.endswith(CHAT_PATH)) as answered:
+        page.keyboard.press("Enter")
+    request = sent.value
+    assert request.post_data_json == {"message": CHAT_MESSAGE, "history": [], "shown_event_ids": []}, (
+        "first chat request body"
+    )
+    assert request.headers.get("accept") == "text/event-stream", "the panel must ask for a stream"
+    assert request.headers.get("authorization", "").startswith("Bearer "), "the chat request has no bearer"
+    response = answered.value
+    content_type = response.headers.get("content-type", "")
+    assert response.status == 200 and content_type.startswith("text/event-stream"), (
+        f"chat answered {response.status} {content_type}"
+    )
+    assert "no-store" in response.headers.get("cache-control", ""), "the chat stream must be no-store"
+    assert response.headers.get("x-cache-status", "") != "HIT", "the chat stream came from the Gateway cache"
+    expect(field).to_be_focused()
+
+    log_region = page.locator("ol.chat-log")
+    expect(log_region).to_have_attribute("role", "log")
+    expect(log_region).to_have_attribute("aria-live", "polite")
+    expect(log_region.locator(".chat-degraded")).to_have_text(CHAT_DEGRADED, timeout=15000)
+    expect(log_region.locator(".chat-text")).to_contain_text(CHAT_FALLBACK)
+    cards = log_region.locator(".chat-card")
+    expect(cards).to_have_count(3)
+    expect(page.locator(".chat-pending")).to_have_count(0)
+    parts = cards.evaluate_all(
+        """els => els.map(e => ({
+          name: e.querySelector('strong')?.textContent.trim() ?? '',
+          venue: e.querySelector('span')?.textContent.trim() ?? '',
+          date: e.querySelector('time')?.textContent.trim() ?? '' }))"""
+    )
+    assert all(all(card.values()) for card in parts), f"a chat card lacks name, venue or date: {parts}"
+    expect(field).to_have_value("")
+    expect(field).to_be_focused()
+    first_names = chat_card_names(page)
+    print(
+        f"PASS: chat: demo-jazz opened the panel with Enter on the toggle (aria-expanded true, focus in "
+        f"'{CHAT_FIELD}'), sent '{CHAT_MESSAGE}' with Enter as one POST {CHAT_PATH} (Accept text/event-stream, "
+        f"empty history and shown_event_ids), got 200 {content_type} no-store, and sees the fallback answer, "
+        f"the degraded notice and {len(parts)} cards in the live log; the focus stayed in the field"
+    )
+    page.screenshot(path=str(EVIDENCE / "chat-panel.png"))
+
+    # "Ver más" sends the same message with the events of the cards it showed.
+    more = page.get_by_role("button", name="Ver más", exact=True)
+    expect(more).to_be_visible()
+    with page.expect_request(lambda r: r.url.endswith(CHAT_PATH) and r.method == "POST") as again:
+        more.click()
+    body = again.value.post_data_json
+    assert body["message"] == CHAT_MESSAGE and body["history"] == [], "Ver más must re-send the same message"
+    shown = body["shown_event_ids"]
+    shown_names = [page.request.get(f"{BASE}/api/v1/events/{event_id}").json()["name"] for event_id in shown]
+    assert shown_names == first_names, f"shown_event_ids {shown_names} differ from the cards {first_names}"
+    expect(cards).to_have_count(6, timeout=15000)
+    second_names = chat_card_names(page)[3:]
+    assert not set(second_names) & set(first_names), f"Ver más repeated an event: {second_names}"
+    expect(field).to_be_focused()
+    print(
+        f"PASS: chat: Ver más re-sent '{CHAT_MESSAGE}' with the 3 shown cards' events in shown_event_ids "
+        f"({', '.join(first_names)}) and got 3 other events ({', '.join(second_names)})"
+    )
+
+    # Escape closes the panel and gives the focus back to the toggle.
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
+    expect(toggle).to_be_focused()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    print("PASS: chat: Escape closed the panel and returned the focus to the toggle (aria-expanded false)")
+
+    # A card opens the existing event detail; the conversation belongs to the session, not the page.
+    toggle.click()
+    expect(panel).to_be_visible()
+    cards.first.click()
+    expect(page.get_by_role("heading", level=1)).to_contain_text(first_names[0], timeout=15000)
+    page.get_by_role("button", name="← Volver al catálogo").click()
+    expect(panel).to_be_visible(timeout=15000)
+    expect(cards).to_have_count(6)
+    assert log.count(CHAT_PATH, "POST") == 2, f"chat requests: {log.count(CHAT_PATH, 'POST')}"
+    print(
+        f"PASS: chat: a card opened the detail of '{first_names[0]}'; back in the catalog the panel still "
+        "holds the conversation (6 cards); 2 chat requests in all"
+    )
+
+    # Logging out drops the conversation.
+    open_workspace(page)
+    sign_out(page)
+    login(page, "demo-jazz", demo_password)
+    open_catalog(page)
+    toggle.click()
+    expect(panel).to_be_visible()
+    expect(page.locator(".chat-log li")).to_have_count(0)
+    print("PASS: chat: after logging out and in again the panel starts with an empty conversation")
+    context.close()
+
+
 def save_preferences_flow(browser, password: str, failures: list) -> None:
     """A fresh customer saves a preference: confirmation, PUT body, carousel reload, 500 limit."""
     context = browser.new_context(viewport={"width": 1440, "height": 900})
@@ -350,6 +483,7 @@ def not_a_customer(browser, username: str, password: str, own_heading: str, fail
     page.wait_for_timeout(2500)
     assert page.locator(".reco-carousel").count() == 0, f"{username} sees the carousel"
     assert page.get_by_role("heading", name="Tus preferencias").count() == 0
+    assert page.get_by_role("button", name=CHAT_TOGGLE).count() == 0, f"{username} sees the chat button"
     # Coming back to the workspace keeps the session and lands on the role's own tab.
     open_workspace(page)
     expect(page.get_by_role("heading", name=own_heading)).to_be_visible(timeout=15000)
@@ -357,10 +491,11 @@ def not_a_customer(browser, username: str, password: str, own_heading: str, fail
     assert log.entries, f"{username}: the request listener recorded nothing"
     assert log.count(RECOMMENDATIONS_PATH) == 0, f"{username}: /me/recommendations was requested"
     assert log.count(PREFERENCES_PATH) == 0, f"{username}: /me/preferences was requested"
+    assert log.count(CHAT_PATH) == 0, f"{username}: /me/chat was requested"
     print(
-        f"PASS: {username}: no carousel, no preferences panel, 0 requests to {RECOMMENDATIONS_PATH} "
-        f"or {PREFERENCES_PATH} ({len(log.entries)} /api/v1 requests in all); back in the workspace "
-        f"it lands on '{own_heading}'"
+        f"PASS: {username}: no carousel, no preferences panel, no chat button, 0 requests to "
+        f"{RECOMMENDATIONS_PATH}, {PREFERENCES_PATH} or {CHAT_PATH} ({len(log.entries)} /api/v1 requests "
+        f"in all); back in the workspace it lands on '{own_heading}'"
     )
     context.close()
 
@@ -403,6 +538,22 @@ def session_expiry(browser, password: str, failures: list) -> None:
     expect(page.locator(".notice")).to_contain_text(SESSION_EXPIRED, timeout=15000)
     expect(page.locator(".recommendations-section")).to_have_count(0)
     print("PASS: session expired on saving preferences: the banner shows it and the section disappears")
+
+    # 3. The session is revoked while the chat panel is open and the customer sends a message.
+    open_workspace(page)
+    token = login_for_token(page, probe, password)
+    open_catalog(page)
+    page.get_by_role("button", name=CHAT_TOGGLE, exact=True).click()
+    field = page.get_by_label(CHAT_FIELD, exact=True)
+    expect(field).to_be_focused()
+    revoke(token)
+    field.fill("Busco teatro")
+    with page.expect_response(lambda r: r.url.endswith(CHAT_PATH)) as answered:
+        page.keyboard.press("Enter")
+    assert answered.value.status == 401, f"chat with a revoked session answered {answered.value.status}"
+    expect(page.locator(".notice")).to_contain_text(SESSION_EXPIRED, timeout=15000)
+    expect(page.locator(".recommendations-section")).to_have_count(0)
+    print("PASS: session expired on a chat message (401): the banner shows it and the section disappears")
     context.close()
 
 
@@ -562,6 +713,7 @@ def main() -> None:
 
         # Stage II: the seeded demo customers see the recommendations, owners and administrators do not.
         seeded_customer(browser, demo_password, failures)
+        chat_panel(browser, demo_password, failures)
         save_preferences_flow(browser, password, failures)
         not_a_customer(browser, "h3owner", password, "Crear borrador", failures)
         not_a_customer(browser, "h5admin", password, "Asignación de rol", failures)
@@ -573,6 +725,7 @@ def main() -> None:
     print("PASS: draft, zone, publication, simulated purchase and ticket listing without Legacy")
     print("PASS: administrator changed a role in the UI and Identity reports the new role")
     print("PASS: Stage II recommendations carousel and preferences panel in real Chromium, see PASS lines above")
+    print("PASS: Stage II event chat panel in real Chromium (disabled provider), see the chat PASS lines above")
 
 
 if __name__ == "__main__":
