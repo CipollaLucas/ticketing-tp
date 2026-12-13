@@ -79,7 +79,9 @@ class Upstream:
         return httpx.MockTransport(self)
 
 
-def streaming(body: Body, status: int = 200) -> Callable[[httpx.Request], httpx.Response]:
+def streaming(
+    body: httpx.SyncByteStream, status: int = 200
+) -> Callable[[httpx.Request], httpx.Response]:
     return lambda request: httpx.Response(status, stream=body)
 
 

@@ -2,14 +2,18 @@
 
 Each adapter supplies its URL, its body, its headers and a `LineParser` for its wire format
 (Ollama's NDJSON, or server-sent events). This module sends the request, reads the body line by
-line, checks the monotonic deadline after every read, and turns every way the call can fail into
-one last `ChatPiece` with a `failure`. Only the failure reason and a status code are logged:
-never the request, the reply, a reasoning field, an error body or a header.
+line, enforces the monotonic deadline (a check after every read, and a watchdog for a read that
+never returns), and turns every way the call can fail into one last `ChatPiece` with a `failure`.
+Only the failure reason and a status code are logged: never the request, the reply, a reasoning
+field, an error body or a header.
 """
 
 import codecs
+import contextlib
 import json
 import logging
+import socket
+import threading
 from collections.abc import Callable, Generator, Iterator
 from typing import Any, Protocol
 
@@ -25,6 +29,7 @@ CONNECT_TIMEOUT_SECONDS = 2.0
 MAX_LINE_CHARS = 65_536
 
 Clock = Callable[[], float]
+WATCHDOG_THREAD_NAME = "chat-deadline-watchdog"
 
 
 class MalformedStream(Exception):
@@ -72,6 +77,43 @@ def stop_reason(value: object) -> StopReason:
     return "length" if value == "length" else "stop"
 
 
+class _Watchdog:
+    """Shuts the response's socket down when the deadline passes.
+
+    httpx fixes the read timeout when the request is sent, so a read blocked on an upstream that
+    went silent mid-reply would otherwise last until that timeout: up to about twice the chat
+    timeout. `response.close()` from another thread does not wake such a read; shutting the
+    socket down does, and the read then fails. Once `cancel()` has returned, the watchdog never
+    touches the socket, so it cannot act after the call finished or its generator was closed.
+    """
+
+    def __init__(self, response: httpx.Response, seconds: float) -> None:
+        self.fired = False
+        self._response = response
+        self._lock = threading.Lock()
+        self._cancelled = False
+        self._timer = threading.Timer(seconds, self.fire)
+        self._timer.name = WATCHDOG_THREAD_NAME
+        self._timer.daemon = True
+        self._timer.start()
+
+    def fire(self) -> None:
+        with self._lock:
+            if self._cancelled:
+                return
+            self.fired = True
+            network = self._response.extensions.get("network_stream")
+            sock = network.get_extra_info("socket") if network is not None else None
+            if sock is not None:
+                with contextlib.suppress(OSError):  # already closed by the peer
+                    sock.shutdown(socket.SHUT_RDWR)
+
+    def cancel(self) -> None:
+        with self._lock:  # waits for a `fire` in progress, so none can follow
+            self._cancelled = True
+        self._timer.cancel()
+
+
 def stream_chat(
     *,
     provider: str,
@@ -112,9 +154,16 @@ def _content(
     remaining = request.deadline - clock()
     if remaining <= 0:
         return _failure(provider, "timeout")
-    # The read timeout bounds a silent upstream; the per-read deadline check bounds a slow drip,
-    # which would never trip a per-read timeout.
+    # Until the response headers arrive, the connect timeout and a read timeout of the time left
+    # bound the call. After them the watchdog ends a read that never returns at the deadline,
+    # and the check after every read ends a slow drip, which would never trip either timeout.
     timeout = httpx.Timeout(remaining, connect=min(CONNECT_TIMEOUT_SECONDS, remaining))
+    watchdog: _Watchdog | None = None
+
+    def late() -> bool:
+        """The deadline passed: a failure now is the deadline's doing (a woken read fails)."""
+        return (watchdog is not None and watchdog.fired) or clock() >= request.deadline
+
     try:
         with (
             httpx.Client(timeout=timeout, transport=transport) as client,
@@ -123,26 +172,35 @@ def _content(
             if response.status_code != 200:
                 # The error body is never read: it may echo the request or the key.
                 return _failure(provider, "http_status", response.status_code)
-            for line in _lines(response, request.deadline, clock):
-                text, stop = parser.line(line)
+            left = request.deadline - clock()
+            if left <= 0:
+                return _failure(provider, "timeout")
+            watchdog = _Watchdog(response, left)
+            try:
+                for line in _lines(response, request.deadline, clock):
+                    text, stop = parser.line(line)
+                    if text:
+                        yield ChatPiece(text=text)
+                    if stop is not None:
+                        return ChatPiece(stop=stop)
+                text, stop = parser.end()
                 if text:
                     yield ChatPiece(text=text)
                 if stop is not None:
                     return ChatPiece(stop=stop)
-            text, stop = parser.end()
-            if text:
-                yield ChatPiece(text=text)
-            if stop is not None:
-                return ChatPiece(stop=stop)
-            return _failure(provider, "malformed_response")  # the body ended before the reply
+                # The body ended before the reply did (a woken read can end it too).
+                return _failure(provider, "timeout" if late() else "malformed_response")
+            finally:
+                watchdog.cancel()  # also when the generator is closed at a `yield`
     except (_DeadlinePassed, httpx.TimeoutException):
         return _failure(provider, "timeout")
     except MalformedStream:
-        return _failure(provider, "malformed_response")
+        return _failure(provider, "timeout" if late() else "malformed_response")
     except (httpx.HTTPError, httpx.StreamError, httpx.InvalidURL, UnicodeError, OSError):
-        # A refused connection, a reset, a bad URL, or a header or body that cannot be encoded
-        # (a non-ASCII key, a lone surrogate). The exception may quote the key or the text.
-        return _failure(provider, "transport_error")
+        # A refused connection, a reset, a read woken by the watchdog, a bad URL, or a header or
+        # body that cannot be encoded (a non-ASCII key, a lone surrogate). The exception may quote
+        # the key or the text, so it is dropped.
+        return _failure(provider, "timeout" if late() else "transport_error")
 
 
 def _lines(response: httpx.Response, deadline: float, clock: Clock) -> Iterator[str]:
