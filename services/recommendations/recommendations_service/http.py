@@ -159,7 +159,9 @@ def get_recommendations(
             (result.cache or BYPASS) if services.distributed_cache else BYPASS
         ),
     }
-    if etag_matches(request.headers.get("If-None-Match"), etag):
+    # Repeated header lines are one comma-joined list (RFC 9110 5.3): `.get` would read only one.
+    if_none_match = request.headers.getlist("If-None-Match")
+    if etag_matches(",".join(if_none_match) if if_none_match else None, etag):
         return Response(status_code=304, headers=headers)
     return Response(_canonical(body), media_type="application/json", headers=headers)
 

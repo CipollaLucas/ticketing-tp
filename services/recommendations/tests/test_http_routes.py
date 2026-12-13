@@ -689,6 +689,27 @@ def test_a_matching_if_none_match_is_304_with_the_same_headers_and_no_body(
     assert response.headers["x-recommendations-cache"] == "HIT"
 
 
+def test_if_none_match_sent_on_two_header_lines_is_read_as_one_list(
+    stack: Stack, client: TestClient
+):
+    """RFC 9110 5.3: repeated header lines are one comma-joined list, so the matching tag may be
+    on any line, not only on the first."""
+    simple_catalog(stack)
+    etag = client.get(RECS, headers=bearer()).headers["etag"]
+
+    response = client.get(
+        RECS,
+        headers=[
+            ("Authorization", f"Bearer {TOKEN}"),
+            ("If-None-Match", '"nothing"'),
+            ("If-None-Match", etag),
+        ],
+    )
+
+    assert response.status_code == 304
+    assert response.headers["etag"] == etag
+
+
 @pytest.mark.parametrize("value", ['"0000"', '"nothing", "else"', "garbage", "", "W/"], ids=str)
 def test_a_non_matching_if_none_match_is_200(stack: Stack, client: TestClient, value: str):
     simple_catalog(stack)
