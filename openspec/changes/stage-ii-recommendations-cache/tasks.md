@@ -98,12 +98,12 @@
   - a rejected purchase of an unpublished event that is still cached.
 
   It prints the recommendation request's correlation ID. Verify that it passes on the local stack, both without and with the Ollama overlay.
-- [ ] 7.5 Write `scripts/verify_stage_ii_faults.py`, run from the host against the stack. It:
+- [x] 7.5 Write `scripts/verify_stage_ii_faults.py`, run from the host against the stack. It:
   - stops Redis and expects a 200 with `BYPASS`;
   - stops Events and expects a catalog `STALE` and recommendations served from the catalog copy, or a 503 without a copy;
   - switches to the `disabled` provider and expects `degraded` with the semantic signal reported.
 
-  It restarts what it stopped. Verify that it passes locally and record the log.
+  It restarts what it stopped. Verify that it passes locally and record the log. Evidence: [evidence](../../../docs/evidencias/2026-12-12-stage-ii-recommendations-cache/7.5-faults.md). Caveat: the default stack already runs the `disabled` provider, so the script asserts that state rather than switching to it; the `semantic: ok` path is not covered by this script.
 - [ ] 7.6 Extend `scripts/verify_h5_correlation.py` to require the recommendation request's ID in the Gateway, Recommendations, Identity, Events and Ticketing logs. Verify it against the smoke log on the local stack.
 - [ ] 7.7 CI:
   - add a `recommendations` job with the `pgvector/pgvector:pg16` and `redis:7-alpine` services, running ruff, mypy, pytest, `alembic upgrade head`, a health probe and `docker build`;
