@@ -4,7 +4,7 @@ H5 acceptance covers a disposable deployment. Issue #66 still tracks the unperfo
 
 ## What Changes
 
-Specify the operational evidence needed for a reversible migration rehearsal and reconcile the issue baseline against the accepted H5 scope.
+Specify and implement a disposable migration rehearsal, including a restartable backfill and reconciliation of purchases into an isolated Legacy copy. Reconcile the issue baseline against the accepted H5 scope.
 
 ## Capabilities
 
