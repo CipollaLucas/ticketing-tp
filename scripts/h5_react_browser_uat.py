@@ -281,21 +281,35 @@ def chat_card_names(page) -> list:
 
 
 def chat_panel(browser, demo_password: str, failures: list) -> None:
-    """A seeded customer opens the chat panel by keyboard, sends a message (`disabled` provider), sees
-    the degraded notice and the cards, asks for more, closes with Escape, opens a card and logs out."""
+    """A seeded customer's first catalog view probes the chat route once (an empty JSON body, 422) and
+    shows the button; the customer opens the panel by keyboard, sends a message (`disabled` provider),
+    sees the degraded notice and the cards, asks for more, closes with Escape, opens a card and logs
+    out; the next session probes again."""
     context = browser.new_context(viewport={"width": 1440, "height": 900})
     log = RequestLog()
     page = observed_page(context, log, failures)
     page.goto(BASE + "/#workspace", wait_until="domcontentloaded")
     login(page, "demo-jazz", demo_password)
-    open_catalog(page)
+    # The panel mounts with the catalog, so the session's probe is sent by its first view.
+    with page.expect_response(lambda r: r.url.endswith(CHAT_PATH)) as probed:
+        open_catalog(page)
     expect(page.locator(".reco-card").first).to_be_visible(timeout=15000)
     toggle = page.get_by_role("button", name=CHAT_TOGGLE, exact=True)
     panel = page.locator("#chat-panel")
     expect(toggle).to_be_visible()
     expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(panel).to_be_hidden()
-    assert log.count(CHAT_PATH) == 0, "the panel called the chat before any message"
+    probe = probed.value
+    assert probe.request.method == "POST" and probe.request.post_data_json == {}, "the probe must POST {}"
+    assert probe.request.headers.get("accept") == "application/json", "the probe must not ask for a stream"
+    assert probe.request.headers.get("content-type", "").startswith("application/json"), "probe content type"
+    assert probe.request.headers.get("authorization", "").startswith("Bearer "), "the probe has no bearer"
+    assert probe.status == 422, f"the probe answered {probe.status}, not 422"
+    assert log.count(CHAT_PATH) == 1, f"chat requests before any message: {log.count(CHAT_PATH)}"
+    print(
+        f"PASS: chat: the first catalog view sent one probe (POST {CHAT_PATH} with {{}}, Accept "
+        "application/json, the bearer), got 422 (the route exists), and the button is shown, closed"
+    )
 
     # Keyboard only: Enter on the toggle opens the panel with the focus in the labelled field.
     toggle.focus()
@@ -383,10 +397,11 @@ def chat_panel(browser, demo_password: str, failures: list) -> None:
     page.get_by_role("button", name="← Volver al catálogo").click()
     expect(panel).to_be_visible(timeout=15000)
     expect(cards).to_have_count(6)
-    assert log.count(CHAT_PATH, "POST") == 2, f"chat requests: {log.count(CHAT_PATH, 'POST')}"
+    assert log.count(CHAT_PATH) == 3, f"chat requests: {log.count(CHAT_PATH)}"
     print(
         f"PASS: chat: a card opened the detail of '{first_names[0]}'; back in the catalog the panel still "
-        "holds the conversation (6 cards); 2 chat requests in all"
+        "holds the conversation (6 cards); 3 chat requests in all (the session's one probe, not repeated "
+        "by the second catalog view, and 2 messages)"
     )
 
     # Logging out drops the conversation.
@@ -397,7 +412,14 @@ def chat_panel(browser, demo_password: str, failures: list) -> None:
     toggle.click()
     expect(panel).to_be_visible()
     expect(page.locator(".chat-log li")).to_have_count(0)
-    print("PASS: chat: after logging out and in again the panel starts with an empty conversation")
+    again_probed = log.matching(CHAT_PATH, "POST")
+    assert len(again_probed) == 4 and again_probed[-1].headers.get("accept") == "application/json", (
+        "the new session must probe once"
+    )
+    print(
+        "PASS: chat: after logging out and in again the new session probed once more and the panel "
+        "starts with an empty conversation"
+    )
     context.close()
 
 
