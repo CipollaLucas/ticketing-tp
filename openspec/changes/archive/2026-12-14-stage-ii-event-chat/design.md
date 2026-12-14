@@ -33,7 +33,7 @@ The Gateway's global read timeout is 5 s. Outside the list above, this document 
 
 The user decided the open points of the chat on 2026-12-13. Their numbers are kept where they apply: decision 2 is pagination (D7), decision 3 the retrieval query (D6) and decision 4 streaming (D11).
 
-See [ADR-0017](../../../docs/ADR-0017-grounded-chat.md) for the recorded decision (D1–D16).
+See [ADR-0017](../../../../docs/ADR-0017-grounded-chat.md) for the recorded decision (D1–D16).
 
 ### D1. A grounded chat: retrieval first, a chat model second, a deterministic answer always
 
