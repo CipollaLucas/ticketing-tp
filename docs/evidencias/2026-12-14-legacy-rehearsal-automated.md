@@ -1,5 +1,7 @@
 # Ensayo automatizado de migración — 14/12/2026
 
+**Actualización posterior:** el responsable autorizó GO para el despliegue del TP con datos sintéticos. Las expresiones de este registro sobre ausencia de autorización reflejan el momento en que se ejecutó el ensayo; sus límites técnicos siguen vigentes. Ver [decisión actual](../H5-TECHNICAL-ACCEPTANCE-DECISION.md).
+
 **Resultado: GO para el ensayo académico descartable. No autoriza corte productivo.** Se ejecutó `bash scripts/legacy_rehearsal/run.sh` desde el change del PR #123 sobre `main` `cbaef63`. El script construye imágenes propias y crea cinco contenedores PostgreSQL con almacenamiento temporal, una red privada y servicios aislados, sin publicar puertos. Usa datos y credenciales sintéticas, y elimina sus contenedores y red al terminar.
 
 Resultado real de la última ejecución, exit 0:
