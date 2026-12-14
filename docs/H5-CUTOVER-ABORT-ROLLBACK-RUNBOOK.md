@@ -1,6 +1,6 @@
-# H5 — Cutover, abort and rollback runbook (candidate; NO production authorization)
+# H5 — Cutover, abort and rollback runbook
 
-The independent H5 Gateway, Identity, Events and Ticketing environment is a disposable preview. No production traffic switch, live backfill or payments are authorized by this document.
+**Decision 2026-12-14: GO for deployment of this TP with synthetic data**, explicitly authorized by the project user after the [disposable rehearsal](evidencias/2026-12-14-legacy-rehearsal-automated.md). The authorization does not claim a deployment took place or that real-data migration and payments were tested. The H5 rehearsal environment remains disposable.
 
 ## Required preflight and approvals
 
@@ -15,7 +15,7 @@ The independent H5 Gateway, Identity, Events and Ticketing environment is a disp
 
 Production backfill of users, sessions, orders, tickets and events is **out of scope** for the current H5 implementation. Design a separate, approved procedure with deterministic ID mappings, source fingerprints, replay-safe checkpoints, reconciliation reports, session policy and a verified single-writer/write-freeze mechanism.
 
-Until such a plan is accepted, NO production traffic switch is permitted. A [disposable synthetic rehearsal](evidencias/2026-12-14-legacy-rehearsal-automated.md) has since exercised snapshot restore, service-by-service migration, a purchase and reconciliation into restored Legacy. It does not establish production readiness.
+The synthetic TP deployment has GO by the 2026-12-14 decision. A real-data migration would require its own validated procedure and authorization. A [disposable synthetic rehearsal](evidencias/2026-12-14-legacy-rehearsal-automated.md) has since exercised snapshot restore, service-by-service migration, a purchase and reconciliation into restored Legacy. It does not establish production readiness.
 
 ## Future rollout procedure — only after separate authorization
 
@@ -40,7 +40,7 @@ Until such a plan is accepted, NO production traffic switch is permitted. A [dis
 
 Build a synthetic Legacy fixture and three fresh independent target DBs. Exercise pre-write abort; then a confirmed-ticket write followed by an abort. Verify writes halt and unsafe Legacy reversion is rejected. Reconcile all IDs, counts and tickets, validate repeat-key replay and publish the discrepancy report. No production data or credentials.
 
-The automated rehearsal meets this scenario in the bounded synthetic setup documented in its [evidence](evidencias/2026-12-14-legacy-rehearsal-automated.md): **GO for the disposable academic rehearsal**. The evidence states what was and was not verified; it is not approval for live traffic.
+The automated rehearsal meets this scenario in the bounded synthetic setup documented in its [evidence](evidencias/2026-12-14-legacy-rehearsal-automated.md). The project user subsequently gave **GO for the synthetic TP deployment**. The evidence records the limits of that decision.
 
 ## Completion decision
 
@@ -69,10 +69,10 @@ the evidence bundle.
 | Interrupt and resume the backfill | Save the last durable checkpoint, rerun the interrupted batch twice and compare the same business fields. Any duplicated key, missing relationship or stock delta blocks the rehearsal. |
 | Abort before the first target write | Demonstrate that the target rejected writes, restore the original routing in the disposable environment and verify the source still serves the baseline. |
 | Abort after a target purchase | Capture the order, tickets, idempotency key and resulting stock. Freeze both writers. Reconcile the delta into the isolated Legacy copy and demonstrate that retrying the purchase returns the original order, the seat remains unavailable and the customer can retrieve the tickets. |
-| Decide | Attach anonymized discrepancies, HTTP observations, counts, checksums and named reviewers. Missing evidence or a mismatch leaves the decision at NO-GO. Only a separately approved rollout can authorize live traffic. |
+| Decide | Attach anonymized discrepancies, HTTP observations, counts, checksums and named reviewers. Missing evidence or a mismatch leaves the decision at NO-GO. The 2026-12-14 decision authorizes the synthetic TP scope; a real-data rollout requires its own decision. |
 
 The [three-database restore verifier](../scripts/verify_h5_three_db_restore.py)
 and [abort guard rehearsal](H5-ABORT-DECISION-REHEARSAL.md) supply partial
 evidence. Neither performs the Legacy backfill or replays target writes into
 a restored Legacy database. The separate synthetic rehearsal now exercises those
-operations within its documented limits; it does not authorize production use.
+operations within its documented limits. The project user authorized the synthetic TP deployment on 2026-12-14.
