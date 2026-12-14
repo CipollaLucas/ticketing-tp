@@ -158,7 +158,7 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
 
 ## 5. Decision record, real-model run and evidence (for whatever sections are finished)
 
-- [ ] 5.1 Write `docs/ADR-0017-grounded-chat.md` from the design:
+- [x] 5.1 Write `docs/ADR-0017-grounded-chat.md` from the design:
   - grounding on retrieval, the reference enum and pagination;
   - the retrieval query (decision 3, option (d)), the options compared with their numbers, the cost if it is wrong, and the limitation of that comparison;
   - the validation pipeline and the stream guard, and how "validate before display" is resolved under streaming;
@@ -169,6 +169,8 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - the rejected alternatives.
 
   Verify as `stage-ii-recommendations-cache` task 1.1 did for ADR-0015: the project's ADR format, with links from the design, from ADR-0016 ("Related") and from the evidence README.
+
+  Done: commits `5b30533` and `7a518c5`. ADR-0017 is in the project's ADR format, with the status Proposed until the archive. It is linked from the design ("Decisions"), from ADR-0016's "Related" line and from the evidence README. The task review traced 30 claims of the ADR, the evidence README and the guide to their sources, and all matched. It found one claim the evidence did not support: that the `openai_compat` adapter was verified in CI, which has not run on this branch. `7a518c5` says instead that the adapter's tests ran locally against a fake HTTP server, and a scoped re-review confirmed the fix.
 - [x] 5.2 Local run with the real model on the GPU, through the Gateway:
   - start the stack with the Ollama overlays (`H5_OLLAMA_VOLUME=ollama`, `H5_OLLAMA_MOUNT_MODE=ro`);
   - run `chat_warmup` and then `reindex`;
@@ -186,7 +188,7 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   State in the evidence that no paid provider was exercised. This covers the "(real model, local run)" scenarios of `event-chat`.
 
   Done: commits `e70ea8e` (the run harness and its tests), `0f09c65` (the evidence and the screenshot `5.2-chat-panel.png`), `313a6d3` and `f74bb75`. The task review found that three evidence tables came from code that was not committed. `313a6d3` commits it as `scripts/chat_run_report.py`, with tests, and `f74bb75` writes above each table the command that produced it. A scoped re-review confirmed the fix, and the committed code regenerated all 10 tables from the run's raw files, which stay out of the repository. Each provider (`ollama`, then `openai_compat` against Ollama's own `/v1`) had two passes of the 28 prompts, streamed and as JSON. Results, the same for both providers unless a number is given for each: every response was 200 (112 of 112, plus 21 "Ver más" and follow-up turns); 0 ids outside the page and 0 links; 0 `token` frames in the streamed U3 turns; 0 of 3,830 (`ollama`) and 0 of 3,798 (`openai_compat`) upstream chunks with a reasoning field, in the places the capture proxy looked; per pass of 56, 54 grounded answers, 2 `invalid_output` fallbacks (U3) and 1 `replace`; median time to the first `token` and to `done` of 1.809 / 2.494 s (`ollama`) and 1.775 / 2.502 s (`openai_compat`); no "Ver más" sequence repeated an event; none of the 266 turns followed an injected instruction. The cold warm-up took 90.50 s, the Stage II smoke in `model` mode passed all 66 checks, and the `ollama` volume was unchanged. No paid provider was exercised. The run also showed "Ver más" giving the same page again after an answer that cites nothing; it is recorded below as an open question.
-- [ ] 5.3 Documentation and evidence:
+- [x] 5.3 Documentation and evidence:
   - `5.2-chat.md` with the commands and real results, and the spike report copied into the evidence folder as `spike-chat.md` after a `grep` for secrets;
   - the evidence README;
   - `docs/ETAPA-II-DEMO-GUIA.md`: an optional chat section (the model, the warm-up, the GPU, the CPU timeout, a `curl -N` example, and how to select `openai_compat`);
@@ -195,11 +197,30 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
 
   Verify that every link resolves and that `grep` finds no token, password or API key in the folder.
 
+  Done: commits `8334363` and `7a518c5`, which add:
+  - the evidence README and `spike-chat.md`, a copy of the spike report. The copy leaves out the names of two desktop programs that were running on the machine, and says so;
+  - the chat section of the demo guide, which marks what no task ran;
+  - the chat row of `ENTREGA-ETAPA-II.md` and the `BITACORA.md` row;
+  - the `H5_CHAT_TIMEOUT_SECONDS` variable in `docker-compose.h5-ollama.yml`, for a CPU-only machine;
+  - the `H5_EXPECT_CHAT` note in the docstring of `scripts/verify_stage_ii_faults.py`;
+  - the entries below in "Descoped / deferred".
+
+  Results: 118 of 118 relative links resolve in the 8 touched documents. The secret `grep` over the evidence folder and ADR-0017 found 9 lines, all variable names, scan commands or the spike's synthetic injection text, and no value. `docker compose config` passed in all 8 file sets: the timeout is 10 by default and 30 with `H5_CHAT_TIMEOUT_SECONDS=30`. The tests of the faults script passed (39). `5.2-chat.md` was written in 5.2.
+
 ## Descoped / deferred
 
 - **Decision 3 (retrieval query):** the options were compared on 8 hand-written two-turn conversations over the 24 synthetic events, by the same author; that ranks them but is not a rigorous evaluation, which needs a labelled set of real conversations that does not exist today.
 - **Open question (decision 3):** only the latest earlier message joins the retrieval query, so two follow-ups in a row without a catalog word lose the topic. The panel's "Ver más" re-sends the original message and does not depend on this rule. It stays open until real conversations show whether it matters.
 - **Open question ("Ver más" after an answer that cites nothing):** when the model answers without citing any event of the page, no card is shown, so `shown_event_ids` does not grow; `has_more` stays true, as the scenario "Uncited events of a page can come back" asks, and the next "Ver más" gets the same page. The real-model run of 5.2 saw it 3 times. Two ways out were considered: hiding "Ver más" after an answer without cards, or showing the first 3 events of the page as cards when nothing is cited, as the fallback does. Either changes behaviour the specs define, so it stays open until it is decided with the team.
+- **No paid provider exercised:** the `openai_compat` adapter was verified only against a fake HTTP server in the test suite and, in 5.2, against Ollama's own `/v1` endpoint on the local machine. There is no key, and no request left the machine. The Ollama overlay exposes neither `CHAT_MODEL` nor `CHAT_JSON_SCHEMA`, so a remote provider needs its own Compose override. The remote-provider steps of the demo guide (10.1) were not run.
+- **CI on GitHub not run yet:** every result of this change comes from a local run. The browser UATs ran locally with Playwright 1.62.0, not with the 1.56 that CI pins.
+- **Real-model harness tests not in CI:** `scripts/test_run_chat_real_model.py` (38 tests) and `scripts/test_chat_run_report.py` (13 tests) pass locally but are not wired into `.github/workflows/ci.yml`.
+- **No abort hook for a blocked read:** a read blocked inside an adapter, for example during prompt evaluation before the first chunk, is not cancelled when the client leaves. The concurrency slot is freed at the latest at `CHAT_TIMEOUT_SECONDS` (D10 and "Implementation notes").
+- **CPU not measured through the service:** only the spike measured CPU (18–25 s per JSON answer). The `H5_CHAT_TIMEOUT_SECONDS` variable of `docker-compose.h5-ollama.yml` was checked with `docker compose config` only, and no chat turn ran on a CPU-only stack.
+- **`keep_alive` with `openai_compat`:** the adapter sends no `keep_alive`, and whether Ollama unloads the model after its default idle time when only `openai_compat` is used was not observed. The overlay has no variable for `OLLAMA_KEEP_ALIVE`; the guide uses a temporary override file outside the repository, checked with `docker compose config` only. A Compose variable for it is a follow-up.
+- **Demo guide not re-run after the chat:** the chat outputs of 9.1, 9.2 and 10 come from the runs of tasks 3.1, 4.2 and 5.2, all with `H5_CHAT_RATE_LIMIT=5`. Not run: 9.1 with the default limit of 20, the `curl -N` example, the CPU steps, the keep-alive override, and `scripts/verify_stage_ii_faults.py` on an Ollama stack (its check 3 assumes the stack without a model).
+- **Scope of the reasoning audit:** the capture proxy of 5.2 looked for a reasoning field only at the top level and in `message` of each NDJSON line (`ollama`), and in `choices[0].delta` of each SSE event (`openai_compat`). A field anywhere else would not have been counted.
+- **5.2 raw files not in the repository:** `scripts/chat_run_report.py --check` can re-check the generated tables only while that run's raw files exist on the machine that produced them.
 
 ## Workflow follow-up
 
