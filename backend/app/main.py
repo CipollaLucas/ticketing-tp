@@ -38,6 +38,16 @@ app.add_middleware(
 )
 
 
+def log_value(value: str) -> str:
+    """Escape control characters and backslashes in untrusted audit fields."""
+    return "".join(
+        char
+        if char.isprintable() and char != "\\"
+        else char.encode("unicode_escape").decode("ascii")
+        for char in value
+    )
+
+
 @app.middleware("http")
 async def audit_http(request: Request, call_next):
     started = perf_counter()
@@ -52,7 +62,7 @@ async def audit_http(request: Request, call_next):
         duration_ms = round((perf_counter() - started) * 1000, 2)
         logger.info(
             "request_id=%s method=%s path=%s status=%s duration_ms=%s",
-            request_id, request.method, request.url.path, status, duration_ms,
+            log_value(request_id), request.method, log_value(request.url.path), status, duration_ms,
         )
 
 
