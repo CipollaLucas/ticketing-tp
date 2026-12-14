@@ -2,7 +2,7 @@
 
 > **Estado actual (14/12/2026): GO para el despliegue del TP con datos sintéticos**, por decisión del responsable. Las menciones anteriores a NO-GO conservan el contexto histórico. Ver [decisión](H5-TECHNICAL-ACCEPTANCE-DECISION.md) y [ensayo](evidencias/2026-12-14-legacy-rehearsal-automated.md).
 
-Status: Accepted (2026-12-13; proposed 2026-12-12). Implemented and merged in [PR #117](https://github.com/CipollaLucas/ticketing-tp/pull/117) (`1dcc948`), with CI green on its head `b9183de`; accepted when the change was archived. Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D4–D6); implemented in that change. The status becomes Accepted in the archive commit, after the pull request is approved and CI is green. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0015](ADR-0015-caching-strategy.md). No production cutover (still NO-GO).
+Status: Accepted (2026-12-13; proposed 2026-12-12). Implemented and merged in [PR #117](https://github.com/CipollaLucas/ticketing-tp/pull/117) (`1dcc948`), with CI green on its head `b9183de`; accepted when the change was archived. Decided in the OpenSpec change `stage-ii-recommendations-cache` (design D4–D6); implemented in that change. The status becomes Accepted in the archive commit, after the pull request is approved and CI is green. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md) and [ADR-0015](ADR-0015-caching-strategy.md). Related: [ADR-0017](ADR-0017-grounded-chat.md) (grounded event chat, change `stage-ii-event-chat`, Accepted), which retrieves each chat page with this ranking. No production cutover (still NO-GO).
 
 ## Context
 
