@@ -9,10 +9,14 @@ tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/tp-rehearsal.XXXXXXXX")
 token='disposable-internal-token-12345678901234567890'
 containers=()
 cleanup() {
-  if ((${#containers[@]})); then docker rm -f "${containers[@]}" >/dev/null 2>&1 || true; fi
+  result=$?
+  trap - EXIT
+  set +e
+  if [[ ${containers[0]+set} ]]; then docker rm -f "${containers[@]}" >/dev/null 2>&1; fi
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -f "$tmpdir/legacy.dump"
   rmdir "$tmpdir" 2>/dev/null || true
+  exit "$result"
 }
 trap cleanup EXIT
 
