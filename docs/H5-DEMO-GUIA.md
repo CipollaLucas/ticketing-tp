@@ -1,5 +1,7 @@
 # Guía de demo de microservicios (H5) en Linux o macOS
 
+> **Estado actual (14/12/2026): GO para el despliegue del TP con datos sintéticos**, por decisión del responsable. Las menciones anteriores a NO-GO conservan el contexto histórico. Ver [decisión](H5-TECHNICAL-ACCEPTANCE-DECISION.md) y [ensayo](evidencias/2026-12-14-legacy-rehearsal-automated.md).
+
 Esta guía levanta la composición H5 (Identity, Events, Ticketing y, desde la Etapa II, Recomendaciones, cada servicio con su propia PostgreSQL, más Redis y el NGINX Gateway) desde bash o zsh. Después propone un guion que muestra en vivo cada aspecto del desafío "Arquitectura de microservicios" de la consigna. La receta para PowerShell está en el [README](../README.md#ejecutar-h5-como-uat-descartable), y el guion de recomendaciones y caché, en la [guía de la Etapa II](ETAPA-II-DEMO-GUIA.md).
 
 H5 es un entorno descartable de prueba: las bases viven en memoria, no hay fallback a Legacy y **el corte a producción sigue en NO-GO**. Los comandos se probaron en Linux con zsh y bash ([evidencia](evidencias/2026-12-04-h5-demo-bash-guide/README.md)) y se volvieron a correr igual después de sumar la Etapa II ([evidencia](evidencias/2026-12-13-h5-demo-guide-stage-ii/README.md)); en macOS no se probaron.

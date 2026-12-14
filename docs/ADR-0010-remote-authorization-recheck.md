@@ -1,5 +1,7 @@
 # ADR-0010 — Remote authorization rechecks before business writes
 
+> **Estado actual (14/12/2026): GO para el despliegue del TP con datos sintéticos**, por decisión del responsable. Las menciones anteriores a NO-GO conservan el contexto histórico. Ver [decisión](H5-TECHNICAL-ACCEPTANCE-DECISION.md) y [ensayo](evidencias/2026-12-14-legacy-rehearsal-automated.md).
+
 Status: Proposed. No runtime cutover.
 
 **Status update (2026-12-04, stage-i-openspec-closure):** implemented: merged in [#46](https://github.com/CipollaLucas/ticketing-tp/pull/46) on 2026-11-24 with 7/7 checks green. Legacy write authentication was not switched (production cutover NO-GO).

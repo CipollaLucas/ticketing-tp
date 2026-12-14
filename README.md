@@ -4,7 +4,7 @@ Trabajo práctico grupal de tres integrantes, basado metodológicamente en [tick
 
 ## Estado del proyecto (25/11/2026)
 
-**Etapa I funcional y arquitectura H1–H5 implementadas y validadas en entornos aislados de integración.** El responsable del proyecto aceptó el alcance **académico acotado** de H5. **Actualización 2026-12-04:** dos agentes de IA revisaron H5 en los roles técnico y QA ([evidencia](docs/evidencias/2026-12-04-h5-agent-review/README.md)), y el equipo decidió que esas revisiones cuentan como la revisión independiente. Las condiciones que pidieron ([#112](https://github.com/CipollaLucas/ticketing-tp/issues/112)) se cumplieron en [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115). En la segunda revisión, QA acepta H5 y la revisión técnica lo acepta con condiciones ([evidencia](docs/evidencias/2026-12-04-h5-agent-rereview/README.md)). H5 queda archivado en OpenSpec. El corte a producción sigue en NO-GO.
+**Etapa I funcional y arquitectura H1–H5 implementadas y validadas en entornos aislados de integración.** El responsable del proyecto aceptó el alcance **académico acotado** de H5. **Actualización 2026-12-04:** dos agentes de IA revisaron H5 en los roles técnico y QA ([evidencia](docs/evidencias/2026-12-04-h5-agent-review/README.md)), y el equipo decidió que esas revisiones cuentan como la revisión independiente. Las condiciones que pidieron ([#112](https://github.com/CipollaLucas/ticketing-tp/issues/112)) se cumplieron en [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115). En la segunda revisión, QA acepta H5 y la revisión técnica lo acepta con condiciones ([evidencia](docs/evidencias/2026-12-04-h5-agent-rereview/README.md)). H5 queda archivado en OpenSpec. Para el despliegue del TP con datos sintéticos, el responsable decidió **GO** el 14/12/2026; ver la [decisión y sus límites](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md).
 
 El repositorio conserva **dos modalidades diferentes**:
 
@@ -129,7 +129,7 @@ CI en GitHub Actions comprueba backend y frontend Legacy, servicios Identity/Eve
 - [Bitácora del proyecto](docs/BITACORA.md)
 - [Contribución](CONTRIBUTE.md)
 
-**Limitaciones verificadas:** las pruebas de `pg_restore` no demuestran paridad fila por fila de un clúster recuperado; la pérdida de ACK se simula con HTTP 503 después del commit, no con una caída real del proceso; el rollback contra Legacy solo tiene runbook y guardia simulada. No se implementó un broker, *transactional outbox* ni un cutover productivo.
+**Limitaciones verificadas:** las pruebas de `pg_restore` no demuestran paridad fila por fila de un clúster recuperado; la pérdida de ACK se simula con HTTP 503 después del commit, no con una caída real del proceso; el rollback se ensayó con datos sintéticos en bases descartables ([evidencia](docs/evidencias/2026-12-14-legacy-rehearsal-automated.md)). No se implementó un broker, *transactional outbox* ni un cutover productivo.
 
 ## Etapas de trabajo y OpenSpec
 
@@ -138,10 +138,10 @@ CI en GitHub Actions comprueba backend y frontend Legacy, servicios Identity/Eve
 - **Etapa II (cerrada, [PR #117](https://github.com/CipollaLucas/ticketing-tp/pull/117)):** recomendación y caché. Implementada y verificada localmente y con el modelo de embeddings real, con la CI de GitHub en verde y las revisiones de agentes de IA hechas; mergeada el 13/12/2026 y archivada en OpenSpec. El chat de eventos va en un change y un PR aparte (`stage-ii-event-chat`). Ver [entrega de Etapa II](docs/ENTREGA-ETAPA-II.md) y la [guía de demo](docs/ETAPA-II-DEMO-GUIA.md).
 - **Etapa III (pendiente):** colas, devoluciones, búsqueda avanzada y *stress tests*.
 
-El change [`h5-gateway-stage-i-cutover`](openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/tasks.md) está **archivado** desde [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), después de la aceptación de las revisiones técnica y QA ([decisión](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)). La aceptación no autoriza producción.
+El change [`h5-gateway-stage-i-cutover`](openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/tasks.md) está **archivado** desde [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), después de la aceptación de las revisiones técnica y QA ([decisión](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)). La aceptación original fue académica; la decisión posterior autoriza el despliegue del TP con datos sintéticos.
 
 **Cierre OpenSpec (2026-12-04, [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)):** los otros 22 changes de Etapa I y H1–H4 están conciliados con evidencia y archivados en [`openspec/changes/archive/`](openspec/changes/archive/). Sus specs están en [`openspec/specs/`](openspec/specs/). El paraguas `microservices-hexagonal-migration` y `h5-gateway-stage-i-cutover` se archivaron después, en [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), una vez aceptado H5. La CI valida en modo estricto los changes activos, las specs y las tasks de los changes archivados.
 
 ## Advertencia operativa
 
-**PRODUCTION CUTOVER = NO-GO.** Los flags comerciales de UAT son exclusivos de overlays descartables. No hay garantía de despliegue productivo, pagos reales, backfill de Legacy, un único escritor en la transición, recuperación integral ni rollback postventa probado.
+**PRODUCTION CUTOVER = GO para el TP con datos sintéticos**, por decisión del responsable del 14/12/2026. El ensayo de migración y rollback pasó en un entorno descartable; sus [limitaciones](docs/evidencias/2026-12-14-legacy-rehearsal-automated.md) siguen vigentes. No se comprobó el corte con datos reales ni hay pagos reales. La decisión no afirma que se haya ejecutado un despliegue.

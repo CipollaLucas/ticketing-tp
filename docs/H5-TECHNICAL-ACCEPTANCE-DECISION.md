@@ -1,6 +1,8 @@
 # H5 — Technical acceptance decision record
 
-**Status:** ACCEPTED: BOUNDED H5 (project owner 2026-11-25; AI technical and QA re-reviews 2026-12-04). **Not an authorization to deploy.**  
+**Current decision (2026-12-14): GO for the TP deployment using synthetic data.** The project user explicitly authorized this scope after the [disposable migration rehearsal](evidencias/2026-12-14-legacy-rehearsal-automated.md). This supersedes the earlier NO-GO for that synthetic TP scope; it does not mean deployment occurred or that real data, payment processing, crash-during-commit or external writer freezes were tested. PR #123 remains subject to review and CI for its current head.
+
+**Status:** ACCEPTED: BOUNDED H5 (project owner 2026-11-25; AI technical and QA re-reviews 2026-12-04). **Original 2026-11-25 decision was not a deployment authorization.**
 **Date prepared:** 2026-11-25  
 **OpenSpec:** `h5-gateway-stage-i-cutover`  
 **Last security change verified:** PR [#105](https://github.com/CipollaLucas/ticketing-tp/pull/105), merged at `ff3c3a49fa01897a0921cbc4d1363698fa52712f`; [CI run 45660017482](https://github.com/CipollaLucas/ticketing-tp/actions/runs/45660017482), all twelve jobs successful.  
@@ -43,7 +45,7 @@ The exact PR/run ledger is in `docs/H5-FINAL-ACCEPTANCE-EVIDENCE.md`; do not cit
 - [x] Confirm assignment requirements (microservice independence, purchase concurrency, audit bitacora) are adequately demonstrated. On 2026-12-04 the first review rated purchase concurrency "partly demonstrated" (F-001) and request-ID correlation "partly demonstrated" (F-003 / F-QA-02). After #115, the re-reviews confirm both: each race test fails when its gate-row lock is removed, and the purchase is correlated across the Gateway, Identity, Events and Ticketing logs.
 - [x] Project owner recorded explicit `ACCEPT BOUNDED H5` on 2026-11-25; independent reviewer decisions remain pending.
 - [x] Only following acceptance: decide whether and how to archive **this architecture change** in OpenSpec, preserving deferred items as follow-up work. Decided on 2026-12-04: `h5-gateway-stage-i-cutover` and `microservices-hexagonal-migration` are archived in #115. Deferred items stay in their "Descoped / deferred" sections and in #66 and #114.
-- [ ] Preserve **PRODUCTION CUTOVER = NO-GO** unless an independent, separately reviewed migration and rollout decision authorizes it.
+- [x] Record the subsequent decision: the project user authorized GO for the synthetic TP scope on 2026-12-14. The earlier NO-GO is retained as historical context; no real-data readiness is claimed.
 
 ## Formal decision
 
@@ -57,7 +59,7 @@ The two reviewer rows were copied from the agents' reports by the session that r
 
 **Project-owner scoped architecture acceptance:** APPROVED 2026-11-25. AI technical re-review: ACCEPT BOUNDED H5 WITH CONDITIONS. AI QA re-review: ACCEPT BOUNDED H5 (2026-12-04).  
 **OpenSpec H5 archive:** archived in [#115](https://github.com/CipollaLucas/ticketing-tp/pull/115) as `openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/`, together with `microservices-hexagonal-migration`.  
-**Production migration/cutover:** NO-GO.
+**Production migration/cutover for the synthetic TP:** GO by project-user decision, 2026-12-14. No deployment is asserted.
 
 ## Notes on academic delivery
 
