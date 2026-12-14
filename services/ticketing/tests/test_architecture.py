@@ -11,6 +11,8 @@ def test_domain_and_application_have_no_infrastructure_imports():
         "domain.py",
         "application.py",
         "inventory.py",
+        "no_sales_close.py",
+        "zone_configuration.py",
         "purchase.py",
         "purchase_application.py",
     ):

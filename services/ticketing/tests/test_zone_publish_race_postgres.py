@@ -9,13 +9,13 @@ from threading import Event
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
 from lock_wait import report_pid_then_run, reported_pid, wait_until_waiting_on_lock
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from ticketing_service.persistence import SaleGateRow, ZoneRow
-from ticketing_service.zone_configuration_http import ZoneInput, insert_zone
+from ticketing_service.zone_configuration import ZoneConflict, configure_zone
+from ticketing_service.zone_configuration_store import SqlZoneWriter
 
 URL = os.getenv("TEST_POSTGRES_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="Disposable PostgreSQL not configured")
@@ -28,10 +28,6 @@ def test_gate_open_wins_over_zone_creation_without_reset():
     publisher_locked = Event()
     release_publisher = Event()
     writer_pids: Queue[int] = Queue()
-    payload = ZoneInput(
-        name="Blocked Zone", mode="general", price_minor=1000,
-        currency="ARS", capacity=2,
-    )
     with Session(engine) as db:
         db.add(SaleGateRow(event_id=event_id, state="closed", version=0, event_revision=0))
         db.commit()
@@ -51,13 +47,11 @@ def test_gate_open_wins_over_zone_creation_without_reset():
             gate.event_revision = 1
             db.commit()
 
-    def zone_writer(db: Session) -> int:
-        try:
-            insert_zone(db, event_id, payload)
-        except HTTPException as error:
-            db.rollback()
-            return error.status_code
-        return 201
+    def zone_writer(db: Session) -> None:
+        configure_zone(
+            SqlZoneWriter(db), event_id, name="Blocked Zone", mode="general",
+            price_minor=1000, currency="ARS", capacity=2, seat_labels=(),
+        )
 
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -73,7 +67,8 @@ def test_gate_open_wins_over_zone_creation_without_reset():
             finally:
                 release_publisher.set()
             opened.result(timeout=15)
-            assert written.result(timeout=15) == 409
+            with pytest.raises(ZoneConflict, match="Event sales already open"):
+                written.result(timeout=15)
 
         with Session(engine) as db:
             gate = db.get(SaleGateRow, event_id)

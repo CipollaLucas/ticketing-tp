@@ -1,7 +1,7 @@
 """Opt-in zone configuration on Ticketing's local database, authorized by Events."""
 
 from typing import Annotated, Literal, Self
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -14,23 +14,24 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ticketing_service.http_audit import correlation_id
-from ticketing_service.inventory import SeatSpec, ZoneSpec, validate_seat, validate_zone
 from ticketing_service.inventory_http import (
     NO_STORE,
     SeatResponse,
     ZoneResponse,
     inventory_session,
 )
-from ticketing_service.persistence import SaleGateRow, SeatRow, ZoneRow
 from ticketing_service.purchase_admission import valid_service_url
 from ticketing_service.settings import settings
+from ticketing_service.zone_configuration import (
+    ZoneConflict,
+    ZoneStoreUnavailable,
+    ZoneWriter,
+    configure_zone,
+)
+from ticketing_service.zone_configuration_store import SqlZoneWriter
 
 UNAUTHENTICATED = {**NO_STORE, "WWW-Authenticate": "Bearer"}
 
@@ -134,89 +135,8 @@ def draft_verifier() -> DraftOwnerVerifier:
         raise HTTPException(503, "Events integration unavailable", headers=NO_STORE) from error
 
 
-def insert_zone(db: Session, event_id: UUID, payload: ZoneInput) -> ZoneResponse:
-    zone_id = uuid4()
-    spec = ZoneSpec(
-        id=zone_id,
-        event_id=event_id,
-        name=payload.name,
-        mode=payload.mode,
-        price_minor=payload.price_minor,
-        currency=payload.currency,
-        capacity=payload.capacity,
-        available=payload.capacity if payload.mode == "general" else None,
-    )
-    validate_zone(spec)
-    for seat in payload.seats:
-        validate_seat(SeatSpec(uuid4(), zone_id, seat.label))
-    # Establish the shared lock row before writing inventory. Publication uses
-    # the same sale_gates row for its CAS opening command. ON CONFLICT DO
-    # NOTHING never resets an already-open gate and concurrent provisioning
-    # serializes at the unique event_id constraint in PostgreSQL.
-    gate_values = {
-        "event_id": event_id,
-        "state": "closed",
-        "version": 0,
-        "event_revision": 0,
-    }
-    dialect = db.get_bind().dialect.name
-    if dialect == "postgresql":
-        db.execute(
-            pg_insert(SaleGateRow)
-            .values(**gate_values)
-            .on_conflict_do_nothing(index_elements=[SaleGateRow.event_id])
-        )
-    elif dialect == "sqlite":
-        # SQLite is used only by the in-memory unit tests.
-        db.execute(
-            sqlite_insert(SaleGateRow)
-            .values(**gate_values)
-            .on_conflict_do_nothing(index_elements=[SaleGateRow.event_id])
-        )
-    else:
-        raise HTTPException(503, "Unsupported inventory transaction backend", headers=NO_STORE)
-    gate = db.scalar(
-        select(SaleGateRow)
-        .where(SaleGateRow.event_id == event_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if gate is None or gate.state != "closed":
-        db.rollback()
-        raise HTTPException(409, "Event sales already open", headers=NO_STORE)
-    zone = ZoneRow(
-        id=zone_id,
-        event_id=event_id,
-        name=payload.name,
-        mode=payload.mode,
-        price_minor=payload.price_minor,
-        currency=payload.currency,
-        capacity=payload.capacity,
-        available=spec.available,
-    )
-    db.add(zone)
-    rows = [
-        SeatRow(id=uuid4(), zone_id=zone_id, mode="numbered", label=seat.label)
-        for seat in payload.seats
-    ]
-    db.add_all(rows)
-    try:
-        db.commit()
-    except IntegrityError as error:
-        db.rollback()
-        raise HTTPException(
-            409, "Zone conflicts with existing inventory", headers=NO_STORE
-        ) from error
-    return ZoneResponse(
-        id=zone_id,
-        name=payload.name,
-        mode=payload.mode,
-        price_minor=payload.price_minor,
-        currency=payload.currency,
-        capacity=payload.capacity,
-        available=payload.capacity if payload.capacity is not None else len(rows),
-        seats=[SeatResponse(id=row.id, label=row.label, available=True) for row in rows],
-    )
+def zone_writer(db: Annotated[Session, Depends(inventory_session)]) -> ZoneWriter:
+    return SqlZoneWriter(db)
 
 
 @router.post("/events/{event_id}/zones", response_model=ZoneResponse, status_code=201)
@@ -227,13 +147,36 @@ def create_zone(
     response: Response,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     verified: Annotated[DraftOwnerVerifier, Depends(draft_verifier)],
-    db: Annotated[Session, Depends(inventory_session)],
+    writer: Annotated[ZoneWriter, Depends(zone_writer)],
 ):
     if not settings.zone_configuration_enabled:
         raise HTTPException(404, "Not found", headers=NO_STORE)
     if credentials is None:
         raise HTTPException(401, "Invalid or expired credentials", headers=UNAUTHENTICATED)
     verified.require_owner_draft(event_id, credentials.credentials, correlation_id(request))
-    result = insert_zone(db, event_id, payload)
+    try:
+        zone, seats = configure_zone(
+            writer,
+            event_id,
+            name=payload.name,
+            mode=payload.mode,
+            price_minor=payload.price_minor,
+            currency=payload.currency,
+            capacity=payload.capacity,
+            seat_labels=tuple(seat.label for seat in payload.seats),
+        )
+    except ZoneConflict as error:
+        raise HTTPException(409, str(error), headers=NO_STORE) from error
+    except ZoneStoreUnavailable as error:
+        raise HTTPException(503, str(error), headers=NO_STORE) from error
     response.headers["Cache-Control"] = "no-store"
-    return result
+    return ZoneResponse(
+        id=zone.id,
+        name=zone.name,
+        mode=zone.mode,
+        price_minor=zone.price_minor,
+        currency=zone.currency,
+        capacity=zone.capacity,
+        available=zone.available if zone.available is not None else len(seats),
+        seats=[SeatResponse(id=seat.id, label=seat.label, available=True) for seat in seats],
+    )
