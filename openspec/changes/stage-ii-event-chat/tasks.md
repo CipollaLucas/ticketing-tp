@@ -143,14 +143,18 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
 
 ## 4. React panel (reads the stream of section 3)
 
-- [ ] 4.1 `frontend/src/chatApi.ts` and `ChatPanel.tsx` inside `RecommendationsSection`:
+- [x] 4.1 `frontend/src/chatApi.ts` and `ChatPanel.tsx` inside `RecommendationsSection`:
   - `chatApi.ts`: `fetch` with a `ReadableStream` reader, an SSE frame parser that survives frames split across reads, shape validation, and the error mapping (401, 403, 404 or 503, 429 with `Retry-After`, a stream without `done`);
   - `ChatPanel.tsx`: the token, replace and done reducer, with streamed text provisional until `done`; plain-text rendering; cards only after `done`; the degraded notice; "Ver más" when `has_more`; `shown_event_ids` (latest 50); `history` with the three latest earlier customer messages, never an answer;
   - accessibility: the toggle with `aria-expanded`, a labelled textarea of at most 500 characters, Enter and Escape with focus returned to the toggle, and an `aria-live` log announced once at `done`;
   - hidden after a 404 or 503, and nothing rendered for non-customers.
 
   Verify with Vitest (no DOM, as `stage-ii-recommendations-cache` tasks 8.1–8.3) for every scenario of the three new `recommendations-web` requirements, `npm run lint` and `npm run build`.
-- [ ] 4.2 Browser UAT: extend `scripts/h5_react_browser_uat.py` so that a seeded customer opens the panel, sends a message with the `disabled` provider and sees the degraded notice and the cards. Verify locally and save a screenshot.
+
+  Done: commits `c982d0a`, `17f5f7c`. The scenario "Chat not available" needs the button hidden on the first catalog view, which the first design text could not give without a request, so `17f5f7c` sends one empty-body request to the chat route per session (D16). `22936d9` adds the chat operation to the frontend OpenAPI check. Task review: spec and code quality PASS. Results: Vitest 144 passed in 12 files (73 before); `npm run lint`, `tsc --noEmit` and `npm run build` clean; the OpenAPI check's tests 19 passed; mutation checks caught, among them the split-frame parser, cards only after `done`, history never holding an answer and the session probe.
+- [x] 4.2 Browser UAT: extend `scripts/h5_react_browser_uat.py` so that a seeded customer opens the panel, sends a message with the `disabled` provider and sees the degraded notice and the cards. Verify locally and save a screenshot.
+
+  Done: commits `6e56603`, `88dcce9`. On a local stack rebuilt from the current service code (`disabled`): the browser UAT passed, including one probe per session answered 422 before the button appears; the frontend OpenAPI check matched 17 operations, the chat included; the Stage II smoke passed all 64 checks; the correlation check found the chat request in four process logs and the message and the answer in none. Screenshot: `docs/evidencias/2026-12-13-stage-ii-event-chat/4.2-chat-panel.png`. Not run with Playwright 1.56, the CI version, until CI runs.
 
 ## 5. Decision record, real-model run and evidence (for whatever sections are finished)
 

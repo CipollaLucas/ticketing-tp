@@ -486,10 +486,10 @@ Where the text goes:
 
 `ChatPanel.tsx` sits inside `RecommendationsSection` (customers only):
 - **Rendering:** `token` text is appended as plain React text and treated as provisional; a `replace` swaps the whole provisional text; cards and the degraded notice render only after `done`.
-- **Ver más:** a button when `has_more` is true, which sends the message behind that answer again with `shown_event_ids`. The panel keeps the ids of every card shown (latest 50).
+- **Ver más:** a button when `has_more` is true, which sends the message behind that answer again, with the history it was first sent with, and with `shown_event_ids`. The panel keeps the ids of every card shown (latest 50).
 - **History:** each message carries the three latest earlier customer messages in `history`, never an answer.
 - **The rest:** `aria-expanded`, Escape, labelled textarea of at most 500 characters, an `aria-live="polite"` log that announces the answer once at `done` (not every token), and state in memory only.
-- **Availability:** the button is shown for customers, and the first 404 or 503 hides it for the session, as for the carousel. No probe route is added.
+- **Availability:** at the first catalog view of a customer session the panel sends one `POST /api/v1/me/chat` with an empty object as the body. A 422 means the route exists and shows the button; a 404 (chat off, or the application against Legacy), a 503 or a network error hides it for the session; a 401 goes through the existing expired-session handling. The button stays hidden until that answer arrives. The request stops at body validation, before Identity and the rate limit (D9), so it is not counted. A 404 or 503 on a later message also hides the panel for the session, as for the carousel. No probe route is added.
 
 Tests are Vitest without a DOM, like `stage-ii-recommendations-cache` tasks 8.1–8.3: the SSE parser on split frames, the reducer for token/replace/done, the key handlers and the API client.
 
@@ -650,3 +650,11 @@ The stream mode deviates in these ways; none contradicts the specs:
 - Provider text is normalized once where it enters the turn: a surrogate pair split across two pieces is joined again, and a lone half gives the `invalid_output` fallback in both modes. No text that cannot be encoded reaches a frame.
 - Only the errors of a response that is gone count as a client that left. Any other error in the turn's own code ends with the `unavailable` fallback in both modes, logged by type only, never as a 5xx and never as `cancelled`.
 - A client that leaves before the first frame still lets the model run until its first released token; the turn is then closed and logged as `cancelled`.
+
+The React panel deviates in these ways; none contradicts the specs:
+- The conversation lives at the application level, one chat controller per customer session, in memory only, dropped and its request aborted at logout. The panel itself renders inside `RecommendationsSection`, which unmounts whenever a card opens an event detail.
+- The 500-character limit counts code points, as the preferences panel does, without truncating.
+- A 429 removes the unanswered message from the log and puts it back in the text field, with the "probá de nuevo en N minutos" notice.
+- A 403 also hides the panel.
+- A `done` whose card id is not a UUID makes the whole answer invalid, as other malformed shapes do.
+- A second message cannot be sent while an answer is streaming.
