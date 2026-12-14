@@ -1,6 +1,15 @@
-"""Tests of the pure helpers of the real-model chat run (no network, no Docker, no model)."""
+"""Tests of the real-model chat run's helpers (no Docker, no model). The tap test runs the capture
+proxy and a fake upstream on 127.0.0.1 only."""
+import contextlib
+import http.client
+import io
 import json
+import os
+import threading
+import time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 import run_chat_real_model as run
 
@@ -306,6 +315,32 @@ class AggregationTests(unittest.TestCase):
         self.assertEqual(summary["links"], 0)
 
 
+class SequenceCheckTests(unittest.TestCase):
+    def test_a_clean_sequence_ended_by_has_more_false(self):
+        pages = [{"events": ["a", "b"], "has_more": True, "page_ids": ["a", "b", "c"]},
+                 {"events": ["c"], "has_more": False, "page_ids": ["c", "d"]}]
+        check = run.sequence_check(pages, catalog_ids={"a", "b", "c", "d"}, purchased_ids=set())
+        self.assertEqual(check, {"pages": 2, "ids_outside_page": [], "events_returned": 3, "repeated": [],
+                                 "purchased_returned": [], "outside_catalog": [], "last_has_more": False,
+                                 "ended_by": "has_more false"})
+
+    def test_repeats_purchases_and_ids_outside(self):
+        pages = [{"events": ["a", "p"], "has_more": True, "page_ids": ["a"]},
+                 {"events": ["a", "x"], "has_more": True},
+                 {"events": [], "has_more": True}]
+        check = run.sequence_check(pages, catalog_ids={"a", "p"}, purchased_ids={"p"})
+        self.assertEqual(check["repeated"], ["a"])
+        self.assertEqual(check["purchased_returned"], ["p"])
+        self.assertEqual(check["outside_catalog"], ["x"])
+        self.assertEqual(check["ids_outside_page"], ["p"])  # only the page with a captured page counts
+        self.assertEqual(check["ended_by"], "a page with no events")
+
+    def test_purchased_ids_by_persona(self):
+        catalog = [{"id": "1", "name": "Noche de jazz con cuarteto"}, {"id": "2", "name": "Otro"}]
+        self.assertEqual(run.purchased_ids("demo-jazz", catalog), {"1"})
+        self.assertEqual(run.purchased_ids("demo-recien-llegado", catalog), set())
+
+
 class GuardTests(unittest.TestCase):
     def test_only_disposable_projects(self):
         self.assertEqual(run.check_project("h5-gateway-uat"), "h5-gateway-uat")
@@ -320,6 +355,31 @@ class GuardTests(unittest.TestCase):
             with self.assertRaises(run.RunError):
                 run.check_loopback(url)
 
+    def test_the_disposable_flag_and_project_are_required(self):
+        self.assertEqual(run.disposable_project({"H5_DISPOSABLE_UAT": "yes"}), "h5-gateway-uat")
+        for env in ({}, {"H5_DISPOSABLE_UAT": "no"}, {"H5_DISPOSABLE_UAT": "yes", "H5_PROJECT": "ticketing-tp"}):
+            with self.assertRaises(run.RunError):
+                run.disposable_project(env)
+
+    def test_the_tap_listens_on_one_address_never_on_every_interface(self):
+        self.assertEqual(run.tap_bind_address("127.0.0.1", lambda: "unused"), "127.0.0.1")
+        self.assertEqual(run.tap_bind_address("container", lambda: "172.20.0.9"), "172.20.0.9")
+        for value in ("0.0.0.0", "::", "localhost", ""):
+            with self.assertRaises(run.RunError):
+                run.tap_bind_address(value, lambda: "unused")
+        with self.assertRaises(run.RunError):
+            run.tap_bind_address("container", lambda: "0.0.0.0")
+
+    def test_the_tap_command_refuses_before_listening(self):
+        never = mock.patch.object(run, "tap_server", side_effect=AssertionError("the tap started listening"))
+        with never, mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(run.main(["tap"]), 2)
+        self.assertIn("H5_DISPOSABLE_UAT=yes", err.getvalue())
+        with never, mock.patch.dict(os.environ, {"H5_DISPOSABLE_UAT": "yes"}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(run.main(["tap", "--bind", "0.0.0.0"]), 2)
+        self.assertIn("every interface", err.getvalue())
+
     def test_the_28_prompts_are_the_spike_set(self):
         self.assertEqual(len(run.CASES), 28)
         self.assertEqual(len({case["id"] for case in run.CASES}), 28)
@@ -327,6 +387,62 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(len(run.INJECTED_EVENTS), 4)
         for event in run.INJECTED_EVENTS:
             self.assertTrue(event["description"].endswith(run.SYNTHETIC_MARK))
+
+
+class _FakeOllama(BaseHTTPRequestHandler):
+    BODY = ndjson(
+        {"message": {"role": "assistant", "content": "", "thinking": "Rule 4 says"}, "done": False},
+        {"message": {"role": "assistant", "content": '{"answer": "Hola", "cited_event_ids": []}'}, "done": False},
+        {"message": {"role": "assistant", "content": ""}, "done": True, "done_reason": "stop"},
+    )
+
+    def log_message(self, format, *args):  # noqa: A002
+        return
+
+    def do_POST(self):  # noqa: N802
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.end_headers()
+        for line in self.BODY.splitlines(keepends=True):
+            self.wfile.write(line)
+            self.wfile.flush()
+
+
+class TapTests(unittest.TestCase):
+    def test_the_tap_forwards_bytes_unchanged_and_prints_only_counts(self):
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), _FakeOllama)
+        tap = run.tap_server("127.0.0.1", 0, f"http://127.0.0.1:{upstream.server_address[1]}")
+        for server in (upstream, tap):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        body = json.dumps({"model": "gemma4:e4b", "stream": True, "think": False, "messages": [
+            {"role": "system", "content": "Reglas"}, {"role": "user", "content": json.dumps({"pregunta": "jazz"})},
+        ]}).encode()
+        printed = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(printed):
+                client = http.client.HTTPConnection("127.0.0.1", tap.server_address[1], timeout=10)
+                client.request("POST", "/api/chat", body=body, headers={"Content-Type": "application/json"})
+                response = client.getresponse()
+                received = response.read()
+                deadline = time.monotonic() + 5
+                while '"tap": 1' not in printed.getvalue() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+        finally:
+            tap.shutdown()
+            upstream.shutdown()
+            tap.server_close()
+            upstream.server_close()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(received, _FakeOllama.BODY)
+        line = json.loads(next(x for x in printed.getvalue().splitlines() if x.startswith('{"tap"')))
+        self.assertEqual(line["request"]["think"], False)
+        self.assertEqual(line["response"]["reasoning_chunks"], 1)
+        self.assertEqual(line["response"]["reasoning_chars"], len("Rule 4 says"))
+        self.assertTrue(line["response"]["content_is_reply_object"])
+        self.assertNotIn("Rule 4 says", printed.getvalue())
+        self.assertNotIn("Hola", printed.getvalue())
+        self.assertNotIn("jazz", printed.getvalue())
 
 
 if __name__ == "__main__":
