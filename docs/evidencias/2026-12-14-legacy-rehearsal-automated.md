@@ -1,13 +1,13 @@
 # Ensayo automatizado de migración — 14/12/2026
 
-**Resultado: GO para el ensayo académico descartable. No autoriza corte productivo.** Se ejecutó `scripts/legacy_rehearsal/run.sh` desde el change del PR #123 sobre `main` `cbaef63`. El script construye imágenes propias y crea cinco contenedores PostgreSQL con almacenamiento temporal, una red privada y servicios aislados, sin publicar puertos. Usa datos y credenciales sintéticas, y elimina sus contenedores y red al terminar.
+**Resultado: GO para el ensayo académico descartable. No autoriza corte productivo.** Se ejecutó `bash scripts/legacy_rehearsal/run.sh` desde el change del PR #123 sobre `main` `cbaef63`. El script construye imágenes propias y crea cinco contenedores PostgreSQL con almacenamiento temporal, una red privada y servicios aislados, sin publicar puertos. Usa datos y credenciales sintéticas, y elimina sus contenedores y red al terminar.
 
 Resultado real de la última ejecución, exit 0:
 
 ```text
 PASS synthetic fixture
 PASS source-api writer unreachable
-PASS source frozen, snapshot eb13b7aede2a71c7ec14ed567acfd26086c3329d1f99b2e0e7bc1c336edb0d6d restored
+PASS source frozen, snapshot 0d330d986496225aad0a6046acfe5ff133c2f038058b408ee3e97c943807d7fc restored
 PASS first target committed; migration process exits before remaining targets
 PASS interrupted migration resumed, repeated; sessions invalidated
 PASS HTTP numbered and general purchase and idempotent replay
