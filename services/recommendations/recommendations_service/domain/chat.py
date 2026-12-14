@@ -494,7 +494,8 @@ class StreamGuard:
     `feed(delta)` takes the newly decoded answer text and returns the text that may be sent now:
     - the length, link/e-mail and reference/UUID checks look at everything received, the held
       word included, so a link is stopped at `http:` before any of it is shown;
-    - once `STREAM_GATE_WORDS` complete words exist, the complete words must not look English;
+    - once `STREAM_GATE_WORDS` complete words exist, neither the first `STREAM_GATE_WORDS` words
+      nor the complete words as a whole may look English;
     - nothing is released until that gate passed, and after it only text up to the last
       whitespace: the word being written is held back.
 
@@ -543,7 +544,14 @@ class StreamGuard:
         violation = _hard_violation(self._received)
         words = _words(complete)
         gate_open = len(words) >= STREAM_GATE_WORDS
-        if violation is None and gate_open and _looks_english(words):
+        # The first 8 words are the gate's own rule (as in `validate_reply`), whatever the size of
+        # the delta that completed them; the whole text is still checked, so a reply that turns
+        # English later is stopped too.
+        if (
+            violation is None
+            and gate_open
+            and (_looks_english(words[:STREAM_GATE_WORDS]) or _looks_english(words))
+        ):
             violation = "language"
         if violation is not None:
             self.violation = violation

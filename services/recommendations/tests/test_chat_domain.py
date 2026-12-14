@@ -7,6 +7,7 @@ The guard and validation rules are exercised on the real `gemma4:e4b` replies th
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -416,6 +417,39 @@ def test_an_english_opening_with_spanish_names_is_stopped_with_nothing_shown():
 
     assert guard.violation == "language"
     assert "".join(released) == ""
+
+
+# The first 8 words look English, the rest is Spanish: as a whole the text has more Spanish words.
+ENGLISH_OPENING_SPANISH_BODY = (
+    "I can help you with events: te recomiendo para el fin de semana en la sala del club "
+    "la noche de jazz. "
+)
+
+
+def test_a_large_delta_with_an_english_opening_is_stopped_with_nothing_shown():
+    guard = StreamGuard()
+
+    assert guard.feed(ENGLISH_OPENING_SPANISH_BODY) == ""
+    assert guard.violation == "language"
+    assert guard.shown == ""
+    assert guard.finish() == ""
+
+
+def test_the_same_english_opening_fed_word_by_word_gives_the_same_result():
+    guard = StreamGuard()
+    released = [guard.feed(word) for word in re.findall(r"\S+\s*", ENGLISH_OPENING_SPANISH_BODY)]
+
+    assert guard.violation == "language"
+    assert "".join(released) == "" and guard.shown == ""
+
+
+def test_a_spanish_answer_in_one_large_delta_is_still_released_whole():
+    text = "Te recomiendo para el fin de semana la noche de jazz en la sala del club. "
+    guard = StreamGuard()
+
+    assert guard.feed(text) == text
+    assert guard.violation is None
+    assert guard.shown == text
 
 
 def test_a_streamed_link_is_stopped_at_http_colon_with_no_character_of_it_shown():
