@@ -146,7 +146,7 @@ El change [`h5-gateway-stage-i-cutover`](openspec/changes/archive/2026-12-04-h5-
 
 **Cierre OpenSpec (2026-12-04, [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)):** los otros 22 changes de Etapa I y H1–H4 están conciliados con evidencia y archivados en [`openspec/changes/archive/`](openspec/changes/archive/). Sus specs están en [`openspec/specs/`](openspec/specs/). El paraguas `microservices-hexagonal-migration` y `h5-gateway-stage-i-cutover` se archivaron después, en [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), una vez aceptado H5. La CI valida en modo estricto los changes activos, las specs y las tasks de los changes archivados.
 
-Los changes `recommendations-lexical-priority` (#124), `legacy-purchase-role-lock` (#125), `extract-zone-configuration` (#126) y `legacy-cutover-rehearsal` (#123) están conciliados y archivados con su revisión y CI registradas. `legacy-http-audit-health` (#122) permanece activo: tiene CI verde y revisión comentada, pero no una aprobación registrada. Este change documental se archivará en un PR posterior a su propia aprobación y CI verde.
+El [PR #127](https://github.com/CipollaLucas/ticketing-tp/pull/127) concilia el archivo de cuatro changes ya mergeados. La [bitácora](docs/BITACORA.md#cierre-openspec-de-la-entrega-de-etapa-ii) registra el desvío de archivo posmerge y enlaza las aprobaciones y la CI. `legacy-http-audit-health` (#122) sigue activo, con CI verde y una revisión de tipo comentario. La tarea de archivo de `etapa-ii-entrega` exige agregar el último commit al mismo PR #127 después de su aprobación y CI verde, y verificar la CI de ese commit antes del merge.
 
 ## Advertencia operativa
 

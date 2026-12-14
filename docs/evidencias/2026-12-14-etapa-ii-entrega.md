@@ -15,6 +15,16 @@ Se levantaron los tres overlays H3/H4/H5 del repositorio con Docker Compose v2.4
 
 ## OpenSpec
 
-Se verificaron aprobación y CI de las cabezas finales antes de archivar #123, #124, #125 y #126; los enlaces figuran en sus tareas archivadas. `legacy-http-audit-health` (#122) sigue activo: la CI de su cabeza final pasó, pero la revisión registrada es un comentario y no una aprobación. El change de esta entrega sigue activo hasta que su propio PR sea aprobado y pase CI.
+Se verificaron aprobación y CI de las cabezas finales antes de archivar #123, #124, #125 y #126; los enlaces figuran en sus tareas archivadas. `legacy-http-audit-health` (#122) sigue activo: la CI de su cabeza final pasó, pero la revisión registrada es un comentario y no una aprobación. La [bitácora](../BITACORA.md#cierre-openspec-de-la-entrega-de-etapa-ii) registra el archivo posmerge de esos cuatro changes. El archivo de esta entrega se agregará como último commit del PR #127 después de su aprobación y CI verde. La CI del commit de archivo se verificará antes del merge.
 
 Validación OpenSpec 2.1.1 estricta: **32 aprobados, 0 fallidos**. Validación de archivados: **33 aprobados, 0 fallidos**. La comprobación de enlaces locales de los documentos modificados y los changes archivados revisó **142 enlaces, 0 rotos**. `git diff --check` terminó sin errores.
+
+## Verificación de las correcciones de revisión
+
+Los cambios responden a los cinco comentarios de la [revisión del PR #127](https://github.com/CipollaLucas/ticketing-tp/pull/127#pullrequestreview-6341309514).
+
+- Bash y Zsh generaron cinco secretos sintéticos sin duplicados y dejaron el archivo temporal con permisos 600. La nueva comprobación aceptó los valores generados y rechazó una contraseña de Identity de 12 caracteres antes del build, sin imprimirla.
+- Con `pipefail`, ambas shells devolvieron código 17 al simular ese fallo de Compose en el pipeline del smoke.
+- La reproducción aislada del ranking con los datos del seed, la compra de `7.2 y la preferencia de `7.3 devolvió primero `jazz-cuarteto`. Los cinco resultados incluyeron `matches_preferences`.
+- Compose v2.34.0 validó la configuración base y la del volumen propio de Ollama, con y sin el overlay NVIDIA. Se comprobó el orden de los comandos de arranque, descarga, reindexado y vuelta a la configuración base con operaciones de Docker simuladas. El entorno bloqueó el acceso al daemon local. El arranque, la descarga y el smoke con el volumen nuevo quedaron sin ejecutar.
+- OpenSpec 2.3.0 validó 32 elementos en modo estricto y 33 changes archivados. `git diff --check` terminó sin errores.
