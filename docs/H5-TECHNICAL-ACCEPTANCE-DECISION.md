@@ -2,7 +2,7 @@
 
 **Current decision (2026-12-14): GO for the TP deployment using synthetic data.** The project user explicitly authorized this scope after the [disposable migration rehearsal](evidencias/2026-12-14-legacy-rehearsal-automated.md). This supersedes the earlier NO-GO for that synthetic TP scope; it does not mean deployment occurred or that real data, payment processing, crash-during-commit or external writer freezes were tested. PR #123 remains subject to review and CI for its current head.
 
-**Status:** ACCEPTED: BOUNDED H5 (project owner 2026-11-25; AI technical and QA re-reviews 2026-12-04). **Original 2026-11-25 decision was not a deployment authorization.**  
+**Status:** ACCEPTED: BOUNDED H5 (project owner 2026-11-25; AI technical and QA re-reviews 2026-12-04). **Original 2026-11-25 decision was not a deployment authorization.**
 **Date prepared:** 2026-11-25  
 **OpenSpec:** `h5-gateway-stage-i-cutover`  
 **Last security change verified:** PR [#105](https://github.com/CipollaLucas/ticketing-tp/pull/105), merged at `ff3c3a49fa01897a0921cbc4d1363698fa52712f`; [CI run 45660017482](https://github.com/CipollaLucas/ticketing-tp/actions/runs/45660017482), all twelve jobs successful.  
