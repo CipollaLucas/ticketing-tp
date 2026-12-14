@@ -159,6 +159,34 @@ function statusFailure(response: Response): ChatError {
   return new ChatError('error', ERROR_MESSAGE, status);
 }
 
+/** What the probe found: the route is there, the session expired, or the panel stays hidden. */
+export type ChatProbe = 'available' | 'unauthorized' | 'hidden';
+
+/**
+ * Whether the chat route exists, asked without a message: one JSON POST of an empty object. The
+ * service checks the feature flag (404) and the bearer's presence (401) and rejects the body
+ * (422) before it asks Identity or counts a message (design D9), so the probe uses neither. 422
+ * means the route is there; 404 (chat off, or an application without the route, such as Legacy),
+ * 503, any other status and a failed connection hide the panel.
+ */
+export async function probeChat(token: string, signal?: AbortSignal): Promise<ChatProbe> {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl('/me/chat'), {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: '{}',
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return 'hidden';
+  }
+  void response.body?.cancel().catch(() => undefined);
+  if (response.status === 422) return 'available';
+  return response.status === 401 ? 'unauthorized' : 'hidden';
+}
+
 /**
  * Sends one message and reads its answer. Every frame goes to `onFrame` as it arrives; the promise
  * resolves with `done`, or rejects with a ChatError (an aborted request rejects with the abort).

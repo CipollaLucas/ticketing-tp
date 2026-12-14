@@ -86,17 +86,131 @@ const key = (name: string, extra: { shiftKey?: boolean; isComposing?: boolean } 
   const preventDefault = vi.fn();
   return { event: { key: name, shiftKey: extra.shiftKey ?? false, nativeEvent: { isComposing: extra.isComposing ?? false }, preventDefault }, preventDefault };
 };
+/** A session's controller after its probe found the route (a fake probe: no request). */
+async function ready(options: Partial<Parameters<typeof createChatController>[0]> = {}) {
+  const controller = createChatController({ token: 'tok', probe: async () => 'available', ...options });
+  await controller.probe();
+  return controller;
+}
+const available: ChatState = { ...initialChatState, availability: 'available' };
 async function ask(controller: ChatController, message: string) {
   controller.edit(message);
   await controller.send();
 }
 afterEach(() => vi.unstubAllGlobals());
 
+const NOT_FOUND_JSON = () => statusResponse(404);
+const NOT_FOUND_LEGACY = () => new Response('<html><body><h1>Not Found</h1></body></html>', { status: 404, headers: { 'Content-Type': 'text/html' } });
+const section = (controller: ChatController) => renderToStaticMarkup(createElement(RecommendationsSection, {
+  token: 'tok', role: 'customer', onOpenEvent: noop, onSessionExpired: noop, chat: controller,
+}));
+
+describe('The panel appears only once the chat route is known to exist (one probe per session)', () => {
+  it.each([
+    ['a 404 from Recommendations (chat off)', NOT_FOUND_JSON],
+    ['a Legacy-style 404 (no such route)', NOT_FOUND_LEGACY],
+  ])('Scenario: Chat not available (%s: no button or panel on the first catalog view; the catalog and the carousel keep working)', async (_, notFound) => {
+    const gate = deferred();
+    const fetcher = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => { await gate.promise; return notFound(); });
+    vi.stubGlobal('fetch', fetcher);
+    const controller = createChatController({ token: 'tok' });
+    const probing = controller.probe();
+    // Not shown while the probe is pending, so it never flashes.
+    expect(controller.getState().availability).toBe('pending');
+    expect(section(controller)).not.toContain('Asistente de eventos');
+    gate.resolve();
+    await probing;
+    expect(controller.getState().availability).toBe('hidden');
+    const page = renderToStaticMarkup(createElement('main', null,
+      createElement(RecommendationsSection, { token: 'tok', role: 'customer', onOpenEvent: noop, onSessionExpired: noop, chat: controller }),
+      createElement('p', null, 'Catálogo')));
+    expect(page).toContain('Recomendado para vos');
+    expect(page).toContain('Tus preferencias');
+    expect(page).toContain('<p>Catálogo</p>');
+    expect(page).not.toContain('Asistente de eventos');
+    expect(page).not.toContain('chat-panel');
+    // The probe is a JSON POST of an empty object, never a stream, and only one is sent.
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe('/api/v1/me/chat');
+    expect(init.body).toBe('{}');
+    expect((init.headers as Record<string, string>).Accept).toBe('application/json');
+    // Hidden for the session: nothing opens it, sends or probes again.
+    controller.toggle();
+    await ask(controller, 'Busco jazz');
+    await controller.probe();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 422 to the probe means the route exists: the button is shown', async () => {
+    const gate = deferred();
+    vi.stubGlobal('fetch', vi.fn(async () => { await gate.promise; return statusResponse(422); }));
+    const controller = createChatController({ token: 'tok' });
+    const probing = controller.probe();
+    expect(section(controller)).not.toContain('Asistente de eventos');
+    gate.resolve();
+    await probing;
+    expect(controller.getState().availability).toBe('available');
+    expect(section(controller)).toContain('Asistente de eventos');
+  });
+
+  it.each([
+    ['a 503', () => Promise.resolve(statusResponse(503))],
+    ['a failed connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a 500', () => Promise.resolve(statusResponse(500))],
+    ['a 200', () => Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }))],
+  ])('%s to the probe hides the button for the session', async (_, answer) => {
+    vi.stubGlobal('fetch', vi.fn(answer));
+    const controller = createChatController({ token: 'tok' });
+    await controller.probe();
+    expect(controller.getState().availability).toBe('hidden');
+    expect(section(controller)).not.toContain('Asistente de eventos');
+  });
+
+  it('a 401 to the probe goes through the expired-session handling', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => statusResponse(401)));
+    const onSessionExpired = vi.fn();
+    const controller = createChatController({ token: 'tok', onSessionExpired });
+    await controller.probe();
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    expect(markup(controller)).toContain(SESSION_EXPIRED_MESSAGE);
+    expect(markup(controller)).not.toContain('Asistente de eventos');
+  });
+
+  it('sends the probe once per session, not per view or per mount', async () => {
+    const fetcher = vi.fn(async () => statusResponse(422));
+    vi.stubGlobal('fetch', fetcher);
+    const session = createChatController({ token: 'tok' });
+    // Every mount of the panel (StrictMode mounts twice; each catalog view mounts again) asks.
+    await Promise.all([session.probe(), session.probe()]);
+    await session.probe();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    // A new session (a new controller) probes again.
+    await createChatController({ token: 'other' }).probe();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('logout aborts a pending probe, and no button appears', async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal('fetch', vi.fn((_: string, init: RequestInit) => {
+      signal = init.signal ?? undefined;
+      return new Promise<Response>((__, reject) => signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
+    }));
+    const controller = createChatController({ token: 'tok' });
+    const probing = controller.probe();
+    controller.dispose();
+    await probing;
+    expect(signal?.aborted).toBe(true);
+    expect(controller.getState().availability).toBe('pending');
+    expect(section(controller)).not.toContain('Asistente de eventos');
+  });
+});
+
 describe('Customers can ask for events in a side panel', () => {
   it('Scenario: Keyboard only (open, type, Enter sends, focus stays in the field, Escape closes and returns focus)', async () => {
     const gate = deferred();
     const fetcher = server(() => streamResponse([sse('replace', { text: FALLBACK }), sse('done', done([1, 2], { degraded: true, fallback_reason: 'disabled' }))], { held: 1, gate: gate.promise }));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     const { focus, handlers } = wiring(controller);
     const closed = renderToStaticMarkup(view(controller.getState(), handlers));
     expect(closed).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="chat-panel"[^>]*>Asistente de eventos<\/button>/);
@@ -153,7 +267,7 @@ describe('Customers can ask for events in a side panel', () => {
 
   it('shows a labelled field of at most 500 characters, counted like the server', async () => {
     const fetcher = server();
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     let html = markup(controller);
     expect(html).toMatch(/<label[^>]*for="chat-message"[^>]*>Tu mensaje<\/label>/);
@@ -180,9 +294,9 @@ describe('Customers can ask for events in a side panel', () => {
     expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*disabled/);
   });
 
-  it.each([404, 503])('Scenario: Chat not available (%i hides the button and the panel for the session; the catalog and the carousel keep working)', async status => {
+  it.each([404, 503])('a first %i on a message hides the button and the panel for the session; the catalog and the carousel keep working', async status => {
     const fetcher = server(() => statusResponse(status));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     await ask(controller, 'Busco jazz');
     expect(controller.getState().availability).toBe('hidden');
@@ -203,7 +317,7 @@ describe('Customers can ask for events in a side panel', () => {
 
   it('hides the panel after a 403 too', async () => {
     server(() => statusResponse(403));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     await ask(controller, 'Busco jazz');
     expect(markup(controller)).toBe('');
   });
@@ -211,7 +325,7 @@ describe('Customers can ask for events in a side panel', () => {
   it('Scenario: Session expired during a chat (the existing expired-session message)', async () => {
     server(() => statusResponse(401));
     const onSessionExpired = vi.fn();
-    const controller = createChatController({ token: 'tok', onSessionExpired });
+    const controller = await ready({ onSessionExpired });
     controller.toggle();
     await ask(controller, 'Busco jazz');
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
@@ -226,7 +340,7 @@ describe('Customers can ask for events in a side panel', () => {
       () => streamResponse([token('Te recomiendo jazz.'), sse('done', done([1], { has_more: false }))]),
       () => statusResponse(429, { 'Retry-After': '300' }),
     );
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     await ask(controller, 'Busco jazz');
     await ask(controller, 'Y teatro?');
@@ -243,9 +357,9 @@ describe('Customers can ask for events in a side panel', () => {
     expect(html).toContain('Evento 1');
   });
 
-  it('Scenario: Not a customer in the chat (no button, no panel, no API call)', () => {
+  it('Scenario: Not a customer in the chat (no button, no panel, no API call)', async () => {
     const fetcher = server();
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     for (const role of ['event_owner', 'administrator', undefined] as const) {
       const html = renderToStaticMarkup(createElement(RecommendationsSection, {
         token: role ? 'tok' : '', role, onOpenEvent: noop, onSessionExpired: noop, chat: controller,
@@ -255,8 +369,8 @@ describe('Customers can ask for events in a side panel', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it('a customer sees the button inside the recommendations section, through the subscription', () => {
-    const controller = createChatController({ token: 'tok' });
+  it('a customer sees the button inside the recommendations section, through the subscription', async () => {
+    const controller = await ready();
     const html = renderToStaticMarkup(createElement(RecommendationsSection, {
       token: 'tok', role: 'customer', onOpenEvent: noop, onSessionExpired: noop, chat: controller,
     }));
@@ -274,7 +388,7 @@ describe('Customers can ask for events in a side panel', () => {
       signal = init.signal ?? undefined;
       return new Promise<Response>(() => undefined);
     }));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.edit('Busco jazz');
     void controller.send();
     await vi.waitFor(() => expect(signal).toBeDefined());
@@ -287,7 +401,7 @@ describe('Customers can ask for events in a side panel', () => {
 describe('Chat answers stream in and show their events safely', () => {
   it('Scenario: Answer streams in (the text grows per token; the two cards appear only after done)', async () => {
     server(() => streamResponse([token('Te recomiendo '), token("'Evento 1' "), token("y 'Evento 2'."), sse('done', done([1, 2]))]));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     const seen: { text: string; cards: number; status: string }[] = [];
     controller.subscribe(() => {
@@ -314,7 +428,7 @@ describe('Chat answers stream in and show their events safely', () => {
   });
 
   it('shows streamed text as provisional until done, outside the live log, and announces it once at done', () => {
-    let state = reduceChat({ ...initialChatState, open: true, draft: 'Busco jazz' }, { type: 'ask' });
+    let state = reduceChat({ ...available, open: true, draft: 'Busco jazz' }, { type: 'ask' });
     const turnId = state.turns[0].id;
     state = reduceChat(state, { type: 'frame', id: turnId, frame: { type: 'token', text: 'Te recomiendo jazz.' } });
     let html = renderToStaticMarkup(view(state));
@@ -337,7 +451,7 @@ describe('Chat answers stream in and show their events safely', () => {
       token('¡Claro! Por tu interés en el humor, '), token('te recomiendo '), sse('replace', { text: FALLBACK }),
       sse('done', done([3, 4, 5], { degraded: true, fallback_reason: 'invalid_output' })),
     ]));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     await ask(controller, 'Algo de humor');
     const html = markup(controller);
@@ -356,7 +470,7 @@ describe('Chat answers stream in and show their events safely', () => {
       () => streamResponse([token(answer), sse('done', done([1]))]),
       () => streamResponse([token('Hola '), sse('replace', { text: '<b>Fijo</b> _x_' }), sse('done', done([2]))]),
     );
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     await ask(controller, '<i>Busco</i> jazz');
     await ask(controller, 'Otra');
@@ -375,7 +489,7 @@ describe('Chat answers stream in and show their events safely', () => {
       () => streamResponse([token('Te recomiendo '), token("'Evento 1' ")]),
       () => streamResponse([token('Te recomiendo jazz.'), sse('done', done([1]))]),
     );
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     await ask(controller, 'Busco jazz');
     const failed = controller.getState().turns[0];
@@ -401,7 +515,7 @@ describe('Chat answers stream in and show their events safely', () => {
     ['an invalid frame', () => Promise.resolve(streamResponse([sse('done', { events: 'x' })])), 'Recibimos una respuesta inválida'],
   ])('%s is an error with a retry, and keeps the conversation', async (_, answer, message) => {
     vi.stubGlobal('fetch', vi.fn(answer));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     await ask(controller, 'Busco jazz');
     const html = markup(controller);
@@ -412,7 +526,7 @@ describe('Chat answers stream in and show their events safely', () => {
 
   it('a card opens the existing event detail', async () => {
     server(() => streamResponse([token('Mirá estos.'), sse('done', done([1, 2]))]));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     await ask(controller, 'Busco jazz');
     const onOpenEvent = vi.fn();
     const cards = elements(tree(controller, onOpenEvent)).filter(element => element.props.className === 'chat-card');
@@ -422,7 +536,7 @@ describe('Chat answers stream in and show their events safely', () => {
   });
 
   it('ignores frames for a turn that is no longer streaming', () => {
-    let state = reduceChat({ ...initialChatState, draft: 'Busco jazz' }, { type: 'ask' });
+    let state = reduceChat({ ...available, draft: 'Busco jazz' }, { type: 'ask' });
     const turnId = state.turns[0].id;
     state = reduceChat(state, { type: 'frame', id: turnId, frame: { type: 'done', done: done([1]) } });
     const after = reduceChat(state, { type: 'frame', id: turnId, frame: { type: 'token', text: 'tarde' } });
@@ -438,7 +552,7 @@ describe('Customers can ask for more events in the panel', () => {
       () => streamResponse([token('Te recomiendo dos.'), sse('done', done([1, 2]))]),
       () => streamResponse([token('Hay más.'), sse('done', done([3]))]),
     );
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     await ask(controller, 'Busco jazz');
     const more = buttons(tree(controller), 'Ver más');
@@ -455,7 +569,7 @@ describe('Customers can ask for more events in the panel', () => {
 
   it('Scenario: No more events (no Ver más when has_more is false)', async () => {
     server(() => streamResponse([token('No tengo más eventos próximos para mostrarte.'), sse('done', done([], { has_more: false }))]));
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     controller.toggle();
     await ask(controller, 'Busco jazz');
     expect(markup(controller)).not.toContain('Ver más');
@@ -467,7 +581,7 @@ describe('Customers can ask for more events in the panel', () => {
   it('Scenario: Earlier messages sent as data (the three latest earlier customer messages, no answer)', async () => {
     const answers = [1, 2, 3, 4, 5].map(n => () => streamResponse([token(`Respuesta ${n}.`), sse('done', done([n], { has_more: false }))]));
     const fetcher = server(...answers);
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     for (const message of ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco']) await ask(controller, message);
     const fifth = bodies(fetcher)[4];
     expect(fifth.message).toBe('Cinco');
@@ -483,7 +597,7 @@ describe('Customers can ask for more events in the panel', () => {
       () => streamResponse([token('C.'), sse('done', done([3]))]),
       () => streamResponse([token('D.'), sse('done', done([4]))]),
     );
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     await ask(controller, 'Me interesa una charla de software');
     await ask(controller, '¿Cuándo es y dónde?');
     await controller.more();
@@ -503,7 +617,7 @@ describe('Customers can ask for more events in the panel', () => {
       () => streamResponse([token('A.'), sse('done', done([1]))]),
       () => streamResponse([token('B.'), sse('done', done([2]))], { held: 1, gate: gate.promise }),
     );
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     await ask(controller, 'Busco jazz');
     const second = ask(controller, 'Busco tango');
     await vi.waitFor(() => expect(controller.getState().turns[1]?.text).toBe('B.'));
@@ -524,7 +638,7 @@ describe('Customers can ask for more events in the panel', () => {
     const answers = Array.from({ length: 18 }, (_, turn) => () =>
       streamResponse([token('Más.'), sse('done', done([3 * turn + 1, 3 * turn + 2, 3 * turn + 3]))]));
     const fetcher = server(...answers);
-    const controller = createChatController({ token: 'tok' });
+    const controller = await ready();
     await ask(controller, 'Busco jazz');
     for (let n = 1; n < 18; n++) await controller.more();
     const sent = bodies(fetcher).map(body => body.shown_event_ids);

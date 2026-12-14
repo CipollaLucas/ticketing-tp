@@ -3,12 +3,12 @@
  * React in a controller, so every rule can be tested without a DOM, and so the conversation can
  * belong to the session (the application keeps the controller) rather than to the catalog page:
  * it survives opening an event's detail and is dropped, with its request, at logout. It lives in
- * memory only.
+ * memory only. The panel is shown only after one probe per session found the chat route.
  */
 import { useEffect, useRef, useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import {
-  CHAT_MAX_HISTORY, CHAT_MAX_LENGTH, CHAT_MAX_SHOWN, ChatError, streamChat,
-  type ChatDone, type ChatFailure, type ChatFrame,
+  CHAT_MAX_HISTORY, CHAT_MAX_LENGTH, CHAT_MAX_SHOWN, ChatError, probeChat, streamChat,
+  type ChatDone, type ChatFailure, type ChatFrame, type ChatProbe,
 } from './chatApi';
 import { SESSION_EXPIRED_MESSAGE } from './coreApi';
 import { formatEventDate } from './eventApi';
@@ -33,8 +33,11 @@ export type ChatTurn = {
 };
 
 export type ChatState = {
-  /** hidden after a 403, 404 or 503 (for the session); expired after a 401. */
-  availability: 'available' | 'hidden' | 'expired';
+  /**
+   * pending until the session's probe answers (nothing is shown); hidden after the probe or a
+   * message found no chat (for the session); expired after a 401.
+   */
+  availability: 'pending' | 'available' | 'hidden' | 'expired';
   open: boolean;
   draft: string;
   turns: ChatTurn[];
@@ -46,6 +49,7 @@ export type ChatState = {
 };
 
 export type ChatAction =
+  | { type: 'probed'; result: ChatProbe }
   | { type: 'toggle' }
   | { type: 'close' }
   | { type: 'edit'; text: string }
@@ -56,7 +60,7 @@ export type ChatAction =
   | { type: 'failed'; id: number; kind: ChatFailure; message: string };
 
 export const initialChatState: ChatState = {
-  availability: 'available', open: false, draft: '', turns: [], shown: [], notice: '', nextId: 1,
+  availability: 'pending', open: false, draft: '', turns: [], shown: [], notice: '', nextId: 1,
 };
 
 /** Counted in code points, as the server counts; the field is never truncated. */
@@ -99,6 +103,11 @@ function withTurn(state: ChatState, index: number, turn: ChatTurn): ChatState {
 export function reduceChat(state: ChatState, action: ChatAction): ChatState {
   const last = state.turns[state.turns.length - 1];
   switch (action.type) {
+    case 'probed': {
+      if (state.availability !== 'pending') return state;
+      const availability = action.result === 'available' ? 'available' : action.result === 'unauthorized' ? 'expired' : 'hidden';
+      return { ...state, availability };
+    }
     case 'toggle': return state.availability === 'available' ? { ...state, open: !state.open } : state;
     case 'close': return state.open ? { ...state, open: false } : state;
     case 'edit': return { ...state, draft: action.text };
@@ -158,16 +167,23 @@ export type ChatController = {
   send: () => Promise<void>;
   more: () => Promise<void>;
   retry: () => Promise<void>;
-  /** Stops the request in flight; the controller can still be used afterwards. */
+  /** Asks once per controller (that is, per session) whether the chat route exists. */
+  probe: () => Promise<void>;
+  /** Stops the probe or the message in flight; the controller can still be used afterwards. */
   dispose: () => void;
 };
 
-type ControllerOptions = { token: string; stream?: typeof streamChat; onSessionExpired?: () => void };
+type ControllerOptions = {
+  token: string; stream?: typeof streamChat; probe?: typeof probeChat; onSessionExpired?: () => void;
+};
 
 export function createChatController(options: ControllerOptions): ChatController {
   const stream = options.stream ?? streamChat;
+  const ask = options.probe ?? probeChat;
   let state = initialChatState;
   let inflight: AbortController | null = null;
+  let probing: Promise<void> | null = null;
+  let probeInflight: AbortController | null = null;
   const listeners = new Set<() => void>();
 
   function apply(action: ChatAction) {
@@ -201,6 +217,29 @@ export function createChatController(options: ControllerOptions): ChatController
     }
   }
 
+  function probe(): Promise<void> {
+    // Every mount of the panel asks; only the first ask of the session sends the probe.
+    if (probing) return probing;
+    if (state.availability !== 'pending') return Promise.resolve();
+    const controller = new AbortController();
+    probeInflight = controller;
+    probing = (async () => {
+      try {
+        const result = await ask(options.token, controller.signal);
+        if (controller.signal.aborted) return;
+        apply({ type: 'probed', result });
+        if (result === 'unauthorized') options.onSessionExpired?.();
+      } catch {
+        if (!controller.signal.aborted) apply({ type: 'probed', result: 'hidden' });
+      } finally {
+        if (probeInflight === controller) probeInflight = null;
+        // An aborted probe answered nothing: a later ask may send it again.
+        if (controller.signal.aborted) probing = null;
+      }
+    })();
+    return probing;
+  }
+
   return {
     getState: () => state,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
@@ -210,7 +249,12 @@ export function createChatController(options: ControllerOptions): ChatController
     send: () => start({ type: 'ask' }),
     more: () => start({ type: 'more' }),
     retry: () => start({ type: 'retry' }),
-    dispose() { inflight?.abort(); inflight = null; },
+    probe,
+    dispose() {
+      inflight?.abort();
+      inflight = null;
+      probeInflight?.abort();
+    },
   };
 }
 
@@ -318,7 +362,8 @@ function turnContent(turn: ChatTurn, latest: boolean, props: ViewProps): ReactNo
  */
 export function ChatView(props: ViewProps) {
   const { state } = props;
-  if (state.availability === 'hidden') return null;
+  // Nothing until the probe found the route, so the button never flashes on a page without chat.
+  if (state.availability === 'pending' || state.availability === 'hidden') return null;
   if (state.availability === 'expired') {
     return <div className="chat"><p className="chat-expired" role="alert">{SESSION_EXPIRED_MESSAGE}</p></div>;
   }
@@ -363,6 +408,8 @@ export function ChatPanel({ controller, onOpenEvent }: Props) {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const focusOnOpen = useRef(false);
+  // The session's probe: the controller sends it once, whatever the number of mounts.
+  useEffect(() => { void controller.probe(); }, [controller]);
   // The field can take the focus only once the panel is no longer hidden.
   useEffect(() => {
     if (!state.open || !focusOnOpen.current) return;

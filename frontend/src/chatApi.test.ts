@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_EXPIRED_MESSAGE } from './coreApi';
 import {
-  ChatError, createSseParser, rateLimitMessage, retryAfterSeconds, streamChat, type ChatFrame,
+  ChatError, createSseParser, probeChat, rateLimitMessage, retryAfterSeconds, streamChat, type ChatFrame,
 } from './chatApi';
 
 const encoder = new TextEncoder();
@@ -240,6 +240,47 @@ describe('streamChat', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(endless, { headers: { 'Content-Type': 'text/event-stream' } })));
     const reading = streamChat('tok', request, { signal: during.signal, onFrame: () => during.abort() });
     await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('probeChat (is the chat route there, without a message?)', () => {
+  it('sends one JSON POST with an empty object and the bearer, not a stream', async () => {
+    const fetcher = vi.fn().mockResolvedValue(jsonResponse(422));
+    vi.stubGlobal('fetch', fetcher);
+    expect(await probeChat('tok')).toBe('available');
+    const [url, init] = fetcher.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
+    expect(url).toBe('/api/v1/me/chat');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe('{}');
+    expect(init.headers).toEqual({ Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer tok' });
+  });
+
+  it('422 means the route exists; 401 is the expired session; 404, 503 and anything else hide the panel', async () => {
+    const cases: [Response, string][] = [
+      [jsonResponse(422), 'available'],
+      [jsonResponse(401), 'unauthorized'],
+      [jsonResponse(404), 'hidden'],
+      [new Response('<html><body>Not Found</body></html>', { status: 404, headers: { 'Content-Type': 'text/html' } }), 'hidden'],
+      [jsonResponse(503), 'hidden'],
+      [jsonResponse(500), 'hidden'],
+      [jsonResponse(403), 'hidden'],
+      [new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }), 'hidden'],
+    ];
+    for (const [response, expected] of cases) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+      expect([response.status, await probeChat('tok')]).toEqual([response.status, expected]);
+    }
+  });
+
+  it('a failed connection hides the panel; an aborted probe rejects with the abort', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    expect(await probeChat('tok')).toBe('hidden');
+    vi.stubGlobal('fetch', vi.fn((_: string, init: RequestInit) => new Promise<never>((__, reject) =>
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))));
+    const controller = new AbortController();
+    const pending = probeChat('tok', controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
 
