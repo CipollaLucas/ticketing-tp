@@ -31,9 +31,42 @@ response is complete (every signal ok) and a HIT was observed, so the run with a
 without proving the cache hit. In a degraded mode the invalidation checks (a purchase, a preference
 save) only see a MISS that any implementation would give; they are labeled as such and are not proof.
 
+Chat (`stage-ii-event-chat` task 2.8). `H5_EXPECT_CHAT` says which provider the stack runs:
+`disabled` (the preview overlay's default, CI) or `model` (the default of `docker-compose.h5-ollama.yml`);
+an explicit value from the shell wins over either. The fresh customer, after its purchase, asks for the
+event it bought by name, so a missing exclusion would show. Both modes cover 401 without a bearer, 403
+for an owner, 422 for 501 characters, 51 shown ids and 4 history items (nothing echoed), 200s with
+`no-store` and no Gateway `HIT` on two identical messages, at most 3 events per reply, all in the catalog
+and none purchased, a next page that repeats none of the shown events, and 429 with `Retry-After` once a
+second fresh customer passes `H5_CHAT_RATE_LIMIT` within one window of `H5_CHAT_RATE_WINDOW_SECONDS`
+(both must equal the service's `CHAT_RATE_LIMIT` and `CHAT_RATE_WINDOW_SECONDS`: the preview overlay
+passes the same variables to both, and CI lowers the limit). Only the first reply's check depends on
+the mode: `disabled` expects the `disabled` fallback with `has_more`; `model` expects a model answer
+(`degraded: false`) or a model fallback (`busy`, `unavailable`, `timeout`, `invalid_output`). In `model`
+mode a reply may cite no event, and the next-page check is then reported as not observable.
+
+Last, the same customer sends its message once more as a stream (`Accept: text/event-stream`, task
+3.1): the Gateway must answer 200 `text/event-stream` with `no-store` and no `HIT`, and the frames
+must be, with `disabled`, one `replace` and one `done` (the disabled fallback); with `model`, `token`
+frames then `done`, or a `replace` then `done` with a model reason. In both, `done` is the one last
+frame and the only one with events (at most 3, none purchased). NGINX consumes the service's
+`X-Accel-Buffering: no`, so the smoke does not expect it; it only notes whether it was seen.
+
+A real turn costs up to `CHAT_TIMEOUT_SECONDS`, so the smoke sends as few as the checks allow: the first,
+the repeated, the next-page and the streamed message. The limited customer's messages show every
+upcoming event of the catalog (when they fit in the 50 `shown_event_ids`), so the service answers each
+with the fixed "no tengo más" text and never calls the model; the limiter counts them all the same,
+before retrieval. If the window changes between the first and the last limited message, the limit
+check is repeated once with a fresh customer.
+
+Every chat message of the run carries one random marker. `H5_CHAT_MARKER=<marker>` and
+`H5_CHAT_TRACE_ID=<32 hex>` are printed so that `scripts/verify_h5_correlation.py` can find the chat
+request in the Gateway, Recommendations, Identity and Ticketing logs and prove no log holds the text.
+
 Exit status: 0 every check passed; 1 a check failed or a step could not run; 2 refused to run.
 """
 
+import json
 import os
 import re
 import secrets
@@ -61,6 +94,30 @@ OWNER = dataset.ORGANIZERS[0].username
 COLD_CUSTOMER = dataset.COLD_START.username
 PERSONA = dataset.PERSONAS[0].username  # demo-jazz
 FORGED_INTERNAL_TOKEN = {"X-Internal-Service-Token": "disposable-forged-internal-token"}
+# The chat (stage-ii-event-chat design D9, D10). The limits are the spec's, not imported: the smoke
+# checks the Gateway from outside.
+CHAT_PATH = "/api/v1/me/chat"
+MAX_CHAT_CHARS = 500
+MAX_SHOWN_EVENTS = 50
+MAX_HISTORY = 3
+MAX_CHAT_CARDS = 3
+DEFAULT_CHAT_RATE_LIMIT = 20
+# The chat checks send four counted messages as one customer (three JSON, one streamed), apart from
+# the customer of the limit check.
+MIN_CHAT_RATE_LIMIT = 4
+MAX_CHAT_RATE_LIMIT = 100
+# The service's CHAT_RATE_WINDOW_SECONDS. At least a minute, so the limit check fits in one window.
+DEFAULT_CHAT_WINDOW_SECONDS = 600
+MIN_CHAT_WINDOW_SECONDS = 60
+MAX_CHAT_WINDOW_SECONDS = 86_400
+CHAT_MARKER = re.compile(r"chatmark[0-9a-f]{24}\Z")
+# The provider the stack runs: the preview overlay passes disabled, docker-compose.h5-ollama.yml model.
+EXPECT_CHAT_VALUES = ("disabled", "model")
+# The reasons a model turn may fall back with (design D9); `disabled` comes only from no model.
+MODEL_FALLBACK_REASONS = ("busy", "unavailable", "timeout", "invalid_output")
+# The stream mode (design D9): the frames a chat stream may hold.
+EVENT_STREAM = "text/event-stream"
+STREAM_FRAMES = ("token", "replace", "done")
 
 
 class SmokeRefused(Exception):
@@ -77,6 +134,9 @@ class Config:
     admin_password: str
     expect_semantic: str
     trace_cold_wait: int = 0
+    chat_rate_limit: int = DEFAULT_CHAT_RATE_LIMIT
+    expect_chat: str = "disabled"
+    chat_window_seconds: int = DEFAULT_CHAT_WINDOW_SECONDS
 
 
 def validate_environment(env: Mapping[str, str]) -> Config:
@@ -100,7 +160,40 @@ def validate_environment(env: Mapping[str, str]) -> Config:
     wait_text = env.get("H5_TRACE_COLD_WAIT_SECONDS", "") or "0"
     if not wait_text.isdigit() or not 0 <= int(wait_text) <= MAX_COLD_WAIT:
         raise SmokeRefused(f"REFUSED: H5_TRACE_COLD_WAIT_SECONDS must be 0 to {MAX_COLD_WAIT}")
-    return Config(password, admin_password, expect, int(wait_text))
+    limit_text = env.get("H5_CHAT_RATE_LIMIT", "") or str(DEFAULT_CHAT_RATE_LIMIT)
+    if (
+        not limit_text.isdigit()
+        or not MIN_CHAT_RATE_LIMIT <= int(limit_text) <= MAX_CHAT_RATE_LIMIT
+    ):
+        raise SmokeRefused(
+            f"REFUSED: H5_CHAT_RATE_LIMIT must be {MIN_CHAT_RATE_LIMIT} to {MAX_CHAT_RATE_LIMIT}"
+            " (the service's CHAT_RATE_LIMIT)"
+        )
+    window_text = env.get("H5_CHAT_RATE_WINDOW_SECONDS", "") or str(DEFAULT_CHAT_WINDOW_SECONDS)
+    if (
+        not window_text.isdigit()
+        or not MIN_CHAT_WINDOW_SECONDS <= int(window_text) <= MAX_CHAT_WINDOW_SECONDS
+    ):
+        raise SmokeRefused(
+            f"REFUSED: H5_CHAT_RATE_WINDOW_SECONDS must be {MIN_CHAT_WINDOW_SECONDS} to "
+            f"{MAX_CHAT_WINDOW_SECONDS} (the service's CHAT_RATE_WINDOW_SECONDS)"
+        )
+    expect_chat = env.get("H5_EXPECT_CHAT", "")
+    if expect_chat not in EXPECT_CHAT_VALUES:
+        raise SmokeRefused(
+            "REFUSED: H5_EXPECT_CHAT must be disabled or model, the chat provider of the stack "
+            "(docker-compose.h5-gateway-preview.yml passes disabled, docker-compose.h5-ollama.yml "
+            "passes model; export it to override)"
+        )
+    return Config(
+        password,
+        admin_password,
+        expect,
+        int(wait_text),
+        int(limit_text),
+        expect_chat,
+        int(window_text),
+    )
 
 
 # --- Pure helpers ------------------------------------------------------------------------------
@@ -175,6 +268,166 @@ def item_names(body: Mapping[str, Any]) -> list[str]:
 
 def is_trace_id(value: str | None) -> bool:
     return value is not None and TRACE_ID.fullmatch(value) is not None
+
+
+def chat_marker() -> str:
+    """A random word for every chat message of one run; no log may ever hold it."""
+    return f"chatmark{secrets.token_hex(12)}"
+
+
+def chat_marker_line(marker: str) -> str:
+    return f"H5_CHAT_MARKER={marker}"
+
+
+def chat_trace_line(trace: str | None) -> str | None:
+    return f"H5_CHAT_TRACE_ID={trace}" if is_trace_id(trace) else None
+
+
+def too_long_message(marker: str) -> str:
+    """One character over the limit, with the marker."""
+    return f"{marker} " + "x" * (MAX_CHAT_CHARS + 1 - len(marker) - 1)
+
+
+def too_many_shown_ids() -> list[str]:
+    return [str(uuid4()) for _ in range(MAX_SHOWN_EVENTS + 1)]
+
+
+def too_much_history(marker: str) -> list[str]:
+    return [f"Mensaje anterior {n} {marker}" for n in range(MAX_HISTORY + 1)]
+
+
+def chat_event_ids(body: Mapping[str, Any]) -> list[str]:
+    return [str(event["id"]) for event in body["events"]]
+
+
+def is_disabled_fallback(body: Mapping[str, Any]) -> bool:
+    """The `disabled` provider's answer: the fixed text, 1 to 3 events of the page, more to come."""
+    return (
+        body.get("degraded") is True
+        and body.get("fallback_reason") == "disabled"
+        and body.get("has_more") is True
+        and isinstance(body.get("answer"), str)
+        and bool(body["answer"])
+        and 1 <= len(body.get("events", [])) <= MAX_CHAT_CARDS
+    )
+
+
+def is_model_reply(body: Mapping[str, Any]) -> bool:
+    """A model turn's answer: `degraded: false` with no reason (grounded, or a fixed answer), or a
+    fallback with a model reason; a non-empty answer and at most 3 events either way."""
+    events = body.get("events")
+    if not isinstance(events, list) or len(events) > MAX_CHAT_CARDS:
+        return False
+    if not isinstance(body.get("answer"), str) or not body["answer"]:
+        return False
+    if body.get("degraded") is False:
+        return body.get("fallback_reason") is None
+    if body.get("degraded") is True:
+        return body.get("fallback_reason") in MODEL_FALLBACK_REASONS
+    return False
+
+
+def chat_reply_ok(body: Mapping[str, Any], expect_chat: str) -> bool:
+    """The first reply's check, the only one that depends on the provider."""
+    return is_disabled_fallback(body) if expect_chat == "disabled" else is_model_reply(body)
+
+
+def reply_outcome(body: Mapping[str, Any]) -> str:
+    if body.get("degraded") is True:
+        return f"a fallback ({body.get('fallback_reason')})"
+    return "an answer without fallback"
+
+
+def sse_frames(text: str) -> list[tuple[str, dict[str, Any]]] | None:
+    """The frames of a chat stream, or None when the body is not one: every frame is an `event:`
+    line naming `token`, `replace` or `done` and one `data:` line with a JSON object, ended by a
+    blank line, and nothing else."""
+    if not text.endswith("\n\n"):
+        return None
+    frames: list[tuple[str, dict[str, Any]]] = []
+    for block in text.removesuffix("\n\n").split("\n\n"):
+        lines = block.split("\n")
+        if (
+            len(lines) != 2
+            or not lines[0].startswith("event: ")
+            or not lines[1].startswith("data: ")
+        ):
+            return None
+        name = lines[0].removeprefix("event: ")
+        try:
+            data = json.loads(lines[1].removeprefix("data: "))
+        except ValueError:
+            return None
+        if name not in STREAM_FRAMES or not isinstance(data, dict):
+            return None
+        frames.append((name, data))
+    return frames
+
+
+def stream_ok(frames: list[tuple[str, dict[str, Any]]], expect_chat: str) -> bool:
+    """A chat stream as design D9 says. In both modes: `done` once and last, at most one `replace`
+    and right before `done`, every other frame a non-empty `text` and nothing else (cards only in
+    `done`), at most 3 cards. `disabled`: exactly a `replace` and a `done` with the disabled
+    fallback (degraded, `disabled`, `has_more`, 1 to 3 events). `model`: `token` frames and a
+    `done` without fallback, or a `replace` (after any retracted tokens) and a `done` with a model
+    reason."""
+    names = [name for name, _ in frames]
+    if not names or names.count("done") != 1 or names[-1] != "done" or names.count("replace") > 1:
+        return False
+    if "replace" in names and names.index("replace") != len(names) - 2:
+        return False
+    *before, (_, done) = frames
+    if any(set(data) != {"text"} or not data["text"] or not isinstance(data["text"], str)
+           for _, data in before):  # fmt: skip
+        return False
+    events = done.get("events")
+    if not isinstance(events, list) or len(events) > MAX_CHAT_CARDS:
+        return False
+    if expect_chat == "disabled":
+        return (
+            names == ["replace", "done"]
+            and done.get("degraded") is True
+            and done.get("fallback_reason") == "disabled"
+            and done.get("has_more") is True
+            and len(events) >= 1
+        )
+    if "replace" in names:
+        return (
+            done.get("degraded") is True and done.get("fallback_reason") in MODEL_FALLBACK_REASONS
+        )
+    return (
+        "token" in names and done.get("degraded") is False and done.get("fallback_reason") is None
+    )
+
+
+def retry_after_ok(reply: httpx.Response, window: int = DEFAULT_CHAT_WINDOW_SECONDS) -> bool:
+    """`Retry-After` in whole seconds, at least 1 and within the window."""
+    value = reply.headers.get("Retry-After", "")
+    return value.isdigit() and 1 <= int(value) <= window
+
+
+def window_index(timestamp: float, window: int) -> int:
+    """The service's fixed window: `floor(now / window)`."""
+    return int(timestamp // window)
+
+
+def shown_without_model(reply: httpx.Response, draft_event_id: str) -> list[str] | None:
+    """Every upcoming event of the catalog, plus the smoke's own unpublished event (Recommendations'
+    catalog copy may still list it for up to 60 s), when they fit in `shown_event_ids`. With them all
+    shown no event is left, so the service answers without the model. None when they do not fit or
+    the catalog page is not whole."""
+    if reply.status_code != 200:
+        return None
+    body = reply.json()
+    ids = [str(item["id"]) for item in body.get("items", [])]
+    if len(ids) != body.get("total"):
+        return None
+    shown = list(dict.fromkeys([*ids, draft_event_id]))
+    return shown if len(shown) <= MAX_SHOWN_EVENTS else None
+
+
+def no_store(reply: httpx.Response) -> bool:
+    return reply.headers.get("Cache-Control") == "no-store"
 
 
 @dataclass
@@ -253,6 +506,21 @@ def must(reply: httpx.Response, status: int, label: str) -> Any:
 def login(probe: Probe, username: str, password: str) -> str:
     reply = probe.post("/api/v1/auth/login", json={"username": username, "password": password})
     return str(must(reply, 200, f"login {username}")["access_token"])
+
+
+def register_customer(probe: Probe, prefix: str) -> str:
+    """A customer of this run only (a random name and password, never printed); its token."""
+    name = f"{prefix}{uuid4().hex[:12]}"
+    password = secrets.token_urlsafe(24)
+    must(
+        probe.post(
+            "/api/v1/auth/register",
+            json={"username": name, "password": password, "display_name": "Smoke customer (demo)"},
+        ),
+        201,
+        f"register the {prefix} customer",
+    )
+    return login(probe, name, password)
 
 
 def recommendations(
@@ -438,8 +706,9 @@ def section_cold_vs_personalized(
 
 def section_cache_and_purchase(
     probe: Probe, checks: Checks, config: Config, token: str, draft_event_id: str
-) -> None:
-    """One fresh customer: MISS, repeat, 304, a purchase, a preference save."""
+) -> tuple[str, str]:
+    """One fresh customer: MISS, repeat, 304, a purchase, a preference save. Returns the id and the
+    name of the event it bought."""
     first = recommendations(probe, token)
     must(first, 200, "recommendations of the fresh customer")
     first_body = first.json()
@@ -484,6 +753,7 @@ def section_cache_and_purchase(
     tickets_before = must(probe.get("/api/v1/me/tickets", headers=bearer(token)), 200, "tickets")[
         "total"
     ]
+    names = dict(zip(item_ids(repeat.json()), item_names(repeat.json()), strict=True))
     for candidate in item_ids(repeat.json()):
         zone_id = zone_of(probe, candidate)
         if zone_id is None:
@@ -546,6 +816,7 @@ def section_cache_and_purchase(
         "the purchased event stays excluded after the preference save",
         purchased not in item_ids(forced.json()) and purchased not in item_ids(following.json()),
     )
+    return purchased, names[purchased]
 
 
 def create_draft_event(probe: Probe, owner_token: str) -> tuple[str, str]:
@@ -684,6 +955,267 @@ def section_catalog(probe: Probe, checks: Checks, customer_token: str) -> None:
     )
 
 
+def chat(
+    probe: Probe,
+    token: str | None,
+    message: str,
+    shown: list[str] | None = None,
+    history: list[str] | None = None,
+) -> httpx.Response:
+    body: dict[str, Any] = {"message": message}
+    if shown is not None:
+        body["shown_event_ids"] = shown
+    if history is not None:
+        body["history"] = history
+    return probe.post(CHAT_PATH, json=body, headers=bearer(token) if token else {})
+
+
+def section_chat(
+    probe: Probe,
+    checks: Checks,
+    config: Config,
+    owner_token: str,
+    token: str,
+    purchased_id: str,
+    purchased_name: str,
+    draft_event_id: str,
+    now: Callable[[], float] = time.time,
+) -> None:
+    """The chat through the Gateway (task 2.8), with the provider `config.expect_chat` names.
+    `token` belongs to a customer who bought `purchased_id`; its message names that event, so the
+    event would be first on the page if the exclusion were missing. `draft_event_id` is the smoke's
+    own event, unpublished a moment ago. `now` is the wall clock the service's window follows."""
+    model = config.expect_chat == "model"
+    marker = chat_marker()
+    # Printed so that the correlation check can prove no service log holds the message text.
+    checks.out(chat_marker_line(marker))
+    message = f"Quiero ir a '{purchased_name}' o a algo parecido, ¿qué me recomendás? {marker}"
+
+    anonymous = chat(probe, None, message)
+    checks.check(
+        "chat: 401 with a Bearer challenge without a token, no-store",
+        anonymous.status_code == 401
+        and anonymous.headers.get("WWW-Authenticate") == "Bearer"
+        and no_store(anonymous),
+        f"status {anonymous.status_code}",
+    )
+    owner = chat(probe, owner_token, message)
+    checks.check(
+        "chat: 403 for an account that is not a customer (event_owner), no-store",
+        owner.status_code == 403 and no_store(owner),
+        f"status {owner.status_code}",
+    )
+    for label, reply in (
+        ("a message of 501 characters", chat(probe, token, too_long_message(marker))),
+        ("51 shown event ids", chat(probe, token, message, shown=too_many_shown_ids())),
+        ("4 history items", chat(probe, token, message, history=too_much_history(marker))),
+    ):
+        checks.check(
+            f"chat: 422 for {label}, no-store, nothing echoed",
+            reply.status_code == 422 and no_store(reply) and marker not in reply.text,
+            f"status {reply.status_code}",
+        )
+
+    first = chat(probe, token, message)
+    first_body = must(first, 200, "the first chat message")
+    checks.check(
+        "chat: 200 with a model answer (degraded false) or a model fallback "
+        f"({', '.join(MODEL_FALLBACK_REASONS)})"
+        if model
+        else "chat: 200 with the disabled fallback (degraded, fallback_reason disabled, has_more)",
+        chat_reply_ok(first_body, config.expect_chat),
+        f"degraded {first_body.get('degraded')}, reason {first_body.get('fallback_reason')}, "
+        f"has_more {first_body.get('has_more')}, {len(first_body.get('events', []))} events",
+    )
+    checks.out(
+        f"NOTE: chat: the first reply is {reply_outcome(first_body)} with "
+        f"{len(first_body.get('events', []))} events"
+    )
+    trace = chat_trace_line(first.headers.get("X-Request-ID"))
+    checks.check("chat: the Gateway correlation ID reaches the chat response", trace is not None)
+    if trace is not None:
+        checks.out(trace)
+
+    repeat = chat(probe, token, message)
+    repeat_body = must(repeat, 200, "the repeated chat message")
+    checks.check(
+        "chat: two identical messages are both no-store, neither a Gateway HIT, and "
+        "Recommendations answered both",
+        no_store(first)
+        and no_store(repeat)
+        and "HIT" not in (first.headers.get("X-Cache-Status"), repeat.headers.get("X-Cache-Status"))
+        and first.headers.get("X-Request-ID") != repeat.headers.get("X-Request-ID"),
+        f"Cache-Control {first.headers.get('Cache-Control')} / {repeat.headers.get('Cache-Control')}, "
+        f"X-Cache-Status {first.headers.get('X-Cache-Status')} / "
+        f"{repeat.headers.get('X-Cache-Status')}",
+    )
+
+    bodies = [first_body, repeat_body]
+    shown = list(dict.fromkeys(chat_event_ids(first_body) + chat_event_ids(repeat_body)))
+    if shown or not model:
+        more = chat(probe, token, message, shown=shown, history=[message])
+        more_body = must(more, 200, "the chat message with shown events")
+        bodies.append(more_body)
+        again = chat_event_ids(more_body)
+        checks.check(
+            f"chat: the next page holds none of the shown events ({len(shown)} shown, "
+            f"{len(again)} returned)",
+            (model or bool(again)) and not set(again) & set(shown) and no_store(more),
+            f"{len(set(again) & set(shown))} repeated",
+        )
+    else:  # a model may cite nothing; the disabled fallback always returns events
+        checks.out(
+            "NOTE: chat: the next-page exclusion is not observable: the model cited no event in "
+            "either reply (not counted)"
+        )
+
+    returned = {event_id for body in bodies for event_id in chat_event_ids(body)}
+    names = {str(event["id"]): event["name"] for body in bodies for event in body["events"]}
+    in_catalog = [
+        event_id
+        for event_id in sorted(returned)
+        if (detail := probe.get(f"/api/v1/events/{event_id}", headers=bearer(token))).status_code
+        == 200
+        and detail.json().get("name") == names[event_id]
+    ]
+    checks.check(
+        f"chat: every reply has at most 3 events, all in the catalog ({len(in_catalog)} of "
+        f"{len(returned)})",
+        all(len(body["events"]) <= MAX_CHAT_CARDS for body in bodies)
+        and len(in_catalog) == len(returned)
+        and (model or len(returned) > 0),
+    )
+    checks.check(
+        "chat: no chat event is purchased (the event the customer bought, named in the message, "
+        "is excluded)",
+        purchased_id not in returned,
+    )
+    section_chat_limit(probe, checks, config, token, marker, draft_event_id, now)
+    section_chat_stream(probe, checks, config, token, message, purchased_id)
+
+
+def section_chat_stream(
+    probe: Probe, checks: Checks, config: Config, token: str, message: str, purchased_id: str
+) -> None:
+    """The customer's message once more, as a stream through the Gateway's chat location
+    (task 3.1). Its frames are checked whole: the provider `disabled` answers at once, and a model
+    turn ends within `CHAT_TIMEOUT_SECONDS`, below the client's timeout."""
+    reply = probe.post(
+        CHAT_PATH, json={"message": message}, headers={**bearer(token), "Accept": EVENT_STREAM}
+    )
+    media_type = reply.headers.get("Content-Type", "").split(";")[0].strip()
+    checks.check(
+        "chat stream: 200 text/event-stream through the Gateway, no-store, not a Gateway HIT",
+        reply.status_code == 200
+        and media_type == EVENT_STREAM
+        and no_store(reply)
+        and reply.headers.get("X-Cache-Status") != "HIT",
+        f"status {reply.status_code}, Content-Type {reply.headers.get('Content-Type')}, "
+        f"Cache-Control {reply.headers.get('Cache-Control')}, "
+        f"X-Cache-Status {reply.headers.get('X-Cache-Status')}",
+    )
+    frames = sse_frames(reply.text) if reply.status_code == 200 else None
+    names = [name for name, _ in frames or []]
+    checks.check(
+        "chat stream: token frames then done, or one replace then done with a model reason"
+        if config.expect_chat == "model"
+        else "chat stream: one replace (the fixed answer) and one done (the disabled fallback)",
+        frames is not None and stream_ok(frames, config.expect_chat),
+        "not a chat stream"
+        if frames is None
+        else f"frames {names}, done {[data for name, data in frames if name == 'done'][-1:]}",
+    )
+    if not frames or names[-1] != "done":
+        return
+    done = frames[-1][1]
+    cards = done.get("events")
+    cards = cards if isinstance(cards, list) else []
+    events = [str(card.get("id")) if isinstance(card, dict) else "?" for card in cards]
+    checks.check(
+        "chat stream: done holds at most 3 events and not the purchased one",
+        isinstance(done.get("events"), list)
+        and len(events) <= MAX_CHAT_CARDS
+        and purchased_id not in events,
+        f"{len(events)} events",
+    )
+    checks.out(
+        f"NOTE: chat stream: {names.count('token')} token, {names.count('replace')} replace and "
+        f"1 done frames; done degraded {done.get('degraded')}, reason "
+        f"{done.get('fallback_reason')}, {len(events)} events; X-Accel-Buffering "
+        f"{'seen' if 'X-Accel-Buffering' in reply.headers else 'not seen'} (NGINX consumes it)"
+    )
+
+
+def section_chat_limit(
+    probe: Probe,
+    checks: Checks,
+    config: Config,
+    token: str,
+    marker: str,
+    draft_event_id: str,
+    now: Callable[[], float],
+) -> None:
+    """A fresh customer sends `chat_rate_limit` messages, all answered, then one more: 429. The
+    messages show every upcoming event when they fit, so no model is called. A window that ends
+    between the first and the last message resets the counter, so that attempt is repeated once
+    with another fresh customer."""
+    limit, window = config.chat_rate_limit, config.chat_window_seconds
+    shown = shown_without_model(
+        probe.get("/api/v1/events?limit=100", headers=bearer(token)), draft_event_id
+    )
+    if shown is None:
+        checks.out(
+            "NOTE: chat: the catalog has more upcoming events than fit in shown_event_ids: every "
+            "limited message reaches the chat provider"
+        )
+    replies: list[httpx.Response] = []
+    refused: httpx.Response | None = None
+    rolled = True
+    for attempt in (1, 2):
+        start = window_index(now(), window)
+        limited = register_customer(probe, "smokechat")
+        replies = [
+            chat(probe, limited, f"Busco algo para el fin de semana, mensaje {n} {marker}", shown)
+            for n in range(1, limit + 1)
+        ]
+        refused = chat(probe, limited, f"Uno más, por favor {marker}", shown)
+        rolled = window_index(now(), window) != start
+        if not rolled:
+            break
+        checks.out(
+            f"NOTE: chat: the rate-limit window changed during attempt {attempt}: "
+            + ("repeating with a fresh customer" if attempt == 1 else "giving up")
+        )
+    assert refused is not None
+    statuses = [reply.status_code for reply in replies]
+    fixed = sum(
+        1
+        for reply in replies
+        if reply.status_code == 200
+        and not reply.json().get("events")
+        and reply.json().get("has_more") is False
+    )
+    checks.out(
+        f"NOTE: chat: {fixed} of {limit} limited messages got the fixed answer without events "
+        "(the model is not called for them)"
+    )
+    window_note = ", the window changed in both attempts" if rolled else ""
+    checks.check(
+        f"chat: the first {limit} messages of a customer are answered",
+        statuses == [200] * limit and not rolled,
+        f"statuses {sorted(set(statuses))}{window_note}",
+    )
+    checks.check(
+        f"chat: message {limit + 1} gets 429 with Retry-After and no-store",
+        refused.status_code == 429
+        and retry_after_ok(refused, window)
+        and no_store(refused)
+        and not rolled,
+        f"status {refused.status_code}, Retry-After {refused.headers.get('Retry-After')}"
+        f"{window_note}",
+    )
+
+
 def section_revocation(probe: Probe, checks: Checks, token: str) -> None:
     must(probe.post("/api/v1/auth/logout", headers=bearer(token)), 204, "logout")
     revoked = recommendations(probe, token)
@@ -712,24 +1244,19 @@ def run(client: httpx.Client, config: Config, out: Callable[[str], Any] = print)
     owner_token = login(probe, OWNER, config.password)
     cold_token = login(probe, COLD_CUSTOMER, config.password)
     persona_token = login(probe, PERSONA, config.password)
-    name = f"smoke{uuid4().hex[:12]}"
-    password = secrets.token_urlsafe(24)
-    must(
-        probe.post(
-            "/api/v1/auth/register",
-            json={"username": name, "password": password, "display_name": "Smoke customer (demo)"},
-        ),
-        201,
-        "register the fresh customer",
-    )
-    fresh_token = login(probe, name, password)
+    fresh_token = register_customer(probe, "smoke")
     event_id, zone_id = create_draft_event(probe, owner_token)
 
     section_signals_and_auth(probe, checks, owner_token)
     section_cold_vs_personalized(probe, checks, config, cold_token, persona_token)
-    section_cache_and_purchase(probe, checks, config, fresh_token, event_id)
+    purchased_id, purchased_name = section_cache_and_purchase(
+        probe, checks, config, fresh_token, event_id
+    )
     section_unpublished(probe, checks, owner_token, fresh_token, event_id, zone_id)
     section_catalog(probe, checks, fresh_token)
+    section_chat(
+        probe, checks, config, owner_token, fresh_token, purchased_id, purchased_name, event_id
+    )
     section_revocation(probe, checks, fresh_token)
 
     if config.expect_semantic == "ok":
@@ -765,7 +1292,7 @@ def main(env: Mapping[str, str] | None = None) -> int:
     if not checks.ok:
         print(f"FAIL: {len(checks.failed)} check(s) failed, {checks.passed} passed")
         return 1
-    print(f"PASS: all {checks.passed} Stage II recommendation and cache checks")
+    print(f"PASS: all {checks.passed} Stage II recommendation, cache and chat checks")
     return 0
 
 

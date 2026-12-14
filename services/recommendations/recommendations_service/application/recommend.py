@@ -1,4 +1,5 @@
 """recommend_for_customer (design D2, D4, D5, D9): the ports and the pure domain, nothing else.
+`retrieve_page` is the same pipeline for one page of the chat (`stage-ii-event-chat` design D7).
 
 One request:
 1. the limit (1 to 20) and Identity; any failure there computes nothing;
@@ -12,7 +13,7 @@ and the result says which.
 """
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
@@ -70,6 +71,7 @@ from recommendations_service.application.ports import (
     PurchaseSignalsClientPort,
 )
 from recommendations_service.domain.catalog import EventInfo
+from recommendations_service.domain.chat import catalog_vocabulary
 from recommendations_service.domain.embedding import (
     QUERY,
     EmbeddingPort,
@@ -98,7 +100,11 @@ ALGORITHM_VERSION = "rec-v1-rrf-mmr"
 SignalStatus = Literal["ok", "unavailable"]
 SemanticStatus = Literal["ok", "unavailable", "disabled"]
 RecommendOutcome = Literal["ok", "invalid_limit", "unauthenticated", "denied", "unavailable"]
+PageOutcome = Literal["ok", "unavailable"]
 Clock = Callable[[], datetime]
+# The chat's retrieval query as a function of the catalog vocabulary (decision 3): the catalog is
+# read once, and the query rule needs its words.
+QueryRule = Callable[[frozenset[str]], str]
 
 
 def utc_now() -> datetime:
@@ -137,6 +143,23 @@ class RecommendationResult:
     @property
     def degraded(self) -> bool:
         return self.signals is not None and self.signals.degraded
+
+
+@dataclass(frozen=True)
+class EventPage:
+    """One page of the chat (`stage-ii-event-chat` design D7).
+
+    `events` are the ranked top `k` eligible events outside the shown ones. `remaining` counts the
+    eligible events outside the shown ones, the page included: `has_more` is true when it exceeds
+    the events a response returns. `already_shown` counts the eligible events the shown ids
+    removed, so an empty page tells "nothing at all" (0) from "nothing more" (more than 0).
+    `unavailable`: no catalog and no copy of it.
+    """
+
+    outcome: PageOutcome
+    events: tuple[EventInfo, ...] = ()
+    remaining: int = 0
+    already_shown: int = 0
 
 
 @dataclass(frozen=True)
@@ -253,6 +276,61 @@ class RecommendForCustomer:
             signals=signals,
             generated_at=now,
             cache=cache.status(),
+        )
+
+    def retrieve_page(
+        self,
+        customer_id: str,
+        query: str | QueryRule,
+        exclude: Collection[str],
+        request_id: str | None,
+        k: int,
+    ) -> EventPage:
+        """One page for the chat (`stage-ii-event-chat` design D7): the ranking of `__call__` with
+        a query-only profile, over the upcoming events minus the purchases (fresh from Ticketing)
+        minus `exclude` (the ids the client already showed; unknown ids exclude nothing).
+
+        The caller authenticated the customer. `query` is the query text, or a rule that builds it
+        from the vocabulary of the catalog's upcoming events. The saved preferences and the
+        purchase history play no part, and the query vector is never cached: no cache key or value
+        derives from the customer's text, which goes to the embedding provider alone.
+        """
+        now = self._clock()
+        cache = RequestCache(self._cache)
+        purchases = self._purchases(customer_id, request_id)
+        if purchases is None:
+            # Owned events cannot be excluded; the turn still answers (design D7).
+            logger.warning("purchases unavailable: owned events cannot be excluded")
+        catalog = self._catalog_copy(cache, request_id)
+        if catalog is None:
+            return EventPage("unavailable")
+        popularity = self._popularity(cache, request_id, ask_ticketing=purchases is not None)
+
+        owned = {p.event_id for p in purchases or []}
+        eligible = eligible_candidates(catalog.events, owned, now)
+        shown = set(exclude)
+        candidates = [e for e in eligible if e.id not in shown]
+        already_shown = len(eligible) - len(candidates)
+        if isinstance(query, str):
+            text = query
+        else:
+            text = query(catalog_vocabulary(eligible_candidates(catalog.events, (), now)))
+        if not candidates:
+            return EventPage("ok", already_shown=already_shown)
+        dense, _ = self._dense_signal(cache, candidates, [], {}, text, now, cache_query=False)
+        ranking = recommend(
+            events=candidates,
+            now=now,
+            limit=k,
+            sales=popularity.sales if popularity is not None else None,
+            preference_text=text,
+            dense=dense,
+        )
+        return EventPage(
+            "ok",
+            events=tuple(item.event for item in ranking.items),
+            remaining=len(candidates),
+            already_shown=already_shown,
         )
 
     # --- The customer's list cache ---------------------------------------------------------
@@ -433,12 +511,14 @@ class RecommendForCustomer:
         purchased: Mapping[str, EventInfo],
         preference_text: str | None,
         now: datetime,
+        cache_query: bool = True,
     ) -> tuple[DenseSignal | None, SemanticStatus]:
         """Dense scores of the candidates (design D4, D6), or None and why.
 
         A provider disabled by configuration turns the signal off even when vectors are
         stored: `disabled` is a rollback switch (design D5), read from the provider's `enabled`
-        attribute without calling it.
+        attribute without calling it. `cache_query` False keeps the query vector out of the cache
+        (the chat's query is the customer's message).
         """
         if not provider_enabled(self._embeddings):
             return None, "disabled"
@@ -449,7 +529,7 @@ class RecommendForCustomer:
             return None, "ok"
         try:
             return self._dense_from_store(
-                cache, candidates, purchases, purchased, preference_text, now
+                cache, candidates, purchases, purchased, preference_text, now, cache_query
             )
         except _StoreFailed:
             return None, "unavailable"
@@ -462,6 +542,7 @@ class RecommendForCustomer:
         purchased: Mapping[str, EventInfo],
         preference_text: str | None,
         now: datetime,
+        cache_query: bool,
     ) -> tuple[DenseSignal | None, SemanticStatus]:
         model = self._model
         keys, documents = document_keys(model, [*candidates, *purchased.values()])
@@ -470,7 +551,7 @@ class RecommendForCustomer:
             return None, failed
         query: list[float] | None = None
         if preference_text is not None:
-            query, failed = self._query_vector(cache, preference_text)
+            query, failed = self._query_vector(cache, preference_text, cache_query)
             if failed is not None:
                 return None, failed
 
@@ -520,11 +601,12 @@ class RecommendForCustomer:
         return "disabled" if report.failure == "disabled" else "unavailable"
 
     def _query_vector(
-        self, cache: RequestCache, text: str
+        self, cache: RequestCache, text: str, cached_vector: bool = True
     ) -> tuple[list[float] | None, SemanticStatus | None]:
-        """The preference query vector, cached 24 h under a hash of the text (never the text)."""
+        """The query vector. A preference text's is cached 24 h under a hash of the text (never
+        the text); with `cached_vector` False (the chat) the cache is neither read nor written."""
         key = query_embedding_key(self._model, content_sha256(self._model, text))
-        cached = cache.get(key)
+        cached = cache.get(key) if cached_vector else None
         if cached is not None:
             try:
                 return vector_from_json(cached, EMBEDDING_DIMENSIONS), None
@@ -535,5 +617,6 @@ class RecommendForCustomer:
             logger.warning("semantic signal unavailable: %s", result.reason or "count")
             return None, _semantic_status(result)
         vector = list(result.vectors[0])
-        cache.set(key, vector_to_json(vector), QUERY_EMBEDDING_TTL_SECONDS)
+        if cached_vector:
+            cache.set(key, vector_to_json(vector), QUERY_EMBEDDING_TTL_SECONDS)
         return vector, None

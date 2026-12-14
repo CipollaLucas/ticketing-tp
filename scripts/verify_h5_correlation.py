@@ -14,6 +14,13 @@ and calls Events only when the copy is absent. So the Events line exists only if
 ran on a fresh stack or after the copy expired (run the smoke with `H5_TRACE_COLD_WAIT_SECONDS=61`).
 The check never relaxes this: a missing Events line is a failure, with that explanation in its text.
 
+Chat (`stage-ii-event-chat` task 2.8): the same smoke log also carries `H5_CHAT_TRACE_ID=<32 hex>`,
+the ID of its first chat message, which must be in the logs of the Gateway, Recommendations, Identity
+and Ticketing with a duration (Events only sees it when the catalog copy was cold, so it is not
+required), and `H5_CHAT_MARKER=<marker>`, a random word that every chat message of the run carried.
+No collected log may hold the marker, nor the fixed answer of the `disabled` provider: the spec says
+none of them contains the message or the answer.
+
 Usage: verify_h5_correlation.py <h5-project> <stage-i-smoke-log> [<recommendations-smoke-log>]
 (the two logs may be the same file).
 """
@@ -32,6 +39,11 @@ RECOMMENDATIONS_SERVICES = (
     "h4-ticketing",
 )
 
+CHAT_SERVICES = ("h5-gateway", "h5-recommendations", "h3-identity", "h4-ticketing")
+# The answer every chat turn gets with the `disabled` provider (domain/chat.py FALLBACK_ANSWER).
+CHAT_ANSWER = "No pude preparar una respuesta automática en este momento."
+CHAT_MARKER = re.compile(r"H5_CHAT_MARKER=(chatmark[0-9a-f]{24})(?![0-9a-f])")
+
 EVENTS_SERVICE = "h3-events"
 EVENTS_HINT = (
     " (Recommendations calls Events only when its catalog copy rec:v1:catalog, TTL 60 s, is absent:"
@@ -49,6 +61,27 @@ def extract_trace_id(text: str, label: str) -> str:
     if len(found) != 1:
         raise CorrelationError(f"Exactly one H5 {label.lower()} correlation ID is required")
     return found[0]
+
+
+def extract_chat_marker(text: str) -> str:
+    """The single `H5_CHAT_MARKER=chatmark<24 hex>` value of the Recommendations smoke log."""
+    found = CHAT_MARKER.findall(text)
+    if len(found) != 1:
+        raise CorrelationError("Exactly one H5 chat marker is required")
+    return found[0]
+
+
+def check_text_absent(
+    name: str, needle: str, logs: Mapping[str, Sequence[str]], services: Sequence[str]
+) -> list[str]:
+    """Require that no line of any service log holds `needle`; return PASS lines. The failure
+    names the service, never the line (it could hold more than the needle)."""
+    if not needle:
+        raise ValueError("an empty text is in every line")
+    for service in services:
+        if any(needle in line for line in logs.get(service, ())):
+            raise CorrelationError(f"The {name} text appears in the {service} log")
+    return [f"PASS: no {service} log line holds the {name}" for service in services]
 
 
 def check_trace(
@@ -102,11 +135,12 @@ def main() -> None:
         traces = {
             label.lower(): extract_trace_id(smoke, label) for label in ("PUBLISH", "PURCHASE")
         }
-        recommendations_trace = None
+        recommendations_trace = chat_trace = chat_marker = None
         if recommendations_path is not None:
-            recommendations_trace = extract_trace_id(
-                Path(recommendations_path).read_text(encoding="utf-8"), "RECOMMENDATIONS"
-            )
+            recommendations_log = Path(recommendations_path).read_text(encoding="utf-8")
+            recommendations_trace = extract_trace_id(recommendations_log, "RECOMMENDATIONS")
+            chat_trace = extract_trace_id(recommendations_log, "CHAT")
+            chat_marker = extract_chat_marker(recommendations_log)
         services = RECOMMENDATIONS_SERVICES if recommendations_trace else STAGE_I_SERVICES
         logs = _collect_logs(project, services)
         for name, trace in traces.items():
@@ -119,6 +153,17 @@ def main() -> None:
             ):
                 print(line)
             print("PASS: H5 recommendation request correlated across five process logs")
+        if chat_trace and chat_marker:
+            for line in check_trace("chat", chat_trace, logs, CHAT_SERVICES):
+                print(line)
+            for line in check_text_absent("chat message", chat_marker, logs, services):
+                print(line)
+            for line in check_text_absent("chat answer", CHAT_ANSWER, logs, services):
+                print(line)
+            print(
+                "PASS: H5 chat request correlated across four process logs; no log holds the "
+                "message or the answer"
+            )
     except CorrelationError as error:
         raise SystemExit(str(error)) from None
 

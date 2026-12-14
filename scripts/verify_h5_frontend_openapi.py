@@ -1,8 +1,8 @@
 """H5 browser API contract ownership against live, disposable OpenAPI schemas.
 
 Exact public methods used by frontend/src/coreApi.ts and, for Stage II, by
-frontend/src/recommendationsApi.ts. Refuses non-H5 Compose projects and never
-contacts Legacy or a production URL.
+frontend/src/recommendationsApi.ts and frontend/src/chatApi.ts. Refuses non-H5
+Compose projects and never contacts Legacy or a production URL.
 """
 import json
 import os
@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "frontend" / "src" / "coreApi.ts"
 RECOMMENDATIONS_SOURCE = ROOT / "frontend" / "src" / "recommendationsApi.ts"
+CHAT_SOURCE = ROOT / "frontend" / "src" / "chatApi.ts"
 # Only these disposable Compose projects may be inspected: CI, and the local UAT stack of the guides.
 ALLOWED_PROJECTS = ("h5-gateway-ci", "h5-gateway-uat")
 PORTS = {"h3-identity": "8001", "h3-events": "8002", "h4-ticketing": "8003", "h5-recommendations": "8004"}
@@ -46,6 +47,13 @@ RECOMMENDATIONS_CONTRACTS = [
     ("savePreferences", "PUT", "/api/v1/me/preferences", "h5-recommendations", "'/me/preferences'"),
 ]
 
+# Stage II: the event chat of frontend/src/chatApi.ts. Both functions use the one chat operation:
+# the session's probe (an empty JSON body, answered 422) and the streamed message.
+CHAT_CONTRACTS = [
+    ("probeChat", "POST", "/api/v1/me/chat", "h5-recommendations", "'/me/chat'"),
+    ("streamChat", "POST", "/api/v1/me/chat", "h5-recommendations", "'/me/chat'"),
+]
+
 # Gateway routing priority remains a separate check in h5_gateway_contract_check.
 REQUIRED_GATEWAY_FRAGMENTS = [
     "location ^~ /api/v1/internal/",
@@ -56,9 +64,11 @@ REQUIRED_GATEWAY_FRAGMENTS = [
     "location ~ ^/api/v1/events/[^/]+/inventory/?$",
     "location ~ ^/api/v1/events/[^/]+/zones/?$",
 ]
-# Since the public Events reads are cached, their location is a block, not a one-line rule.
+# Since the public Events reads are cached, their location is a block, not a one-line rule; so is
+# the chat's, which streams.
 REQUIRED_GATEWAY_PATTERNS = [
     r"location /api/v1/events/ \{\s*proxy_pass http://h3-events:8002;",
+    r"location = /api/v1/me/chat \{\s*proxy_pass http://h5-recommendations:8004;",
 ]
 
 
@@ -115,10 +125,12 @@ def main() -> None:
     project = project_name(os.environ)
     source = SOURCE.read_text(encoding="utf-8")
     recommendations_source = RECOMMENDATIONS_SOURCE.read_text(encoding="utf-8")
+    chat_source = CHAT_SOURCE.read_text(encoding="utf-8")
     gateway = GATEWAY.read_text(encoding="utf-8")
     openapi = {owner: schema(project, owner) for owner in PORTS}
     checked = check_contracts(source, CONTRACTS, openapi)
     checked += check_contracts(recommendations_source, RECOMMENDATIONS_CONTRACTS, openapi)
+    checked += check_contracts(chat_source, CHAT_CONTRACTS, openapi)
     check_gateway(gateway)
     print(f"PASS: {checked} React operations match independently owned OpenAPI methods")
     print("LIMIT: this is method/path ownership, not full response/error-schema parity")

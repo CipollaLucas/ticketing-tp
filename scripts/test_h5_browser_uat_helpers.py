@@ -16,6 +16,15 @@ class RequestLogTests(unittest.TestCase):
         self.assertEqual(log.count(helpers.PREFERENCES_PATH, "put"), 1)
         self.assertEqual(log.count("/api/v1/me/tickets"), 0)
 
+    def test_counts_the_chat_posts(self):
+        log = helpers.RequestLog()
+        log.record("POST", "http://127.0.0.1:5173/api/v1/me/chat")
+        log.record("POST", "http://127.0.0.1:5173/api/v1/me/chat")
+        log.record("GET", "http://127.0.0.1:5173/api/v1/me/recommendations")
+        self.assertEqual(helpers.CHAT_PATH, "/api/v1/me/chat")
+        self.assertEqual(log.count(helpers.CHAT_PATH, "POST"), 2)
+        self.assertEqual(log.count(helpers.CHAT_PATH, "GET"), 0)
+
     def test_ignores_requests_that_are_not_api_calls(self):
         log = helpers.RequestLog()
         log.record("GET", "http://127.0.0.1:5173/src/main.tsx")

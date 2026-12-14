@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchEvent, fetchEvents, formatEventDate, type PublicEvent } from './eventApi';
+import { createChatController } from './ChatPanel';
 import CoreWorkspace from './CoreWorkspace';
 import { SESSION_EXPIRED_MESSAGE, type Session } from './coreApi';
 import RecommendationsSection from './RecommendationsSection';
@@ -39,6 +40,14 @@ export default function App() {
   const [zone, setZone] = useState<'general' | 'numbered'>('general');
   const [notice, setNotice] = useState('');
   const [session, setSession] = useState<Session | null>(null);
+  // The event chat belongs to a customer's session, not to the catalog page: its conversation
+  // survives opening an event's detail, and logging out drops it and stops its request.
+  const chatToken = session?.identity.role === 'customer' ? session.token : '';
+  const chat = useMemo(
+    () => (chatToken ? createChatController({ token: chatToken, onSessionExpired: () => sessionExpired() }) : null),
+    [chatToken],
+  );
+  useEffect(() => () => chat?.dispose(), [chat]);
   const isDemo = sourceMode === 'demo';
   const catalogViewState = isDemo ? catalogState : liveState;
   const cards = isDemo
@@ -170,7 +179,7 @@ export default function App() {
             </div>
             <div className="hero-art" aria-hidden="true"><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" /><span className="hero-art-small">HACÉ LUGAR<br />A LO NUEVO</span><strong>EN<br />VIVO<span>✳</span></strong><span className="hero-art-bottom">2027 / EXPERIENCIAS</span></div>
           </section>
-          {!isDemo && session && <RecommendationsSection token={session.token} role={session.identity.role} onOpenEvent={chooseEvent} onSessionExpired={sessionExpired} />}
+          {!isDemo && session && <RecommendationsSection token={session.token} role={session.identity.role} onOpenEvent={chooseEvent} onSessionExpired={sessionExpired} chat={chat ?? undefined} />}
           <section className="events-section">
             <div className="section-head"><div><p className="eyebrow">01 / DESCUBRIR</p><h2 id="events-heading">Planes para vos<span className="title-dot">.</span></h2></div>
               {isDemo && <label className="state-select">Estado de muestra <select value={catalogState} onChange={event => setCatalogState(event.target.value as CatalogState)}>

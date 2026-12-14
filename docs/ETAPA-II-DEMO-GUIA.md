@@ -1,16 +1,18 @@
 # Guía de demostración — Etapa II (recomendaciones y caché) en Linux o macOS
 
-Esta guía levanta desde cero la composición H5 con el servicio de Recomendaciones (`h5-recommendations`, con su base pgvector) y la caché Redis, carga el conjunto de datos sintéticos de la demo y recorre, en vivo, el guion de la Etapa II: recomendaciones explicables y cada capa de caché (navegador, Gateway y Redis de Recomendaciones).
+Esta guía levanta desde cero la composición H5 con el servicio de Recomendaciones (`h5-recommendations`, con su base pgvector) y la caché Redis, carga el conjunto de datos sintéticos de la demo y recorre, en vivo, el guion de la Etapa II: recomendaciones explicables y cada capa de caché (navegador, Gateway y Redis de Recomendaciones). El chat de eventos con un modelo real es opcional (sección 10.1).
 
 H5 es un entorno descartable de prueba: las bases viven en memoria, no hay fallback a Legacy y **el corte a producción sigue en NO-GO**. Los datos de la demo son inventados: ningún usuario, organizador, evento ni precio corresponde a una persona o a un hecho real.
 
 Estado de verificación: los comandos de las secciones 1, 3 a 9 y 11 se ejecutaron tal como están escritos (bloque por bloque, en el orden de la guía) con bash, en un stack nuevo, **sin Ollama** (proveedor de embeddings `disabled`). La sección 2 (agregar los secretos a `~/.h5-demo.env`) no se ejecutó: en la verificación se la emuló con variables de entorno generadas solo en memoria del proceso, con los mismos nombres. zsh y macOS no se probaron. La evidencia, con cada comando y su salida real, está en [9.4-guide-run.md](evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md). La sección 10 (modelo semántico con Ollama, opcional) se ejecutó **por separado el 2026-12-13** con el modelo real `embeddinggemma:300m`, montando el volumen `ollama` en solo lectura y usando solo los archivos del repositorio (la imagen de `h5-ollama` es `ollama/ollama:0.32.5` por defecto; la `0.40.5` que se fijaba antes no encontraba el modelo de ese volumen). Se verificó el `reindex` (24 eventos embebidos, y cero en la segunda corrida), el smoke con `H5_EXPECT_SEMANTIC=ok` (50 comprobaciones, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`), el `MISS` y luego `HIT` de la lista, la invalidación al guardar una preferencia y la correlación de un mismo ID en los cinco logs. Los comandos de la sección 10 no se ejecutaron literalmente como están escritos aquí (la corrida usó una consola de larga duración con los mismos archivos y variables); el archivo de GPU solo se probó en el spike, no en la guía completa. Evidencia: [spike-embeddings.md](evidencias/2026-12-12-stage-ii-recommendations-cache/spike-embeddings.md), [7.1-7.2-compose.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md) y [7.4-smoke.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md). La calidad semántica se midió solo con datos sintéticos (24 eventos, 3 perfiles y pocas preferencias): demuestra que el modelo y el servicio funcionan juntos, no la calidad con datos reales.
 
+Chat de eventos (change `stage-ii-event-chat`): las salidas esperadas de 9.1 y 9.2 se actualizaron con las líneas que imprimieron el smoke y la correlación en las corridas en vivo de las tareas 3.1 y 4.2 de ese change, que reprodujeron localmente el job de CI con `H5_CHAT_RATE_LIMIT=5`; no hubo una corrida nueva de esta guía, y los comandos de 9.1 y 9.2 con el límite por defecto (20) no se ejecutaron después del chat. La sección 10.1 (chat con el modelo real) quedó verificada por la corrida de la tarea 5.2, en GPU, salvo lo que ella misma marca como no ejecutado. Evidencia: [README de evidencias del chat](evidencias/2026-12-13-stage-ii-event-chat/README.md).
+
 La guía de H5 en bash, con su guion de microservicios, es [H5-DEMO-GUIA.md](H5-DEMO-GUIA.md) y levanta el mismo stack. Esta guía no depende de ella y escribe el levantamiento completo.
 
 ## Qué se ve con y sin modelo
 
-Sin modelo (el caso de esta guía), la señal semántica queda en `disabled` y toda respuesta es `degraded: true`. Una lista degradada **nunca se guarda en la caché** (decisión D9), así que `X-Recommendations-Cache` muestra `MISS` en cada consulta y **el `HIT` no se puede observar**. El `HIT` aparece solo con un modelo de embeddings sano (sección 10). Todo lo demás (los tres perfiles con listas distintas, la exclusión de lo comprado, el 304, las capas del navegador y del Gateway, `BYPASS`, `STALE`, la correlación) funciona igual sin modelo.
+Sin modelo (el caso de esta guía), la señal semántica queda en `disabled` y toda respuesta es `degraded: true`. Una lista degradada **nunca se guarda en la caché** (decisión D9), así que `X-Recommendations-Cache` muestra `MISS` en cada consulta y **el `HIT` no se puede observar**. El `HIT` aparece solo con un modelo de embeddings sano (sección 10). Todo lo demás (los tres perfiles con listas distintas, la exclusión de lo comprado, el 304, las capas del navegador y del Gateway, `BYPASS`, `STALE`, la correlación) funciona igual sin modelo. El chat de eventos también responde sin modelo: los tres archivos de H5 lo encienden con el proveedor `disabled`, que contesta siempre con una respuesta fija y los tres primeros eventos de la página; la respuesta del modelo se ve solo con el chat de la sección 10.1.
 
 ## 1. Requisitos
 
@@ -503,35 +505,45 @@ con token inventado  internal/recommendation-signals/customers/00000000-0000-000
 
 ### 9.1 Smoke de Etapa II y de Etapa I
 
-El smoke de Recomendaciones corre dentro de un contenedor contra el Gateway y comprueba 48 casos (siembra primero, es idempotente). `H5_TRACE_COLD_WAIT_SECONDS=61` hace que espere a que venza la copia del catálogo en Redis (60 s) antes de la consulta que se traza, para que esa consulta llegue a Events y el ID aparezca en los cinco logs:
+El smoke de Recomendaciones corre dentro de un contenedor contra el Gateway y comprueba 64 casos (siembra primero, es idempotente): 48 de recomendaciones y caché y 16 del chat de eventos (13 con respuesta JSON y 3 del stream). `H5_TRACE_COLD_WAIT_SECONDS=61` hace que espere a que venza la copia del catálogo en Redis (60 s) antes de la consulta que se traza, para que esa consulta llegue a Events y el ID aparezca en los cinco logs:
 
 ```bash
 dc run --rm --no-deps h5-gateway-smoke | tee /tmp/h5-smoke.log | tail -n 3
 H5_TRACE_COLD_WAIT_SECONDS=61 dc run --rm --no-deps h5-recommendations-smoke | tee /tmp/h5-recs-smoke.log | tail -n 3
 ```
 
-Salida observada (el primer par de comandos es la Etapa I; el segundo, la Etapa II):
+Salida esperada (el primer par de comandos es la Etapa I; el segundo, la Etapa II). Las tres líneas de la Etapa I se observaron en la corrida de esta guía. De la Etapa II, la última línea es la que imprimieron las corridas de las tareas 3.1 y 4.2 del change del chat, con `H5_CHAT_RATE_LIMIT=5`; las otras dos siguen el formato del smoke (`N` se explica debajo):
 
 ```text
 PASS: create draft, zone, publish, catalog, inventory, buy and ticket list
 PASS: repeat purchase replays one order, changed payload conflicts
 PASS: confirmed order blocks unpublish; logout invalidates customer token
 H5_RECOMMENDATIONS_HIT_OBSERVED=false
-PASS: no /api/v1/me/* response was served from the Gateway cache (23 seen)
-PASS: all 48 Stage II recommendation and cache checks
+PASS: no /api/v1/me/* response was served from the Gateway cache (N seen)
+PASS: all 64 Stage II recommendation, cache and chat checks
 ```
 
-`H5_RECOMMENDATIONS_HIT_OBSERVED=false` es lo esperado sin modelo (ver arriba): el smoke verifica en ese caso que la lista repetida sea `MISS`, no `HIT`. Para ver los 48 `PASS` completos, quitar el `| tail -n 3`.
+`H5_RECOMMENDATIONS_HIT_OBSERVED=false` es lo esperado sin modelo (ver arriba): el smoke verifica en ese caso que la lista repetida sea `MISS`, no `HIT`. `N` cuenta las respuestas `/api/v1/me/*` que vio el smoke, las del chat incluidas, así que depende del límite de mensajes del chat: fue 23 antes del chat y 37 en la corrida de la tarea 2.8 con `H5_CHAT_RATE_LIMIT=5`; las corridas con 64 comprobaciones no lo anotaron. Lo que importa es que la línea diga `PASS`. Para ver los 64 `PASS` completos, quitar el `| tail -n 3`.
+
+El chat del smoke usa `H5_EXPECT_CHAT=disabled`, el valor por defecto que pone el archivo de vista previa: el primer mensaje espera la respuesta fija del proveedor `disabled`. `H5_CHAT_RATE_LIMIT` y `H5_CHAT_RATE_WINDOW_SECONDS` tienen que valer lo mismo en el smoke y en el servicio; el archivo de vista previa le pasa la misma variable a los dos (20 mensajes cada 600 s si no se exporta nada). El cliente que prueba el límite manda esos 20 mensajes y uno más, que recibe 429; el servicio contesta todos con el texto fijo "No tengo más eventos próximos para mostrarte." sin llamar al modelo. Sin el `| tail -n 3` aparecen además estas líneas `NOTE` (el texto es el del código del smoke; los valores, los que registraron las corridas de las tareas 2.8 y 3.1):
+
+```text
+NOTE: chat: the first reply is a fallback (disabled) with 3 events
+NOTE: chat: 5 of 5 limited messages got the fixed answer without events (the model is not called for them)
+NOTE: chat stream: 0 token, 1 replace and 1 done frames; done degraded True, reason disabled, 3 events; X-Accel-Buffering not seen (NGINX consumes it)
+```
+
+Con el límite por defecto, la segunda dice `of 20` en lugar de `of 5`. Dos `NOTE` más aparecen solo en casos raros: si la ventana del límite cambió durante la prueba (el smoke la repite una vez con otro cliente) o si el catálogo tiene más eventos próximos de los que entran en `shown_event_ids` (50).
 
 ### 9.2 Un mismo ID en los cinco logs
 
-El Gateway asigna `X-Request-ID` y cada servicio lo registra con su duración. `verify_h5_correlation.py` exige el ID de la consulta de recomendaciones en el Gateway, Recomendaciones, Identity, Events y Ticketing:
+El Gateway asigna `X-Request-ID` y cada servicio lo registra con su duración. `verify_h5_correlation.py` exige el ID de la consulta de recomendaciones en el Gateway, Recomendaciones, Identity, Events y Ticketing. Para el chat exige el ID del primer mensaje en el Gateway, Recomendaciones, Identity y Ticketing (Events lo ve solo si la copia del catálogo estaba fría, por eso no se exige) y comprueba que ningún log de los cinco servicios guarde el mensaje (cada mensaje del smoke lleva una palabra al azar) ni la respuesta fija del proveedor `disabled`:
 
 ```bash
 python3 scripts/verify_h5_correlation.py $P /tmp/h5-smoke.log /tmp/h5-recs-smoke.log
 ```
 
-Salida observada:
+Salida esperada. Las 15 primeras líneas se observaron en la corrida de esta guía; las del chat salieron completas en la corrida de la tarea 4.2 del change del chat (diez líneas `no … log line holds` y la línea final), en el orden en que las imprime el script:
 
 ```text
 PASS: h5-gateway emits correlated publish request and duration
@@ -549,9 +561,24 @@ PASS: h3-identity emits correlated recommendations request and duration
 PASS: h3-events emits correlated recommendations request and duration
 PASS: h4-ticketing emits correlated recommendations request and duration
 PASS: H5 recommendation request correlated across five process logs
+PASS: h5-gateway emits correlated chat request and duration
+PASS: h5-recommendations emits correlated chat request and duration
+PASS: h3-identity emits correlated chat request and duration
+PASS: h4-ticketing emits correlated chat request and duration
+PASS: no h5-gateway log line holds the chat message
+PASS: no h5-recommendations log line holds the chat message
+PASS: no h3-identity log line holds the chat message
+PASS: no h3-events log line holds the chat message
+PASS: no h4-ticketing log line holds the chat message
+PASS: no h5-gateway log line holds the chat answer
+PASS: no h5-recommendations log line holds the chat answer
+PASS: no h3-identity log line holds the chat answer
+PASS: no h3-events log line holds the chat answer
+PASS: no h4-ticketing log line holds the chat answer
+PASS: H5 chat request correlated across four process logs; no log holds the message or the answer
 ```
 
-Si falta la línea de Events, la copia del catálogo estaba tibia: repetir el smoke con `H5_TRACE_COLD_WAIT_SECONDS=61` (o en un stack nuevo).
+Si falta la línea de Events, la copia del catálogo estaba tibia: repetir el smoke con `H5_TRACE_COLD_WAIT_SECONDS=61` (o en un stack nuevo). La comprobación de la respuesta busca el texto fijo del proveedor `disabled`: está pensada para el stack sin modelo de esta sección.
 
 ### 9.3 Fallos inyectados (Redis y Events) con restauración
 
@@ -578,13 +605,17 @@ PASS: everything stopped was restarted and is healthy
 PASS: all 26 Stage II fault-injection checks
 ```
 
+El script apunta al stack **sin modelo** de esta guía (los tres archivos de H5, embeddings y chat en `disabled`). En un stack levantado con `docker-compose.h5-ollama.yml` su comprobación 3, que exige el proveedor de embeddings `disabled`, falla igual. Además, con `--seed` el script corre primero el smoke de Recomendaciones (que siembra los datos) con los tres archivos de H5, y ese smoke toma `H5_EXPECT_CHAT=disabled` del archivo de vista previa si la terminal no exporta otro valor: en un stack cuyo chat usa un modelo hay que exportar antes `H5_EXPECT_CHAT=model`, o el primer chequeo del chat espera la respuesta fija del proveedor `disabled`. El script no se corrió sobre un stack con Ollama.
+
 ## 10. Opcional: modelo semántico con Ollama (verificado el 2026-12-13)
 
 Esta sección se ejecutó el 2026-12-13 en la máquina del equipo con el modelo real `embeddinggemma:300m` (768 dimensiones). Se montó el volumen `ollama` **en solo lectura** y no se descargó ni se escribió nada en él. Lo que se midió y se vio, con las salidas reales, está en [spike-embeddings.md](evidencias/2026-12-12-stage-ii-recommendations-cache/spike-embeddings.md), [7.1-7.2-compose.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md) y [7.4-smoke.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md).
 
+Desde el change `stage-ii-event-chat`, el mismo archivo configura también el chat de eventos con el modelo `gemma4:e4b` (sección 10.1). Las salidas de esta sección que mencionan el chat vienen de la corrida de la tarea 5.2 de ese change, en GPU; las demás son de la verificación de esta sección, en CPU.
+
 Dos archivos Compose opcionales, siempre **después** de los tres de H5 y nunca en CI:
 
-- `docker-compose.h5-ollama.yml`: un contenedor `h5-ollama` (imagen `ollama/ollama:0.32.5` por defecto, CPU) y el modelo `embeddinggemma:300m`.
+- `docker-compose.h5-ollama.yml`: un contenedor `h5-ollama` (imagen `ollama/ollama:0.32.5` por defecto, CPU), el modelo de embeddings `embeddinggemma:300m` y el modelo de chat `gemma4:e4b` (proveedor `ollama` por defecto). También hace que el smoke de Recomendaciones espere el chat con modelo (`H5_EXPECT_CHAT=model` por defecto).
 - `docker-compose.h5-ollama-gpu.yml`: solo la reserva de GPU NVIDIA; se agrega además del anterior si hay GPU.
 
 El volumen de modelos es **externo**: Compose nunca lo crea ni lo borra (ni siquiera con `down -v`, que de todos modos esta guía no usa).
@@ -603,18 +634,21 @@ F=("${F[@]}" -f docker-compose.h5-ollama.yml)        # CPU
 F=("${F[@]}" -f docker-compose.h5-ollama-gpu.yml)    # solo si hay GPU NVIDIA
 dc config -q && echo "compose ok"
 dc up -d --wait h5-ollama h5-recommendations h5-gateway
-dc exec -T h5-ollama ollama list                     # debe listar embeddinggemma:300m
+dc exec -T h5-ollama ollama list                     # debe listar embeddinggemma:300m y gemma4:e4b
+dc exec -T h5-recommendations python -m recommendations_service.chat_warmup   # chat: ver 10.1
 dc exec -T h5-recommendations python -m recommendations_service.reindex
 H5_EXPECT_SEMANTIC=ok dc run --rm --no-deps h5-recommendations-smoke | tail -n 3
 ```
 
-Hay que usar el **mismo** conjunto `F` en todos los comandos posteriores, `down` incluido (con `--remove-orphans` un `h5-ollama` sobrante se elimina igual). En la verificación se usó CPU (el archivo de GPU solo se probó en el spike, ver más abajo). Antes del `reindex` hay que haber cargado los datos de la sección 5.1; si no, no hay eventos que embeber.
+Hay que usar el **mismo** conjunto `F` en todos los comandos posteriores, `down` incluido (con `--remove-orphans` un `h5-ollama` sobrante se elimina igual). En la verificación se usó CPU (el archivo de GPU solo se probó en el spike, ver más abajo). Antes del `reindex` hay que haber cargado los datos de la sección 5.1; si no, no hay eventos que embeber. La línea `chat_warmup` se agregó con el chat: la corrida de la tarea 5.2 la ejecutó en ese lugar (después del `up` y antes del `reindex`), en GPU; la verificación de esta sección en CPU fue anterior al chat y no la tenía. En CPU, exportar antes del `up` el tiempo límite del chat (10.1).
+
+Si el volumen de modelos no tiene `gemma4:e4b`, el chat se puede dejar sin modelo y conservar los embeddings: exportar `H5_CHAT_PROVIDER=disabled H5_EXPECT_CHAT=disabled` antes del `up` y saltear `chat_warmup` (no se ejecutó; lo dice el comentario del archivo Compose).
 
 Observado con el modelo real (CPU):
 
-- `ollama list` lista `embeddinggemma:300m` (621 MB).
+- `ollama list` lista `embeddinggemma:300m` (621 MB). Con el chat, el volumen tiene que tener también `gemma4:e4b` (9,6 GB en disco, tarea 5.2).
 - `reindex`: `reindex: events seen: 24, already stored: 0, embedded: 24, failed: 0`; la segunda corrida: `already stored: 24, embedded: 0`. Los 24 vectores guardados tienen 768 dimensiones.
-- El smoke con `H5_EXPECT_SEMANTIC=ok` imprime `H5_RECOMMENDATIONS_SEMANTIC_MODE=ok degraded=false`, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`, `PASS: all 50 Stage II recommendation and cache checks` y termina con código 0.
+- El smoke con `H5_EXPECT_SEMANTIC=ok` imprimió `H5_RECOMMENDATIONS_SEMANTIC_MODE=ok degraded=false`, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`, `PASS: all 50 Stage II recommendation and cache checks` y terminó con código 0. Esa corrida fue **anterior al chat**. Ahora el smoke suma las 16 comprobaciones del chat y, con este archivo, espera el chat con modelo (`H5_EXPECT_CHAT=model`): el primer mensaje acepta una respuesta del modelo (`degraded: false`) o un fallback del modelo (`busy`, `unavailable`, `timeout` o `invalid_output`), no el fallback `disabled`. En la tarea 5.2 (GPU, después de `chat_warmup`, con `H5_CHAT_RATE_LIMIT=5`) terminó con `PASS: all 66 Stage II recommendation, cache and chat checks` y código 0.
 - `X-Recommendations-Cache` pasa a `MISS` y luego `HIT` en la segunda consulta (7.3), porque la lista ya no está degradada (`degraded=False semantic=ok`).
 - Tras guardar una preferencia, la primera consulta es `MISS` y la siguiente `HIT`.
 - Los eventos que coinciden con la preferencia suben: con `jazz en vivo con saxo y piano` los cinco primeros son de jazz; con `comedia y stand-up, quiero reírme`, los tres primeros son de humor. Con el modelo apagado, preferencias sin palabras en común con los eventos no mueven la lista; con el modelo encendido sí (por ejemplo `algo para disfrutar con los chicos` sube la función de títeres al segundo lugar). Para preferencias muy abstractas el efecto es modesto.
@@ -629,6 +663,80 @@ Qué pasa si el montaje de solo lectura falla: `ollama serve` puede querer escri
 1. Quitar el archivo `docker-compose.h5-ollama.yml` de `F` y volver a levantar: vuelve el modo sin modelo (`EMBEDDING_PROVIDER=disabled`).
 2. Crear un volumen propio `h5-ollama-models` (`docker volume create h5-ollama-models`), no definir `H5_OLLAMA_VOLUME` ni `H5_OLLAMA_MOUNT_MODE`, y bajar el modelo dentro con `dc exec -T h5-ollama ollama pull embeddinggemma:300m` (hace falta red; no se probó). Comprobar antes el espacio en disco.
 3. Copiar el contenido del volumen `ollama` al volumen propio con un contenedor descartable que monte `ollama` en solo lectura. No está probado y duplica el tamaño de los modelos en disco.
+
+### 10.1 Opcional: chat de eventos con `gemma4:e4b`
+
+Estado: verificado por la tarea 5.2 del change `stage-ii-event-chat` el 2026-12-13, en GPU (NVIDIA RTX 2070 de 8 GB), con Ollama 0.32.5 y el volumen `ollama` en solo lectura: los dos proveedores (`ollama` y `openai_compat` contra el `/v1` del mismo Ollama), el calentamiento, el panel de React y el smoke con modelo. Cada punto de abajo marca lo que **no** se ejecutó: la CPU, el ejemplo con `curl -N`, un proveedor remoto y el archivo de `OLLAMA_KEEP_ALIVE`. Ningún proveedor pago se probó. Evidencia: [5.2-chat.md](evidencias/2026-12-13-stage-ii-event-chat/5.2-chat.md) y el [README de evidencias del chat](evidencias/2026-12-13-stage-ii-event-chat/README.md). Los datos son sintéticos: la corrida muestra que el modelo, el servicio y el Gateway funcionan juntos, no la calidad de las respuestas con datos reales.
+
+**Qué hace.** `POST /api/v1/me/chat`, solo para clientes con sesión (un organizador recibe 403), con el panel "Buscá eventos con tus palabras" en React. El servicio busca una página de 5 eventos con el mismo ranking de las recomendaciones, le pide al modelo un JSON que solo puede citar esos eventos (`E1` a `E5`), controla el texto mientras llega y lo valida entero al final; las tarjetas (como mucho 3, armadas solo con el catálogo) aparecen recién con `done`. Si el modelo está ocupado, tarda, falla o responde algo inválido, el cliente recibe la respuesta fija con los tres primeros eventos de la página (`degraded: true` y `fallback_reason`). "Ver más" pide la página siguiente sin repetir eventos. Hay un límite de 20 mensajes por cliente cada 600 s (después, 429 con `Retry-After`). La decisión está en [ADR-0017](ADR-0017-grounded-chat.md).
+
+**El modelo.** `gemma4:e4b` (8.0B, Q4_K_M, 9,6 GB en disco; cargado ocupó 3,2 GB de VRAM con contexto 4096 en la tarea 5.2). Tiene que estar en el volumen de modelos. Con un volumen propio se baja con `dc exec -T h5-ollama ollama pull gemma4:e4b` (hace falta red y espacio en disco; no se probó).
+
+**Calentar antes de la demo.** Un modelo frío tarda en cargar mucho más que el tiempo límite de un turno, así que el primer cliente recibiría el fallback `timeout`. `chat_warmup` manda una sola llamada de tamaño real por el proveedor configurado, con un tiempo límite propio de 180 s, y no imprime la respuesta:
+
+```bash
+dc exec -T h5-recommendations python -m recommendations_service.chat_warmup
+```
+
+Salida observada en la tarea 5.2 (GPU, contenedor recién levantado), con código 0:
+
+```text
+chat warm-up: the model is ready, load time 90.50 s
+```
+
+Con el modelo ya cargado (al pasar a `openai_compat`) dio `load time 2.35 s`. Si falla, imprime una línea `chat warm-up failed: …` en stderr y sale con código 1 (por ejemplo, con el proveedor `disabled`). El proveedor `ollama` le pide a Ollama que mantenga el modelo cargado 30 minutos (`keep_alive`); en la tarea 5.2, `ollama ps` mostró `gemma4:e4b 3.2 GB 100% GPU 4096` después del calentamiento.
+
+**GPU.** Es el caso verificado: agregar `docker-compose.h5-ollama-gpu.yml` a `F` (paso 2 de la sección 10). El tiempo límite de un turno queda en 10 s. En la tarea 5.2 la mediana del primer fragmento de texto fue 1,809 s y la de la respuesta completa 2,494 s con `ollama` (1,775 s y 2,502 s con `openai_compat`), medidas desde el cliente y a través del Gateway.
+
+**CPU (no se ejecutó con el chat).** El spike midió en CPU entre 18 y 25 s por respuesta JSON (mediana), más que los 10 s por defecto. El tiempo límite de un turno es `H5_CHAT_TIMEOUT_SECONDS`; exportarlo **antes** del `up`:
+
+```sh
+export H5_CHAT_TIMEOUT_SECONDS=30
+```
+
+La configuración del servicio rechaza un valor mayor que 30: así siempre decide él antes de los 35 s que el Gateway espera en la ruta del chat. Si el stack ya estaba arriba, recrear Recomendaciones y después el Gateway (el Gateway resuelve la dirección de Recomendaciones al arrancar): `dc up -d --wait h5-recommendations` y `dc up -d --force-recreate --no-deps h5-gateway`. Esta variable solo se comprobó con `dc config` (sin ella, `CHAT_TIMEOUT_SECONDS=10`; con ella, `30`), no con un turno real en CPU. Aun con 30 s, la CPU sirve para probar el recorrido, no para una demo fluida: el spike la descartó para uso interactivo.
+
+**Probar la ruta con `curl -N` (no se ejecutó).** Con las sesiones de la sección 6. `-N` evita que `curl` junte el stream en su buffer; el token viaja como variable y no se imprime:
+
+```bash
+curl -s -N -X POST "$G/me/chat" -H "Authorization: Bearer $T_JAZZ" \
+  -H 'Content-Type: application/json' -H 'Accept: text/event-stream' \
+  -d '{"message":"Quiero ir a escuchar jazz este mes, ¿qué me recomendás?"}'
+```
+
+Según el contrato, la respuesta es `200 text/event-stream` con `Cache-Control: no-store` y llega por partes: frames `event: token` con `data: {"text": "…"}` (texto que ya pasó los controles), como mucho un `event: replace` (solo en un fallback; reemplaza todo el texto anterior) y siempre un `event: done` al final, el único con las tarjetas (`events`), `degraded`, `fallback_reason`, `has_more` y `generated_at`. Sin el encabezado `Accept: text/event-stream`, la misma ruta responde un solo JSON con `answer` y esos mismos campos. Para pedir la página siguiente, el cuerpo lleva además `shown_event_ids` con los ids de los eventos ya mostrados (como mucho 50).
+
+**Pasar al proveedor `openai_compat`.** El chat también habla el protocolo compatible con OpenAI (sin SDK). Contra el `/v1` del mismo Ollama, sin clave:
+
+```sh
+export H5_CHAT_PROVIDER=openai_compat H5_CHAT_BASE_URL=http://h5-ollama:11434/v1
+dc up -d --wait h5-recommendations
+dc up -d --force-recreate --no-deps h5-gateway
+dc exec -T h5-recommendations python -m recommendations_service.chat_warmup
+```
+
+La tarea 5.2 corrió estos mismos comandos, con las dos variables delante del primer `up` en lugar de `export`. El log de arranque de Recomendaciones dice `chat provider=openai_compat model=gemma4:e4b base_url_host=h5-ollama api_key_set=false`. Para volver a `ollama`: `unset H5_CHAT_PROVIDER H5_CHAT_BASE_URL` y repetir los dos `up`.
+
+Este proveedor no manda `keep_alive`, así que Ollama puede descargar el modelo cuando pasa su tiempo de inactividad por defecto y el turno siguiente pagaría la recarga (el spike midió entre 6,4 y 11,0 s). En la tarea 5.2 el modelo siguió cargado porque las llamadas del proveedor `ollama`, con `keep_alive` de 30 minutos, vinieron antes y después; la descarga con `openai_compat` solo **no se observó**. Para usar `openai_compat` contra este Ollama, levantar `h5-ollama` con `OLLAMA_KEEP_ALIVE=30m`. El archivo del repositorio no expone esa variable; un archivo Compose temporal, fuera del repositorio, la agrega (no se ejecutó con el stack; solo se comprobó con `dc config` que `h5-ollama` queda con `OLLAMA_KEEP_ALIVE=30m` y `OLLAMA_NOPRUNE=1`):
+
+```sh
+printf 'services:\n  h5-ollama:\n    environment:\n      OLLAMA_KEEP_ALIVE: 30m\n' > /tmp/h5-ollama-keep-alive.yml
+F=("${F[@]}" -f /tmp/h5-ollama-keep-alive.yml)
+dc up -d --wait h5-ollama h5-recommendations
+dc up -d --force-recreate --no-deps h5-gateway
+dc exec -T h5-recommendations python -m recommendations_service.chat_warmup
+```
+
+Recrear `h5-ollama` descarga los modelos de la memoria, por eso se repite `chat_warmup`. El mismo `F` sigue valiendo para todos los comandos posteriores, `down` incluido.
+
+**Un proveedor remoto (no se ejecutó).** `H5_CHAT_BASE_URL` puede apuntar a otro servidor compatible con OpenAI. Entonces salen de la plataforma, junto con la instrucción fija y la fecha actual, solo los mensajes del cliente (el actual y hasta tres anteriores) y los campos públicos de los eventos de la página (referencia, nombre, lugar, inicio y descripción); nunca su id, su usuario, su token, sus compras ni el texto de su preferencia (ADR-0017). La clave es un secreto: se lee sin eco y se exporta, nunca se escribe en un archivo del repositorio ni en la línea de comandos:
+
+```bash
+read -rs H5_CHAT_API_KEY && export H5_CHAT_API_KEY
+export H5_CHAT_PROVIDER=openai_compat H5_CHAT_BASE_URL=<url del proveedor>
+```
+
+Con la clave cargada **no** correr `dc config` sin `-q` (imprime los valores resueltos, la clave incluida). El log de arranque solo dice `api_key_set=true` o `false`. El modelo sigue siendo `gemma4:e4b` (`CHAT_MODEL` no se cambia desde una variable), y el archivo tampoco expone `CHAT_JSON_SCHEMA` para un servidor que no acepte el esquema JSON: un proveedor remoto necesita esos ajustes en otro archivo Compose. Ningún proveedor pago se probó.
 
 ## 11. Apagar (equivalente al paso 6 de H5)
 
@@ -653,9 +761,13 @@ dc ps -a --format 'table {{.Service}}\t{{.Status}}'
 | `X-Recommendations-Cache` es siempre `MISS` | Esperado sin modelo: una lista degradada no se cachea (sección 7.3). Con modelo debería dar `HIT`. |
 | Todos los `X-Cache-Status` del catálogo dan `HIT` y no se ve el `MISS` | La clave de la caché ya existía: usar un `limit` distinto (8.2) o esperar 10 minutos. |
 | `reindex` termina con código 1 y `failed` igual a la cantidad de eventos (modelo real, CPU cargada) | Cada lote venció su tiempo límite. El `reindex` usa `EMBEDDING_REINDEX_TIMEOUT_SECONDS` (60 s); subirlo para esa corrida o liberar la CPU (sección 10). Una segunda corrida completa lo que falte. |
+| El primer mensaje del chat con modelo recibe la respuesta fija con `fallback_reason: timeout` | El modelo estaba frío: correr `chat_warmup` (10.1) antes de la demo. En CPU, además, `H5_CHAT_TIMEOUT_SECONDS=30` antes del `up`. |
+| El smoke de Recomendaciones falla en el primer mensaje del chat | `H5_EXPECT_CHAT` no coincide con el proveedor del stack: los tres archivos de H5 esperan `disabled`; con `docker-compose.h5-ollama.yml`, `model`. Con `H5_CHAT_PROVIDER=disabled` sobre el archivo de Ollama, exportar `H5_EXPECT_CHAT=disabled`. |
+| El smoke falla en el 429 del chat | El smoke y el servicio tienen límites distintos: `H5_CHAT_RATE_LIMIT` (y `H5_CHAT_RATE_WINDOW_SECONDS`) tienen que estar exportadas igual cuando se levantó Recomendaciones y cuando corre el smoke. |
+| `chat warm-up failed: the chat provider is disabled` | El stack no tiene el archivo de Ollama, o se exportó `H5_CHAT_PROVIDER=disabled`: sin modelo de chat no hay nada que calentar. |
 | El script de fallos termina con código 2 | Se negó a correr: falta `H5_DISPOSABLE_UAT=yes`, alguna de las cinco variables o la contraseña de 12 caracteres. |
 | El puerto 8091 está ocupado | Otro stack H5 está arriba: `docker compose -p h5-gateway-uat ... down --remove-orphans`. No detener contenedores de otros proyectos. |
 
 ## Exclusiones explícitas
 
-Sin modelo semántico verificado, sin pagos reales ni cola masiva (Etapa III) y sin corte a producción. Los datos de la demo son sintéticos y sirven para validar el recorrido (seed, Gateway, señales, ranking y cachés), no la calidad real de las recomendaciones.
+Sin modelo semántico verificado, sin pagos reales ni cola masiva (Etapa III) y sin corte a producción. Los datos de la demo son sintéticos y sirven para validar el recorrido (seed, Gateway, señales, ranking y cachés), no la calidad real de las recomendaciones. El chat con modelo es opcional, se verificó solo en GPU y con datos sintéticos, y ningún proveedor pago se probó.

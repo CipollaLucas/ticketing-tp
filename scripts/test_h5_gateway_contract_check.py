@@ -173,5 +173,146 @@ class GatewayContractCheckTests(unittest.TestCase):
             contract.check(text)
 
 
+# The chat location (stage-ii-event-chat design D12), as the configuration writes it.
+CHAT_BLOCK = (
+    "    location = /api/v1/me/chat {\n"
+    "        proxy_pass http://h5-recommendations:8004;\n"
+    "        proxy_buffering off;\n"
+    "        proxy_read_timeout 35s;\n"
+    "        client_max_body_size 16k;\n"
+    "    }\n"
+)
+
+
+class ChatLocationTests(unittest.TestCase):
+    """Only the chat location may stream unbuffered and wait longer than the global 5 s."""
+
+    def assert_fails(self, text: str, fragment: str) -> None:
+        with self.assertRaises(AssertionError) as raised:
+            contract.check(text)
+        self.assertIn(fragment, str(raised.exception))
+
+    def test_the_chat_location_is_declared_as_designed(self):
+        self.assertIn(CHAT_BLOCK, GOOD)
+        _, locations = contract._parse(GOOD)
+        self.assertEqual(
+            locations[contract.CHAT_LOCATION],
+            [
+                "proxy_pass http://h5-recommendations:8004",
+                "proxy_buffering off",
+                "proxy_read_timeout 35s",
+                "client_max_body_size 16k",
+            ],
+        )
+
+    def test_the_chat_route_is_owned_by_recommendations(self):
+        self.assertEqual(
+            contract.EXACT_ROUTE_OWNERS["= /api/v1/me/chat"], "http://h5-recommendations:8004"
+        )
+        text = mutate(
+            "location = /api/v1/me/chat {\n        proxy_pass http://h5-recommendations:8004;",
+            "location = /api/v1/me/chat {\n        proxy_pass http://h4-ticketing:8003;",
+        )
+        self.assert_fails(text, "/api/v1/me/chat")
+
+    def test_a_missing_chat_location_fails(self):
+        self.assert_fails(mutate(CHAT_BLOCK, ""), "/api/v1/me/chat")
+
+    def test_the_chat_location_must_not_buffer(self):
+        self.assert_fails(mutate("        proxy_buffering off;\n", ""), "proxy_buffering off")
+
+    def test_the_chat_location_must_not_turn_buffering_back_on(self):
+        text = mutate("        proxy_buffering off;\n", "        proxy_buffering on;\n")
+        self.assert_fails(text, "proxy_buffering off")
+
+    def test_the_chat_location_must_wait_at_least_35_seconds(self):
+        self.assert_fails(mutate("proxy_read_timeout 35s;", "proxy_read_timeout 30s;"), "35")
+
+    def test_the_chat_location_without_its_own_read_timeout_fails(self):
+        # It would inherit the global 5 s and cut a reply the service still considers on time.
+        self.assert_fails(mutate("        proxy_read_timeout 35s;\n", ""), "proxy_read_timeout")
+
+    def test_longer_chat_read_timeouts_in_any_unit_pass(self):
+        for value in ("35", "36s", "1m", "1m30s", "35000ms", "1h"):
+            with self.subTest(value=value):
+                contract.check(mutate("proxy_read_timeout 35s;", f"proxy_read_timeout {value};"))
+
+    def test_shorter_chat_read_timeouts_in_any_unit_fail(self):
+        for value in ("34", "34s", "34999ms", "0s"):
+            with self.subTest(value=value):
+                text = mutate("proxy_read_timeout 35s;", f"proxy_read_timeout {value};")
+                self.assert_fails(text, "35")
+
+    def test_an_unreadable_chat_read_timeout_fails(self):
+        for value in ("35x", "soon", "s35"):
+            with self.subTest(value=value):
+                text = mutate("proxy_read_timeout 35s;", f"proxy_read_timeout {value};")
+                self.assert_fails(text, "proxy_read_timeout")
+
+    def test_the_chat_location_keeps_its_16k_body_limit(self):
+        self.assert_fails(mutate("        client_max_body_size 16k;\n", ""), "client_max_body_size 16k")
+        text = mutate("client_max_body_size 16k;", "client_max_body_size 10m;")
+        self.assert_fails(text, "client_max_body_size 16k")
+
+    def test_a_cache_directive_in_the_chat_location_fails(self):
+        text = mutate(
+            "        proxy_buffering off;\n",
+            "        proxy_buffering off;\n        proxy_cache public_events;\n",
+        )
+        self.assert_fails(text, "outside the public Events locations")
+
+    def test_the_chat_location_must_forward_authorization(self):
+        text = mutate(
+            "        client_max_body_size 16k;\n",
+            "        client_max_body_size 16k;\n        proxy_set_header Authorization \"\";\n",
+        )
+        self.assert_fails(text, "Authorization")
+
+    def test_buffering_off_in_another_location_fails(self):
+        text = mutate(
+            "location = /api/v1/me/recommendations { proxy_pass http://h5-recommendations:8004; }",
+            "location = /api/v1/me/recommendations { proxy_pass http://h5-recommendations:8004;"
+            " proxy_buffering off; }",
+        )
+        self.assert_fails(text, "proxy_buffering off")
+
+    def test_buffering_off_in_capitals_in_another_location_fails(self):
+        text = mutate(
+            "location = /api/v1/me/preferences { proxy_pass http://h5-recommendations:8004; }",
+            "location = /api/v1/me/preferences { proxy_pass http://h5-recommendations:8004;"
+            " proxy_buffering OFF; }",
+        )
+        self.assert_fails(text, "proxy_buffering off")
+
+    def test_a_chat_read_timeout_without_a_value_fails(self):
+        self.assert_fails(mutate("proxy_read_timeout 35s;", "proxy_read_timeout;"), "proxy_read_timeout")
+
+    def test_buffering_off_at_server_level_fails(self):
+        text = mutate("    server_tokens off;\n", "    server_tokens off;\n    proxy_buffering off;\n")
+        self.assert_fails(text, "proxy_buffering off")
+
+    def test_a_read_timeout_in_another_location_fails(self):
+        text = mutate(
+            "location = /api/v1/me/recommendations { proxy_pass http://h5-recommendations:8004; }",
+            "location = /api/v1/me/recommendations { proxy_pass http://h5-recommendations:8004;"
+            " proxy_read_timeout 60s; }",
+        )
+        self.assert_fails(text, "proxy_read_timeout")
+
+    def test_a_read_timeout_in_a_cached_location_fails(self):
+        text = mutate("proxy_cache_revalidate on;", "proxy_cache_revalidate on;\n        proxy_read_timeout 35s;")
+        self.assert_fails(text, "proxy_read_timeout")
+
+    def test_the_global_read_timeout_stays_5_seconds(self):
+        self.assertIn("    proxy_read_timeout 5s;\n", GOOD)
+        text = mutate("    proxy_read_timeout 5s;\n", "    proxy_read_timeout 35s;\n")
+        self.assert_fails(text, "proxy_read_timeout 5s")
+        self.assert_fails(mutate("    proxy_read_timeout 5s;\n", ""), "proxy_read_timeout 5s")
+
+    def test_a_read_timeout_at_http_level_fails(self):
+        text = mutate("server {\n", "proxy_read_timeout 60s;\nserver {\n")
+        self.assert_fails(text, "proxy_read_timeout")
+
+
 if __name__ == "__main__":
     unittest.main()

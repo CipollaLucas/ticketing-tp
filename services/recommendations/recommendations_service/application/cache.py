@@ -7,6 +7,10 @@
 | `rec:v1:event:{id}`            | public detail of a purchased event       | 600 s |
 | `rec:v1:qemb:{model}:{sha256}` | preference query vector                  | 24 h  |
 | `rec:v1:list:{customer_id}`    | `{fingerprint, body}`                    | 120 s |
+| `rec:v1:chat:rate:{customer_id}:{window}` | chat message count (an integer) | until the window ends |
+
+The chat counter (`stage-ii-event-chat` design D10) is the only chat key: its name holds the
+customer id and the window index, never message text, and it expires with its window.
 
 Preference text and the cache:
 
@@ -51,6 +55,10 @@ def query_embedding_key(model: str, content_sha256: str) -> str:
 
 def list_key(customer_id: str) -> str:
     return f"{KEY_PREFIX}:list:{customer_id}"
+
+
+def chat_rate_key(customer_id: str, window_index: int) -> str:
+    return f"{KEY_PREFIX}:chat:rate:{customer_id}:{window_index}"
 
 
 class RequestCache:

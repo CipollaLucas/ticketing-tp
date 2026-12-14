@@ -42,3 +42,41 @@
 .prefs-status.prefs-ok{color:#416249}
 .prefs-status.prefs-error{color:#a3401f}
 @media(max-width:980px){.recommendations-section{grid-template-columns:minmax(0,1fr)}}
+
+/* Stage II: event chat side panel (stage-ii-event-chat design D16). Fixed, so it takes no cell of the section's grid. */
+.chat{position:fixed;right:24px;bottom:24px;z-index:40;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:12px}
+.chat .btn{margin:0;gap:8px;padding:10px 14px}
+.chat-toggle{box-shadow:0 8px 24px rgba(23,52,43,.25)}
+.chat-panel{width:min(400px,calc(100vw - 48px));max-height:calc(100vh - 120px);display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid #e1e8dd;border-radius:10px;padding:18px;box-shadow:0 16px 40px rgba(23,52,43,.18)}
+.chat-panel[hidden]{display:none}
+.chat-panel h2{font-family:Manrope,system-ui,sans-serif;font-size:20px;letter-spacing:-.04em;margin:0}
+.chat-body{flex:1;min-height:0;overflow-y:auto;padding:3px}
+.chat-intro{font-size:13px;color:#75867d;margin:0 0 10px}
+.chat-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.chat-turn{display:flex;flex-direction:column;gap:6px}
+.chat-pending{margin-top:14px}
+.chat-question{align-self:flex-end;max-width:85%;margin:0;background:#17342b;color:#fff;border-radius:12px 12px 2px 12px;padding:8px 12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-answer{display:flex;flex-direction:column;gap:8px}
+.chat-text{margin:0;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-provisional{color:#5f7568}
+.chat-typing{margin:0;font-size:12px;color:#87958a}
+.chat-degraded{margin:0;background:#fbeee6;border-radius:6px;padding:8px 12px;font-size:12px;color:#7a4a35}
+.chat-cards{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.chat-card{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;background:#f8f8f3;border:1px solid #e4e8df;border-radius:7px;padding:10px 12px;color:#17342b}
+.chat-card strong{font-size:14px;letter-spacing:-.02em}
+.chat-card span,.chat-card time{font-size:12px;color:#75867d}
+.chat-more{align-self:flex-start}
+.chat-error{font-size:12px;color:#a3401f}
+.chat-error p{margin:0 0 8px}
+.chat-notice{margin:0;font-size:12px;color:#a3401f}
+.chat-form{display:flex;flex-direction:column;gap:6px}
+.chat-form label{font-size:12px;font-weight:700;color:#435d4c}
+.chat-form textarea{width:100%;min-height:60px;padding:10px;border:1px solid #d2ddd1;border-radius:5px;color:#214b37;resize:vertical;font:inherit}
+.chat-form textarea:focus-visible{outline:3px solid #ef8564;outline-offset:1px}
+.chat-form .btn{align-self:flex-end}
+.chat-form .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.chat-counter,.chat-hint{font-size:11px;color:#87958a;margin:0}
+.chat-counter.chat-too-long{color:#a3401f}
+.chat-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.chat-expired{margin:0;background:#fff;border:1px solid #e1e8dd;border-radius:8px;padding:12px 16px;font-size:13px;color:#a3401f}
+@media(max-width:600px){.chat{right:12px;bottom:12px}.chat-panel{width:calc(100vw - 24px);max-height:calc(100vh - 96px)}}
