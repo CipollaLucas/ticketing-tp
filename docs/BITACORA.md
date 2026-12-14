@@ -1,5 +1,7 @@
 # Bitácora documental
 
+> **Decisión actual (14/12/2026): GO para el despliegue del TP con datos sintéticos.** Las filas anteriores conservan el NO-GO histórico; ver [decisión](H5-TECHNICAL-ACCEPTANCE-DECISION.md) y [ensayo](evidencias/2026-12-14-legacy-rehearsal-automated.md).
+
 | Fecha | Autor | Change | Evidencia | Estado |
 |---|---|---|---|---|
 | 2026-11-23 | Equipo | project-bootstrap | Estructura y archivos iniciales preparados | Pendiente de ejecución y CI |
