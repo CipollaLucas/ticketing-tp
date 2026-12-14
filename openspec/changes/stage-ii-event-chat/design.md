@@ -507,7 +507,7 @@ Tests are Vitest without a DOM, like `stage-ii-recommendations-cache` tasks 8.1�
 | Reasoning or a preamble inside `content` | the `invalid_output` fallback | extractor `not_an_object` |
 | Provider ignores the JSON schema, or `CHAT_JSON_SCHEMA` is off | the model's answer if it validates, else the `invalid_output` fallback | extractor, known references, final validation |
 | English or link in the stream | the fallback, with none of that text shown | stream guard |
-| Language false positive (none measured on 410 Spanish answers) | the fallback for a good answer | gate threshold (8 words, ≥ 2 English stopwords) |
+| Language false positive (none measured on 410 Spanish answers; a Spanish answer that quotes an English event title in its first 8 words is one, found in review and not measured, since the demo catalog is all Spanish) | the fallback for a good answer | gate threshold (8 words, ≥ 2 English stopwords) |
 | Client closes the tab | nothing | generator closed, upstream closed, slot released |
 | Redis down | normal answers; the limit counts in process | `ChatRateLimiter` fallback |
 | NGINX buffering misconfigured | the whole stream at once (slower UX, still correct) | contract check + `X-Accel-Buffering: no` |
@@ -610,7 +610,7 @@ For an empty page the stream holds one `token` event with the fixed text and the
 - **[Chat text shown, then retracted]** → Possible only when a reply passes the incremental checks and fails at the end: 0 of 113 Spanish v3 streams in U30, 2 cut replies with the old prompt. The panel renders streamed text as provisional until `done`.
 - **[Prompt injection through owner-written descriptions]** → Data-only JSON payload, the reference enum, the stream guard, the final validation, catalog-built cards and no tools (D5, D8, D15).
 - **[A remote chat provider sends text off the platform]** → The default provider is the local Ollama. `openai_compat` with a non-local `CHAT_BASE_URL` is an operator's opt-in that sends only the customer's messages and the page's public event fields; ADR-0017 records it, and `CHAT_API_KEY` is never logged.
-- **[The OpenAI-compatible adapter is not tested against a paid provider]** → It is tested in CI against a fake HTTP server and locally against Ollama's own `/v1`. No paid provider is exercised (there is no key), and the evidence says so.
+- **[The OpenAI-compatible adapter is not tested against a paid provider]** → Its tests, part of the suite CI runs, use a fake HTTP server, and 5.2 ran it locally against Ollama's own `/v1`. No paid provider is exercised (there is no key), and the evidence says so.
 - **[The decision-3 query rule rests on a small synthetic comparison]** → 8 hand-written conversations over 24 synthetic events rank the options but are not a rigorous evaluation. The rule is one branch, so moving to another option is cheap once real conversations exist.
 - **[A shared Redis outage loosens the chat limit]** → The counter falls back to one per process; there is one process in H5.
 - **[A 9.6 GB model for teammates]** → The Ollama overlay is optional; without the model the chat answers with the deterministic fallback.

@@ -12,7 +12,7 @@ The event chat lets a logged-in customer ask for upcoming events in their own wo
 - **React:** a chat side panel for customers in the catalog view, which shows the answer as it streams and the cited events as cards, with "Ver más" for the next page.
 - **Caching:** chat responses are never cached, and the per-customer message counter is the only chat entry in the distributed cache.
 - **Gateway:** the chat route has its own location, which passes the stream through without buffering or caching and with a read timeout above the service's chat timeout.
-- **Decision record:** ADR-0017 (grounded chat) is planned; the design records the decisions until then.
+- **Decision record:** ADR-0017 (grounded chat) records the decisions of the design; it stays Proposed until this change is archived.
 
 ## Capabilities
 
@@ -45,7 +45,7 @@ This change builds on `stage-ii-recommendations-cache` (merged in #117, archive 
 - **APIs:** new `POST /api/v1/me/chat`, answered as JSON or as a server-sent-event stream.
 - **CI:** runs the route with the `disabled` chat provider and tests both chat adapters against fake HTTP servers; it never contacts a model.
 - **Docs:**
-  - `docs/ADR-0017-grounded-chat.md` (planned);
+  - `docs/ADR-0017-grounded-chat.md`;
   - a chat section in `docs/ETAPA-II-DEMO-GUIA.md`, a row in `docs/ENTREGA-ETAPA-II.md`, and `docs/BITACORA.md`;
   - evidence under `docs/evidencias/2026-12-13-stage-ii-event-chat/`.
 
