@@ -43,3 +43,34 @@ Build a synthetic Legacy fixture and three fresh independent target DBs. Exercis
 ## Completion decision
 
 Record per-service/gateway SHA, exact CI run links, backups/checksums, reconciliation results, residual risks, approved scope and signatories. Missing approval means NO-GO. Even if the H5 architecture change is archived after review, production migration and payment/cutover remain separately gated.
+
+## Issue #66 rehearsal record
+
+The original November inventory is historical. Identity contract parity (#67),
+Events and inventory (#69–76, #85, #87), purchase and reads (#79, #80, #86,
+#89), Gateway HTTP and browser UAT (#90, #94, #95) are integrated. The
+[H5 acceptance decision](H5-TECHNICAL-ACCEPTANCE-DECISION.md) records what
+was accepted. Production migration, restore reconciliation and post-write
+rollback remain tracked in [#66](https://github.com/CipollaLucas/ticketing-tp/issues/66).
+
+Use one disposable Legacy source and three new disposable target databases.
+Record release SHA, schema revisions, snapshot identifier, checkpoint and
+writer identity at every transition. Use synthetic records for a customer,
+owner and administrator, including a revoked session, a numbered seat and a
+general-admission purchase. Keep backup contents, passwords and tokens out of
+the evidence bundle.
+
+| Rehearsal step | Evidence required to proceed |
+| --- | --- |
+| Freeze Legacy and restore a copy | Show that attempted writes fail during the freeze. Record source backup checksum, restore log and a successful application read from the restored copy. |
+| Backfill Identity, Events and Ticketing | Compare stable IDs, role and session revocation policy, event owner and publication state, gate state, seat assignment, capacity, order totals and ticket ownership. Report missing, extra and differing records separately. |
+| Interrupt and resume the backfill | Save the last durable checkpoint, rerun the interrupted batch twice and compare the same business fields. Any duplicated key, missing relationship or stock delta blocks the rehearsal. |
+| Abort before the first target write | Demonstrate that the target rejected writes, restore the original routing in the disposable environment and verify the source still serves the baseline. |
+| Abort after a target purchase | Capture the order, tickets, idempotency key and resulting stock. Freeze both writers. Reconcile the delta into the isolated Legacy copy and demonstrate that retrying the purchase returns the original order, the seat remains unavailable and the customer can retrieve the tickets. |
+| Decide | Attach anonymized discrepancies, HTTP observations, counts, checksums and named reviewers. Missing evidence or a mismatch leaves the decision at NO-GO. Only a separately approved rollout can authorize live traffic. |
+
+The [three-database restore verifier](../scripts/verify_h5_three_db_restore.py)
+and [abort guard rehearsal](H5-ABORT-DECISION-REHEARSAL.md) supply partial
+evidence. Neither performs the Legacy backfill or replays target writes into
+a restored Legacy database. The operator records those results after the
+migration tooling and reconciliation procedure have been implemented.
