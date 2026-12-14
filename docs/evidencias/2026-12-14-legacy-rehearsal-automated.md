@@ -7,7 +7,7 @@ Resultado real de la última ejecución, exit 0:
 ```text
 PASS synthetic fixture
 PASS source-api writer unreachable
-PASS source frozen, snapshot 0d330d986496225aad0a6046acfe5ff133c2f038058b408ee3e97c943807d7fc restored
+PASS source frozen, snapshot 416f117929c4b561b6847eae9ac45ba42e3a87ea10afdfaa46c00b7a73fdeec0 restored
 PASS first target committed; migration process exits before remaining targets
 PASS interrupted migration resumed, repeated; sessions invalidated
 PASS HTTP numbered and general purchase and idempotent replay
@@ -23,7 +23,7 @@ El origen contiene tres roles, una sesión, evento publicado, zona general, zona
 
 Después inicia los tres servicios, crea por HTTP una compra con entrada general y asiento numerado, y verifica su replay. Detiene Ticketing, comprueba que dejó de aceptar conexiones y prueba que una diferencia deliberada de stock se rechaza sin escribir en la copia restaurada. Reconciliando sobre esa copia conserva la orden, tickets, asiento y stock; comparar nuevamente todas las columnas compartidas de las tablas comerciales no detecta diferencias. Legacy reiniciado sobre la copia restaurada responde al mismo pedido como replay, devuelve los tickets al cliente y rechaza vender otra vez el asiento.
 
-Además: cuatro tests unitarios pasaron, `ruff check .` pasó y `bash -n scripts/legacy_rehearsal/run.sh` pasó. Una ejecución anterior falló en macOS por expansión de un array vacío en bash; se corrigió y las ejecuciones posteriores finalizaron con exit 0.
+Una prueba con Docker simulado devolviendo código 42 confirmó que el script conserva ese código de fallo tras la limpieza. Además: cuatro tests unitarios pasaron, `ruff check .` pasó y `bash -n scripts/legacy_rehearsal/run.sh` pasó. Una ejecución anterior falló en macOS por expansión de un array vacío en bash; se corrigió y las ejecuciones posteriores finalizaron con exit 0.
 
 ## Límites
 
