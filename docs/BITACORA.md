@@ -4,6 +4,7 @@
 
 | Fecha | Autor | Change | Evidencia | Estado |
 |---|---|---|---|---|
+| 2026-12-14 | Coordinación | Conciliación de entrega de Etapa II | README, guía, entrega y archivo OpenSpec; change `etapa-ii-entrega` | PR de cierre documental en revisión; evidencia de validación en el change |
 | 2026-11-23 | Equipo | project-bootstrap | Estructura y archivos iniciales preparados | Pendiente de ejecución y CI |
 
 Registrar decisiones, enlace a PR, resultados de tests, fallos y correcciones por cada change.

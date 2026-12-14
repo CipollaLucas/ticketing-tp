@@ -8,7 +8,7 @@ Commands run from each service with DATABASE_URL and TEST_POSTGRES_URL pointing 
 
 ## Architecture mutants
 
-Applied each hunk from the [reviewer's patch](../../../docs/evidencias/2026-12-04-h5-agent-review/critic-artifacts/architecture-mutants.diff) to its corresponding file. Ran `python -m pytest -q tests/test_architecture.py` from that service before restoring the original source.
+Applied each hunk from the [reviewer's patch](../../../../docs/evidencias/2026-12-04-h5-agent-review/critic-artifacts/architecture-mutants.diff) to its corresponding file. Ran `python -m pytest -q tests/test_architecture.py` from that service before restoring the original source.
 
 | Mutated module | Failure with mutation | After restoring |
 | --- | --- | --- |

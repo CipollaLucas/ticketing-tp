@@ -15,3 +15,7 @@ PostgreSQL 17 ran in a disposable cluster. Each test used a fresh schema via the
 - `mypy app` — no issues in 27 source files.
 - OpenSpec 2.1.1 strict validation of all active changes and specifications — 29 passed.
 - Removing the explicit rollback caused the prior-write test to fail because the session still had an open transaction after denial. Removing the customer row lock caused the purchase-first test to fail because the role updater did not wait on the purchase. Both temporary mutations were reverted before the full suite.
+
+## Delivery verification
+
+[PR #125](https://github.com/CipollaLucas/ticketing-tp/pull/125) was approved by jansaldo and merged. [CI 49241680839](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49241680839) succeeded on final head `7c1ada2`.

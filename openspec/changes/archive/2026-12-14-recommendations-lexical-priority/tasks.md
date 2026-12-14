@@ -6,8 +6,8 @@
 
 ## Delivery
 
-- [ ] Open a pull request and link it to issue #120.
-- [ ] Obtain review and verify required CI before archive.
+- [x] Open a pull request and link it to issue #120: [PR #124](https://github.com/CipollaLucas/ticketing-tp/pull/124).
+- [x] Obtain review and verify required CI before archive: approved by jansaldo; [CI 49241583370](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49241583370) succeeded on final head `461d78a`.
 
 ## Local verification
 

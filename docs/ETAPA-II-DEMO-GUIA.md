@@ -4,7 +4,7 @@ Esta guía levanta desde cero la composición H5 con el servicio de Recomendacio
 
 H5 es un entorno descartable de prueba: las bases viven en memoria y no hay fallback a Legacy. El responsable decidió **GO para el despliegue del TP con datos sintéticos** el 14/12/2026; ver [decisión y límites](H5-TECHNICAL-ACCEPTANCE-DECISION.md). Los datos de la demo son inventados: ningún usuario, organizador, evento ni precio corresponde a una persona o a un hecho real.
 
-Estado de verificación: los comandos de las secciones 1, 3 a 9 y 11 se ejecutaron tal como están escritos (bloque por bloque, en el orden de la guía) con bash, en un stack nuevo, **sin Ollama** (proveedor de embeddings `disabled`). La sección 2 (agregar los secretos a `~/.h5-demo.env`) no se ejecutó: en la verificación se la emuló con variables de entorno generadas solo en memoria del proceso, con los mismos nombres. zsh y macOS no se probaron. La evidencia, con cada comando y su salida real, está en [9.4-guide-run.md](evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md). La sección 10 (modelo semántico con Ollama, opcional) se ejecutó **por separado el 2026-12-13** con el modelo real `embeddinggemma:300m`, montando el volumen `ollama` en solo lectura y usando solo los archivos del repositorio (la imagen de `h5-ollama` es `ollama/ollama:0.32.5` por defecto; la `0.40.5` que se fijaba antes no encontraba el modelo de ese volumen). Se verificó el `reindex` (24 eventos embebidos, y cero en la segunda corrida), el smoke con `H5_EXPECT_SEMANTIC=ok` (50 comprobaciones, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`), el `MISS` y luego `HIT` de la lista, la invalidación al guardar una preferencia y la correlación de un mismo ID en los cinco logs. Los comandos de la sección 10 no se ejecutaron literalmente como están escritos aquí (la corrida usó una consola de larga duración con los mismos archivos y variables); el archivo de GPU solo se probó en el spike, no en la guía completa. Evidencia: [spike-embeddings.md](evidencias/2026-12-12-stage-ii-recommendations-cache/spike-embeddings.md), [7.1-7.2-compose.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md) y [7.4-smoke.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md). La calidad semántica se midió solo con datos sintéticos (24 eventos, 3 perfiles y pocas preferencias): demuestra que el modelo y el servicio funcionan juntos, no la calidad con datos reales.
+Verificación anterior: los comandos de la versión entonces vigente de las secciones 1, 3 a 9 y 11 se ejecutaron (bloque por bloque, en el orden de la guía) con bash, en un stack nuevo, **sin Ollama** (proveedor de embeddings `disabled`). La sección 2 (agregar los secretos a `~/.h5-demo.env`) no se ejecutó en aquella pasada: se la emuló con variables de entorno generadas solo en memoria del proceso, con los mismos nombres. En aquella pasada no se probaron zsh ni macOS. Una verificación posterior en macOS ejecutó el seed y los smoke de H5 y Etapa II; el bloque actualizado de secretos se comprobó por separado en un archivo temporal. [Evidencia](evidencias/2026-12-14-etapa-ii-entrega.md). La evidencia, con cada comando y su salida real, está en [9.4-guide-run.md](evidencias/2026-12-12-stage-ii-recommendations-cache/9.4-guide-run.md). La sección 10 (modelo semántico con Ollama, opcional) se ejecutó **por separado el 2026-12-13** con el modelo real `embeddinggemma:300m`, montando el volumen `ollama` en solo lectura y usando solo los archivos del repositorio (la imagen de `h5-ollama` es `ollama/ollama:0.32.5` por defecto; la `0.40.5` que se fijaba antes no encontraba el modelo de ese volumen). Se verificó el `reindex` (24 eventos embebidos, y cero en la segunda corrida), el smoke con `H5_EXPECT_SEMANTIC=ok` (50 comprobaciones, `H5_RECOMMENDATIONS_HIT_OBSERVED=true`), el `MISS` y luego `HIT` de la lista, la invalidación al guardar una preferencia y la correlación de un mismo ID en los cinco logs. Los comandos de la sección 10 no se ejecutaron literalmente como están escritos aquí (la corrida usó una consola de larga duración con los mismos archivos y variables); el archivo de GPU solo se probó en el spike, no en la guía completa. Evidencia: [spike-embeddings.md](evidencias/2026-12-12-stage-ii-recommendations-cache/spike-embeddings.md), [7.1-7.2-compose.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.1-7.2-compose.md) y [7.4-smoke.md](evidencias/2026-12-12-stage-ii-recommendations-cache/7.4-smoke.md). La calidad semántica se midió solo con datos sintéticos (24 eventos, 3 perfiles y pocas preferencias): demuestra que el modelo y el servicio funcionan juntos, no la calidad con datos reales.
 
 Chat de eventos (change `stage-ii-event-chat`): las salidas esperadas de 9.1 y 9.2 se actualizaron con las líneas que imprimieron el smoke y la correlación en las corridas en vivo de las tareas 3.1 y 4.2 de ese change, que reprodujeron localmente el job de CI con `H5_CHAT_RATE_LIMIT=5`; no hubo una corrida nueva de esta guía, y los comandos de 9.1 y 9.2 con el límite por defecto (20) no se ejecutaron después del chat. La sección 10.1 (chat con el modelo real) quedó verificada por la corrida de la tarea 5.2, en GPU, salvo lo que ella misma marca como no ejecutado. Evidencia: [README de evidencias del chat](evidencias/2026-12-13-stage-ii-event-chat/README.md).
 
@@ -17,26 +17,35 @@ Sin modelo (el caso de esta guía), la señal semántica queda en `disabled` y t
 ## 1. Requisitos
 
 - Docker con Compose v2 (`docker compose version`), `openssl`, `curl` y `python3`.
-- Espacio en disco: el volumen donde viven los datos de Docker de esta máquina (`/home`) suele estar casi lleno; se revisa antes de construir imágenes (comando debajo de la lista). Hacen falta unos 3 GB libres. Si queda menos de unos 8 GB, liberar espacio por otro medio antes de seguir; **no** usar `docker system prune`, `docker builder prune` ni borrar volúmenes.
+- Espacio en disco: consultar el espacio del proyecto con `df -h .` y, en Docker Desktop, revisar también el espacio disponible para su almacenamiento. La construcción requiere aproximadamente 3 GB; no usar `docker system prune`, `docker builder prune` ni borrar volúmenes para preparar la demo.
 - El puerto 8091 (Gateway, solo loopback) libre.
 - Usar **únicamente** el proyecto Compose `h5-gateway-uat`. No tocar contenedores ni volúmenes de otros proyectos (`defensoria-*`, `ticketing-tp-*`, el volumen `ollama`).
 
 ```bash
-df -h /home
+df -h .
 ```
 
 ## 2. Secretos descartables (una sola vez)
 
-Los servicios se autentican entre sí con valores aleatorios que viven en `~/.h5-demo.env` (modo 600, fuera del repositorio). Ese archivo ya tiene `H3_INTERNAL_TOKEN`, `H4_SALES_TOKEN` y `H3_TEST_PASSWORD` de la guía H5. La Etapa II agrega dos variables:
+Los servicios se autentican entre sí con valores aleatorios que viven en `~/.h5-demo.env` (modo 600, fuera del repositorio). El siguiente bloque crea el archivo si falta y agrega las cinco variables necesarias, también en una instalación nueva:
 
 | Variable | Para qué | Tamaño |
 | --- | --- | --- |
+| `H3_INTERNAL_TOKEN` | Autenticación interna de Identity | 32 o más caracteres |
+| `H4_SALES_TOKEN` | Autenticación de comandos de venta | 32 o más caracteres |
+| `H3_TEST_PASSWORD` | Contraseña de usuarios iniciales de prueba | 12 o más caracteres |
 | `H5_SIGNALS_TOKEN` | Secreto compartido entre Ticketing (señales privadas de compras) y Recomendaciones | 32 o más caracteres |
 | `DEMO_SEED_PASSWORD` | Contraseña de todos los usuarios de la demo; la usan la carga de datos, el smoke y el script de fallos | 12 o más caracteres |
 
 Agregar **una línea literal por variable**, una sola vez. El comando calcula el valor en ese momento y escribe el valor, no la expresión `$(...)`: si el archivo guardara la expresión, cada `source` generaría un secreto distinto y los servicios en ejecución dejarían de coincidir. Las condiciones `grep -q` evitan duplicar la línea si se repite el comando:
 
 ```sh
+umask 077
+touch ~/.h5-demo.env
+chmod 600 ~/.h5-demo.env
+grep -q '^export H3_INTERNAL_TOKEN=' ~/.h5-demo.env || echo "export H3_INTERNAL_TOKEN=$(openssl rand -hex 32)" >> ~/.h5-demo.env
+grep -q '^export H4_SALES_TOKEN=' ~/.h5-demo.env || echo "export H4_SALES_TOKEN=$(openssl rand -hex 32)" >> ~/.h5-demo.env
+grep -q '^export H3_TEST_PASSWORD=' ~/.h5-demo.env || echo "export H3_TEST_PASSWORD=$(openssl rand -hex 16)" >> ~/.h5-demo.env
 grep -q '^export H5_SIGNALS_TOKEN=' ~/.h5-demo.env || echo "export H5_SIGNALS_TOKEN=$(openssl rand -hex 32)" >> ~/.h5-demo.env
 grep -q '^export DEMO_SEED_PASSWORD=' ~/.h5-demo.env || echo "export DEMO_SEED_PASSWORD=$(openssl rand -hex 16)" >> ~/.h5-demo.env
 ```
@@ -65,14 +74,14 @@ for v in H3_INTERNAL_TOKEN H4_SALES_TOKEN H5_SIGNALS_TOKEN H3_TEST_PASSWORD DEMO
 done
 ```
 
-Esperado: ninguna en `0`; `H5_SIGNALS_TOKEN` y los otros tokens con 64, `DEMO_SEED_PASSWORD` con 32 y `H3_TEST_PASSWORD` con 24 si se generaron como en la sección 2 y en la guía H5.
+Esperado: ninguna en `0`; `H5_SIGNALS_TOKEN` y los otros tokens con 64, `DEMO_SEED_PASSWORD` con 32 y `H3_TEST_PASSWORD` con al menos 24 caracteres si se generaron como en esta sección o en la guía H5.
 
 ## 4. Levantar H5 desde cero
 
 Es el mismo orden que el job `h5-gateway-stage-i` de CI, con los servicios nuevos. El primer build tarda unos minutos.
 
 ```bash
-df -h /home
+df -h .
 dc build h3-identity h3-events h4-ticketing h5-recommendations h5-recommendations-smoke h5-gateway-smoke
 dc up -d --wait h3-identity-db h3-events-db h4-ticketing-db h5-recommendations-db h5-redis
 for s in h3-identity h3-events h4-ticketing; do
@@ -640,7 +649,7 @@ dc exec -T h5-recommendations python -m recommendations_service.reindex
 H5_EXPECT_SEMANTIC=ok dc run --rm --no-deps h5-recommendations-smoke | tail -n 3
 ```
 
-Hay que usar el **mismo** conjunto `F` en todos los comandos posteriores, `down` incluido (con `--remove-orphans` un `h5-ollama` sobrante se elimina igual). En la verificación se usó CPU (el archivo de GPU solo se probó en el spike, ver más abajo). Antes del `reindex` hay que haber cargado los datos de la sección 5.1; si no, no hay eventos que embeber. La línea `chat_warmup` se agregó con el chat: la corrida de la tarea 5.2 la ejecutó en ese lugar (después del `up` y antes del `reindex`), en GPU; la verificación de esta sección en CPU fue anterior al chat y no la tenía. En CPU, exportar antes del `up` el tiempo límite del chat (10.1).
+Hay que usar el **mismo** conjunto `F` en todos los comandos posteriores, `down` incluido para incluir también `h5-ollama` en la detención. En la verificación se usó CPU (el archivo de GPU solo se probó en el spike, ver más abajo). Antes del `reindex` hay que haber cargado los datos de la sección 5.1; si no, no hay eventos que embeber. La línea `chat_warmup` se agregó con el chat: la corrida de la tarea 5.2 la ejecutó en ese lugar (después del `up` y antes del `reindex`), en GPU; la verificación de esta sección en CPU fue anterior al chat y no la tenía. En CPU, exportar antes del `up` el tiempo límite del chat (10.1).
 
 Si el volumen de modelos no tiene `gemma4:e4b`, el chat se puede dejar sin modelo y conservar los embeddings: exportar `H5_CHAT_PROVIDER=disabled H5_EXPECT_CHAT=disabled` antes del `up` y saltear `chat_warmup` (no se ejecutó; lo dice el comentario del archivo Compose).
 
@@ -743,7 +752,7 @@ Con la clave cargada **no** correr `dc config` sin `-q` (imprime los valores res
 Solo este proyecto, sin `-v` y sin purgar volúmenes. Las bases y Redis viven en memoria, así que al apagar se pierden los datos de la demo (el seed los vuelve a crear). Las imágenes locales se conservan para la próxima vez:
 
 ```bash
-dc down --remove-orphans
+dc down
 dc ps -a --format 'table {{.Service}}\t{{.Status}}'
 ```
 
@@ -753,7 +762,7 @@ dc ps -a --format 'table {{.Service}}\t{{.Status}}'
 | --- | --- |
 | `no space left on device` al construir | `/home` lleno. Liberar espacio fuera de Docker; no usar `prune` ni borrar volúmenes. |
 | `required variable H5_SIGNALS_TOKEN is missing a value` en cualquier comando de Compose | La terminal no cargó los secretos: `source ~/.h5-demo.env`. Compose lo exige en todos los comandos, `down` incluido. |
-| Ticketing responde 503 en las rutas de señales y las recomendaciones salen sin historial | `H5_SIGNALS_TOKEN` tiene menos de 32 caracteres (Compose solo rechaza un valor vacío). Regenerar con `openssl rand -hex 32`, actualizar el archivo y recrear el stack con `dc down --remove-orphans`. |
+| Ticketing responde 503 en las rutas de señales y las recomendaciones salen sin historial | `H5_SIGNALS_TOKEN` tiene menos de 32 caracteres (Compose solo rechaza un valor vacío). Regenerar con `openssl rand -hex 32`, actualizar el archivo y recrear el stack con `dc down`. |
 | `seed` o el smoke terminan con código 2 o con "contraseña" | `DEMO_SEED_PASSWORD` vacía o con menos de 12 caracteres. |
 | `login` devuelve un token vacío (HTTP 401) | Los usuarios no existen: falta el seed (5.1), o el stack se reinició y las bases en memoria se vaciaron. |
 | `h5-ollama` no pasa a `healthy` y el Gateway no arranca | Solo con el archivo opcional de Ollama: ver la sección 10 (montaje `ro`, o quitar el archivo). |
@@ -766,8 +775,8 @@ dc ps -a --format 'table {{.Service}}\t{{.Status}}'
 | El smoke falla en el 429 del chat | El smoke y el servicio tienen límites distintos: `H5_CHAT_RATE_LIMIT` (y `H5_CHAT_RATE_WINDOW_SECONDS`) tienen que estar exportadas igual cuando se levantó Recomendaciones y cuando corre el smoke. |
 | `chat warm-up failed: the chat provider is disabled` | El stack no tiene el archivo de Ollama, o se exportó `H5_CHAT_PROVIDER=disabled`: sin modelo de chat no hay nada que calentar. |
 | El script de fallos termina con código 2 | Se negó a correr: falta `H5_DISPOSABLE_UAT=yes`, alguna de las cinco variables o la contraseña de 12 caracteres. |
-| El puerto 8091 está ocupado | Otro stack H5 está arriba: `docker compose -p h5-gateway-uat ... down --remove-orphans`. No detener contenedores de otros proyectos. |
+| El puerto 8091 está ocupado | Identificar qué proceso usa el puerto; no detener contenedores de otros proyectos. |
 
 ## Exclusiones explícitas
 
-Sin modelo semántico verificado, sin pagos reales ni cola masiva (Etapa III) y sin corte a producción. Los datos de la demo son sintéticos y sirven para validar el recorrido (seed, Gateway, señales, ranking y cachés), no la calidad real de las recomendaciones. El chat con modelo es opcional, se verificó solo en GPU y con datos sintéticos, y ningún proveedor pago se probó.
+Sin pagos reales ni cola masiva (Etapa III). El modelo semántico fue verificado con datos sintéticos, según la sección 10. Los datos de la demo son sintéticos y sirven para validar el recorrido (seed, Gateway, señales, ranking y cachés), no la calidad real de las recomendaciones. El chat con modelo es opcional, se verificó solo en GPU y con datos sintéticos, y ningún proveedor pago se probó.

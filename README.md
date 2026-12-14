@@ -2,16 +2,13 @@
 
 Trabajo práctico grupal de tres integrantes, basado metodológicamente en [ticketin](https://github.com/jwackito/ticketin), con implementación propia en Python/FastAPI, React, PostgreSQL y Docker.
 
-## Estado del proyecto (25/11/2026)
+## Estado de la entrega — Etapa II
 
-**Etapa I funcional y arquitectura H1–H5 implementadas y validadas en entornos aislados de integración.** El responsable del proyecto aceptó el alcance **académico acotado** de H5. **Actualización 2026-12-04:** dos agentes de IA revisaron H5 en los roles técnico y QA ([evidencia](docs/evidencias/2026-12-04-h5-agent-review/README.md)), y el equipo decidió que esas revisiones cuentan como la revisión independiente. Las condiciones que pidieron ([#112](https://github.com/CipollaLucas/ticketing-tp/issues/112)) se cumplieron en [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115). En la segunda revisión, QA acepta H5 y la revisión técnica lo acepta con condiciones ([evidencia](docs/evidencias/2026-12-04-h5-agent-rereview/README.md)). H5 queda archivado en OpenSpec. Para el despliegue del TP con datos sintéticos, el responsable decidió **GO** el 14/12/2026; ver la [decisión y sus límites](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md).
+**Etapa II está implementada y mergeada:** el servicio de Recomendaciones usa el historial y las preferencias del cliente y la solución incorpora caché en navegador, Gateway y Redis. El change principal está archivado; el chat opcional también está integrado. Ver [entrega y evidencia](docs/ENTREGA-ETAPA-II.md).
 
-El repositorio conserva **dos modalidades diferentes**:
+**Para presentar la Etapa II**, seguir la [guía de demo](docs/ETAPA-II-DEMO-GUIA.md): levanta los servicios H5, Recomendaciones y caché, y carga datos sintéticos. El responsable dio GO para el TP con datos sintéticos; ver [decisión y límites](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md).
 
-- **Legacy / demo inicial:** `docker-compose.yml` levanta el backend monolítico FastAPI, React y su PostgreSQL. Las instrucciones de inicio rápido de abajo corresponden a esta modalidad.
-- **H5 / arquitectura independiente:** composición optativa de **Identity, Events, Ticketing y NGINX Gateway**, con tres bases PostgreSQL independientes. Se verifica sin fallback hacia Legacy, con pruebas HTTP, tres roles y React en Chromium. **Es un entorno descartable de UAT, no un cutover ni una instalación productiva.**
-
-No hay pagos reales ni migración productiva de usuarios, órdenes o tickets. Etapas II (recomendación/caché) y III (colas, devoluciones, búsqueda avanzada y pruebas de carga) no forman parte del alcance H5 aceptado.
+El repositorio conserva dos modalidades: **H5** ejecuta los servicios independientes y la Etapa II; **Legacy** ejecuta el backend original de Etapa I y no incluye recomendaciones ni caché de Etapa II. Los pasos de Legacy se conservan más abajo para referencia. No hay pagos reales; colas, devoluciones, búsqueda avanzada y pruebas de carga corresponden a Etapa III.
 
 ## Arquitectura H5
 
@@ -21,6 +18,12 @@ flowchart TB
     GW --> I["Identity :8001"]
     GW --> E["Events :8002"]
     GW --> T["Ticketing :8003"]
+    GW --> R["Recomendaciones :8004"]
+    R --> RDB[("Recomendaciones PostgreSQL + pgvector")]
+    R --> C[("Redis")]
+    R --> I
+    R --> E
+    R --> T
     I --> IDB[("Identity PostgreSQL")]
     E --> EDB[("Events PostgreSQL")]
     T --> TDB[("Ticketing PostgreSQL")]
@@ -34,7 +37,8 @@ flowchart TB
 | **Identity** | Usuarios, roles, login/logout, sesiones e introspección interna |
 | **Events** | Metadatos, borradores, propietario, publicación y despublicación |
 | **Ticketing** | Zonas, asientos, inventario, órdenes, tickets, claves idempotentes y puerta de ventas |
-| **Gateway** | Enrutamiento por ruta pública, rechazo de rutas internas, propagación de headers y bitácora HTTP |
+| **Gateway** | Enrutamiento por ruta pública, caché pública, rechazo de rutas internas, propagación de headers y bitácora HTTP |
+| **Recomendaciones** | Preferencias e historial, ranking híbrido y caché distribuida en Redis |
 
 **Patrones utilizados:** separación por capacidades de negocio y *database per service*; Gateway; puertos y adaptadores/hexagonal en componentes clave (no uniformemente en todos los módulos); *Unit of Work* transaccional en compras; bloqueos PostgreSQL y control de versiones; idempotencia de órdenes y comandos; coordinación recuperable de publicación/despublicación sin transacciones SQL distribuidas; RBAC, *fail-closed* y correlación mediante `X-Request-ID`.
 
@@ -135,12 +139,14 @@ CI en GitHub Actions comprueba backend y frontend Legacy, servicios Identity/Eve
 
 - **Etapa I:** funciones de ticketera, UI React, autenticación, eventos, inventario y compra simulada.
 - **H1–H5:** migración incremental a componentes hexagonales y tres microservicios independientes, con Gateway y aceptación de alcance académico.
-- **Etapa II (cerrada, [PR #117](https://github.com/CipollaLucas/ticketing-tp/pull/117)):** recomendación y caché. Implementada y verificada localmente y con el modelo de embeddings real, con la CI de GitHub en verde y las revisiones de agentes de IA hechas; mergeada el 13/12/2026 y archivada en OpenSpec. El chat de eventos va en un change y un PR aparte (`stage-ii-event-chat`). Ver [entrega de Etapa II](docs/ENTREGA-ETAPA-II.md) y la [guía de demo](docs/ETAPA-II-DEMO-GUIA.md).
+- **Etapa II (cerrada, [PR #117](https://github.com/CipollaLucas/ticketing-tp/pull/117)):** recomendación y caché. Implementada y verificada localmente y con el modelo de embeddings real, con la CI de GitHub en verde y las revisiones de agentes de IA hechas; mergeada el 13/12/2026 y archivada en OpenSpec. El chat de eventos opcional se integró y archivó en el [PR #121](https://github.com/CipollaLucas/ticketing-tp/pull/121). Ver [entrega de Etapa II](docs/ENTREGA-ETAPA-II.md) y la [guía de demo](docs/ETAPA-II-DEMO-GUIA.md).
 - **Etapa III (pendiente):** colas, devoluciones, búsqueda avanzada y *stress tests*.
 
 El change [`h5-gateway-stage-i-cutover`](openspec/changes/archive/2026-12-04-h5-gateway-stage-i-cutover/tasks.md) está **archivado** desde [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), después de la aceptación de las revisiones técnica y QA ([decisión](docs/H5-TECHNICAL-ACCEPTANCE-DECISION.md)). La aceptación original fue académica; la decisión posterior autoriza el despliegue del TP con datos sintéticos.
 
 **Cierre OpenSpec (2026-12-04, [PR #110](https://github.com/CipollaLucas/ticketing-tp/pull/110)):** los otros 22 changes de Etapa I y H1–H4 están conciliados con evidencia y archivados en [`openspec/changes/archive/`](openspec/changes/archive/). Sus specs están en [`openspec/specs/`](openspec/specs/). El paraguas `microservices-hexagonal-migration` y `h5-gateway-stage-i-cutover` se archivaron después, en [PR #115](https://github.com/CipollaLucas/ticketing-tp/pull/115), una vez aceptado H5. La CI valida en modo estricto los changes activos, las specs y las tasks de los changes archivados.
+
+Los changes `recommendations-lexical-priority` (#124), `legacy-purchase-role-lock` (#125), `extract-zone-configuration` (#126) y `legacy-cutover-rehearsal` (#123) están conciliados y archivados con su revisión y CI registradas. `legacy-http-audit-health` (#122) permanece activo: tiene CI verde y revisión comentada, pero no una aprobación registrada. Este change documental se archivará en un PR posterior a su propia aprobación y CI verde.
 
 ## Advertencia operativa
 
