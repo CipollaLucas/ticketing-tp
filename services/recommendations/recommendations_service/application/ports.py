@@ -232,3 +232,10 @@ class CachePort(Protocol):
     def delete(self, key: str) -> None:
         """Remove the key; a missing key is not an error."""
         ...
+
+    def increment(self, key: str, ttl_ms: int) -> int:
+        """Add 1 to the counter at `key` (a missing or expired one starts at 0) and make it expire
+        `ttl_ms` milliseconds from now, atomically; return the new count. The chat's message
+        counter (`stage-ii-event-chat` design D10), which must end with its window to the
+        millisecond."""
+        ...

@@ -3,6 +3,11 @@
 Besides route ownership it enforces the caching policy of ADR-0015 (design D8): the shared
 ``proxy_cache`` may appear ONLY in the two public Events locations, and it must never mix
 authenticated and anonymous responses.
+
+The chat location (``stage-ii-event-chat`` design D12) is the only one that may turn
+``proxy_buffering`` off or change ``proxy_read_timeout``, and its read timeout must be at least
+35 s, above the service's 30 s ceiling for the chat deadline. Every other route keeps the global
+5 s, so a slow upstream elsewhere still fails fast.
 """
 from pathlib import Path
 import re
@@ -45,7 +50,21 @@ EXACT_ROUTE_OWNERS = {
     "= /api/v1/me/tickets": "http://h4-ticketing:8003",
     "= /api/v1/me/recommendations": "http://h5-recommendations:8004",
     "= /api/v1/me/preferences": "http://h5-recommendations:8004",
+    "= /api/v1/me/chat": "http://h5-recommendations:8004",
 }
+
+# The chat location (stage-ii-event-chat design D12): unbuffered, a longer read timeout and a
+# small request body. The global read timeout of every other route stays 5 s.
+CHAT_LOCATION = "= /api/v1/me/chat"
+CHAT_MIN_READ_TIMEOUT_SECONDS = 35
+CHAT_REQUIRED_DIRECTIVES = ("proxy_buffering off", "client_max_body_size 16k")
+GLOBAL_READ_TIMEOUT = "server: proxy_read_timeout 5s"
+
+# NGINX time units (https://nginx.org/en/docs/syntax.html); a bare number is seconds.
+_TIME_UNITS = {
+    "ms": 0.001, "s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800, "M": 2592000, "y": 31536000,
+}
+_TIME_PART = re.compile(r"(\d+)(ms|s|m|h|d|w|M|y)?")
 
 
 def _tokenize(text: str):
@@ -133,6 +152,51 @@ def _name(directive: str) -> str:
     return directive.removeprefix("server: ").split(" ", 1)[0]
 
 
+def _seconds(value: str) -> float:
+    """An NGINX time (``35s``, ``1m30s``, ``35000ms``, ``35``) in seconds; AssertionError otherwise."""
+    parts = list(_TIME_PART.finditer(value))
+    if not value or "".join(part.group(0) for part in parts) != value:
+        raise AssertionError(f"proxy_read_timeout {value!r} is not an NGINX time")
+    return sum(int(part.group(1)) * _TIME_UNITS[part.group(2) or "s"] for part in parts)
+
+
+def _check_chat_location(top: list[str], locations: dict[str, list[str]]) -> None:
+    """Only the chat location streams unbuffered and waits longer than the global 5 s."""
+    for directive in top:
+        name = _name(directive)
+        assert directive.removeprefix("server: ").lower() != "proxy_buffering off", (
+            f"proxy_buffering off at server or http level; only {CHAT_LOCATION} may set it"
+        )
+        if name == "proxy_read_timeout":
+            assert directive == GLOBAL_READ_TIMEOUT, (
+                f"{directive!r}: the global read timeout must stay 'proxy_read_timeout 5s' inside "
+                f"server; only {CHAT_LOCATION} may change it"
+            )
+    assert sum(1 for d in top if d == GLOBAL_READ_TIMEOUT) == 1, (
+        "the server must keep the global 'proxy_read_timeout 5s'"
+    )
+    for header, body in locations.items():
+        if header == CHAT_LOCATION:
+            continue
+        for directive in body:
+            assert directive.lower() != "proxy_buffering off", (
+                f"proxy_buffering off in location {header}; only {CHAT_LOCATION} may set it"
+            )
+            assert _name(directive) != "proxy_read_timeout", (
+                f"proxy_read_timeout in location {header}; only {CHAT_LOCATION} may change it"
+            )
+    assert CHAT_LOCATION in locations, f"missing route location {CHAT_LOCATION}"
+    chat = locations[CHAT_LOCATION]
+    for required in CHAT_REQUIRED_DIRECTIVES:
+        assert required in chat, f"{CHAT_LOCATION} must contain '{required};'"
+    timeouts = [d.partition(" ")[2] for d in chat if _name(d) == "proxy_read_timeout"]
+    assert len(timeouts) == 1, f"{CHAT_LOCATION} must set exactly one proxy_read_timeout"
+    assert _seconds(timeouts[0]) >= CHAT_MIN_READ_TIMEOUT_SECONDS, (
+        f"{CHAT_LOCATION} must wait at least {CHAT_MIN_READ_TIMEOUT_SECONDS}s "
+        f"(proxy_read_timeout {timeouts[0]})"
+    )
+
+
 def check(contents: str) -> None:
     """Raise AssertionError when the Gateway configuration breaks the contract."""
     assert "http://backend:" not in contents and "http://legacy" not in contents
@@ -207,6 +271,9 @@ def check(contents: str) -> None:
     assert "server: proxy_set_header Authorization $http_authorization" in top, (
         "the server must forward Authorization to every upstream"
     )
+
+    # Stage II chat: the only unbuffered location, and the only one with a longer read timeout.
+    _check_chat_location(top, locations)
 
     # Browsers never reach service-to-service endpoints; unknown API routes stay fail-closed.
     internal = locations.get("^~ /api/v1/internal/", [])

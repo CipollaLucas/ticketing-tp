@@ -1,7 +1,9 @@
-# Optional, local-only overlay (design D11): a CPU Ollama that Recommendations uses for embeddings.
-# Add it AFTER the three H5 files; it is never part of CI. The model volume is external, so
-# Compose never creates or removes it (`down -v` included).
-#   teammates:   docker volume create h5-ollama-models, then pull embeddinggemma:300m into it
+# Optional, local-only overlay (design D11): a CPU Ollama that Recommendations uses for embeddings
+# and for the chat (stage-ii-event-chat design D13). Add it AFTER the three H5 files; it is never
+# part of CI. The model volume is external, so Compose never creates or removes it (`down -v`
+# included).
+#   teammates:   docker volume create h5-ollama-models, then pull embeddinggemma:300m and
+#                gemma4:e4b into it
 #   this machine: H5_OLLAMA_VOLUME=ollama H5_OLLAMA_MOUNT_MODE=ro reuses downloaded models
 #                 read-only, without writing to the other project's volume.
 # Image: ollama/ollama:0.32.5 is the version verified against this machine's shared `ollama` volume.
@@ -29,9 +31,28 @@ services:
       EMBEDDING_PROVIDER: openai-compatible
       EMBEDDING_BASE_URL: http://h5-ollama:11434/v1
       EMBEDDING_MODEL: embeddinggemma:300m
+      # Chat provider (stage-ii-event-chat design D13): Ollama's native API by default. The run
+      # through Ollama's own OpenAI-compatible endpoint sets H5_CHAT_PROVIDER=openai_compat and
+      # H5_CHAT_BASE_URL=http://h5-ollama:11434/v1 without editing this file. H5_CHAT_API_KEY is a
+      # secret for a remote provider only: `docker compose config` prints resolved values, so never
+      # run it for evidence with the key set.
+      CHAT_PROVIDER: ${H5_CHAT_PROVIDER:-ollama}
+      CHAT_BASE_URL: ${H5_CHAT_BASE_URL:-http://h5-ollama:11434}
+      CHAT_MODEL: gemma4:e4b
+      CHAT_API_KEY: ${H5_CHAT_API_KEY:-}
+      # Whole-turn chat time limit (design D11, D13): 10 s on a GPU. On a CPU-only machine export
+      # H5_CHAT_TIMEOUT_SECONDS=30 before `up`. The service refuses values above 30, so it always
+      # decides before the Gateway's 35 s read timeout of the chat location.
+      CHAT_TIMEOUT_SECONDS: ${H5_CHAT_TIMEOUT_SECONDS:-10}
     depends_on:
       h5-ollama:
         condition: service_healthy
+
+  # The Recommendations smoke on this stack talks to the chat model: it expects a model answer or a
+  # model fallback, not the disabled one. With H5_CHAT_PROVIDER=disabled, export H5_EXPECT_CHAT=disabled.
+  h5-recommendations-smoke:
+    environment:
+      H5_EXPECT_CHAT: ${H5_EXPECT_CHAT:-model}
 
 volumes:
   h5-ollama-models:

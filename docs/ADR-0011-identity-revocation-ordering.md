@@ -1,8 +1,8 @@
 # ADR-0011 — Ordering role revocation against Ticketing purchases
 
-Status: Proposed, decision pending. Stage I; no cutover authorized.
+Status: Resolved for the implemented purchase paths by [ADR-0014](ADR-0014-purchase-authorization-paths.md). Stage I cutover approval remains separate.
 
-**Status update (2026-12-04, stage-i-openspec-closure):** the race contract tests were merged in [#47](https://github.com/CipollaLucas/ticketing-tp/pull/47) on 2026-11-24 (7/7 green). No choice among options A/B/C was recorded, so the decision stays pending before any cutover. H5 used Identity-authorized writes only in disposable UAT.
+**Historical status (2026-12-04, stage-i-openspec-closure):** the race contract tests were merged in [#47](https://github.com/CipollaLucas/ticketing-tp/pull/47) on 2026-11-24 (7/7 green). No choice among options A/B/C was recorded, and the decision was pending at that time. H5 used Identity-authorized writes only in disposable UAT.
 
 ## Problem
 Legacy Ticketing holds a PostgreSQL lock on its local User row while authorizing and committing purchases. Identity owns roles and sessions in a separate PostgreSQL database. Remote HTTP introspection is a separate transaction: even two successful checks cannot establish permission validity at Ticketing commit time.
@@ -24,7 +24,7 @@ Immediate revocation linearizable with purchase commit is NOT provided by remote
 
 **C. Single transactional authority for business writes.** Keep purchase authorization and purchase locks under one authority pending cross-service coordination; physical separation proceeds elsewhere.
 
-## Decision gate
+## Original decision gate
 Do not turn on Identity authorization for write endpoints until A/B/C is selected and demonstrated against real PostgreSQL concurrent role changes, session revocation, idempotent replay, rollback and failure recovery. Keep Legacy write auth unchanged.
 
 The accompanying race contract tests demonstrate the post-check vulnerability. They do not fix it or certify cutover readiness.

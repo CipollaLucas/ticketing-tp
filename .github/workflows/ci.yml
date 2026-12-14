@@ -418,6 +418,9 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       H5_PROJECT: h5-gateway-ci
+      # The chat limit of h5-recommendations and of its smoke (docker-compose.h5-gateway-preview.yml),
+      # lowered from the spec's 20 so the smoke reaches the 429 with six messages (task 2.8).
+      H5_CHAT_RATE_LIMIT: "5"
     steps:
       - uses: actions/checkout@v4
       - name: Generate disposable H5 credentials

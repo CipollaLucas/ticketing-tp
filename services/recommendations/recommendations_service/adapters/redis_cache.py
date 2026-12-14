@@ -1,7 +1,7 @@
 """`redis_cache` (design D9): the cache port over Redis, with a 200 ms timeout.
 
-A thin get / set-with-TTL / delete. The keys and TTLs are the use cases' (`application.cache`);
-this module adds none. Any client failure (refused connection, timeout, protocol or memory
+A thin get / set-with-TTL / delete, and the chat's counter (`increment`: INCR and PEXPIRE in one
+MULTI). The keys and TTLs are the use cases' (`application.cache`); this module adds none. Any client failure (refused connection, timeout, protocol or memory
 error) becomes `CacheUnavailable` with a fixed message: the driver error is not chained,
 because it could quote a key or a value, and nothing here logs. The Redis URL may hold a
 password, so it is never logged or put in an error either.
@@ -61,6 +61,23 @@ class RedisCache:
             self._client.delete(key)
         except Exception:  # noqa: BLE001
             raise CacheUnavailable from None
+
+    def increment(self, key: str, ttl_ms: int) -> int:
+        """INCR and PEXPIRE in one MULTI/EXEC, so the counter never exists without its expiry.
+        `PEXPIRE 0` would delete it at once, so the expiry is at least 1 ms."""
+        try:
+            with self._client.pipeline(transaction=True) as pipe:
+                pipe.incr(key)
+                pipe.pexpire(key, max(1, ttl_ms))
+                reply = pipe.execute()
+            count = reply[0]
+            if isinstance(count, bytes | str):
+                count = int(count)
+            if not isinstance(count, int) or isinstance(count, bool):
+                raise TypeError("not a count")
+        except Exception:  # noqa: BLE001 - the port promises CacheUnavailable and nothing else
+            raise CacheUnavailable from None
+        return count
 
     def ping(self) -> bool:
         """True when Redis answers (`/ready`, informational). Never raises; the error is dropped."""
