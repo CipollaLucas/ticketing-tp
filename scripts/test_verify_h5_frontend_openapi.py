@@ -16,6 +16,16 @@ export async function savePreferences(token, text) {
 }
 """
 
+CHAT_SOURCE = """
+export async function probeChat(token, signal) {
+  const response = await fetch(apiUrl('/me/chat'), { method: 'POST', body: '{}', signal });
+}
+export function streamHelper() { return 1; }
+export async function streamChat(token, request, options) {
+  const response = await fetch(apiUrl('/me/chat'), { method: 'POST', body: JSON.stringify(request) });
+}
+"""
+
 
 def live_schemas(**overrides):
     docs = {
@@ -25,6 +35,7 @@ def live_schemas(**overrides):
         "h5-recommendations": {"paths": {
             "/api/v1/me/recommendations": {"get": {}},
             "/api/v1/me/preferences": {"get": {}, "put": {}},
+            "/api/v1/me/chat": {"post": {}},
         }},
     }
     docs.update(overrides)
@@ -84,6 +95,38 @@ class RecommendationsContractsTests(unittest.TestCase):
                 contracts.RECOMMENDATIONS_CONTRACTS, live_schemas())
 
 
+class ChatContractsTests(unittest.TestCase):
+    def test_both_chat_functions_post_to_the_chat_route_of_h5_recommendations(self):
+        self.assertEqual(
+            {(f, m, p, o) for f, m, p, o, _ in contracts.CHAT_CONTRACTS},
+            {("probeChat", "POST", "/api/v1/me/chat", "h5-recommendations"),
+             ("streamChat", "POST", "/api/v1/me/chat", "h5-recommendations")},
+        )
+
+    def test_the_real_chat_source_matches_the_declared_operation(self):
+        source = contracts.CHAT_SOURCE.read_text(encoding="utf-8")
+        self.assertEqual(contracts.check_contracts(source, contracts.CHAT_CONTRACTS, live_schemas()), 2)
+
+    def test_matching_schema_passes(self):
+        self.assertEqual(contracts.check_contracts(CHAT_SOURCE, contracts.CHAT_CONTRACTS, live_schemas()), 2)
+
+    def test_a_chat_route_missing_from_the_live_schema_fails(self):
+        docs = live_schemas()
+        del docs["h5-recommendations"]["paths"]["/api/v1/me/chat"]
+        with self.assertRaisesRegex(AssertionError, "OpenAPI method missing in h5-recommendations: POST /api/v1/me/chat"):
+            contracts.check_contracts(CHAT_SOURCE, contracts.CHAT_CONTRACTS, docs)
+
+    def test_a_second_owner_of_the_chat_route_fails(self):
+        docs = live_schemas(**{"h3-events": {"paths": {"/api/v1/me/chat": {"post": {}}}}})
+        with self.assertRaisesRegex(AssertionError, "Ambiguous owner: POST /api/v1/me/chat"):
+            contracts.check_contracts(CHAT_SOURCE, contracts.CHAT_CONTRACTS, docs)
+
+    def test_a_changed_chat_path_fails(self):
+        changed = CHAT_SOURCE.replace("apiUrl('/me/chat'), { method: 'POST', body: JSON", "apiUrl('/me/talk'), { method: 'POST', body: JSON")
+        with self.assertRaisesRegex(AssertionError, "React path changed: streamChat"):
+            contracts.check_contracts(changed, contracts.CHAT_CONTRACTS, live_schemas())
+
+
 class GatewayTests(unittest.TestCase):
     def test_the_real_gateway_config_passes(self):
         text = (REPO / "gateway" / "three-service-preview.conf").read_text(encoding="utf-8")
@@ -92,6 +135,13 @@ class GatewayTests(unittest.TestCase):
     def test_losing_the_recommendations_route_fails(self):
         text = (REPO / "gateway" / "three-service-preview.conf").read_text(encoding="utf-8")
         broken = text.replace("location = /api/v1/me/preferences", "location = /api/v1/me/other")
+        with self.assertRaisesRegex(AssertionError, "Gateway ownership rule missing"):
+            contracts.check_gateway(broken)
+
+    def test_losing_the_chat_route_fails(self):
+        text = (REPO / "gateway" / "three-service-preview.conf").read_text(encoding="utf-8")
+        broken = text.replace("location = /api/v1/me/chat", "location = /api/v1/me/talk")
+        self.assertNotEqual(broken, text)
         with self.assertRaisesRegex(AssertionError, "Gateway ownership rule missing"):
             contracts.check_gateway(broken)
 
