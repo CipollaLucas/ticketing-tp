@@ -157,18 +157,21 @@ def mmr_select(
     limit: int,
     lam: float = MMR_LAMBDA,
     tie_break: Callable[[str], tuple[datetime, str]] | None = None,
+    preferred_ids: Collection[str] = (),
 ) -> list[str]:
     """MMR over the first 30 ids: `lam * relevance - (1 - lam) * max similarity to the picked`.
 
     The value is rounded to 9 decimals before comparing. Ties go to the smallest `tie_break`
-    key (earlier start, then id) or, without one, to the input order.
+    key (earlier start, then id) or, without one, to the input order. Preferred ids are
+    selected first, and all picks contribute to the diversity penalty.
     """
     remaining = list(ordered_ids[:MMR_POOL])
     picked: list[str] = []
     while remaining and len(picked) < limit:
-        best_id = remaining[0]
+        choices = [i for i in remaining if i in preferred_ids] or remaining
+        best_id = choices[0]
         best_value: float | None = None
-        for candidate in remaining:
+        for candidate in choices:
             redundancy = max((similarity(candidate, p) for p in picked), default=0.0)
             value = round(lam * relevance[candidate] - (1 - lam) * redundancy, SCORE_DECIMALS)
             wins = best_value is None or value > best_value
@@ -240,7 +243,12 @@ def recommend(
     ordered = order_by_score(candidates, {e.id: fused.get(e.id, 0.0) for e in candidates})
 
     if strategy == HYBRID:
-        # RRF decides who enters the pool; the final order is MMR over the signal magnitudes.
+        # Without dense scores, explicit text matches take precedence over history and sales.
+        text_matches: set[str] = set()
+        if preference_vector and not dense_ranks:
+            terms = set(preference_vector)
+            text_matches = {i for i in ordered if not terms.isdisjoint(vectors[i])}
+            ordered.sort(key=lambda i: i not in text_matches)  # stable within each RRF group
         # Events with no signal at all never take a slot from one that has a signal.
         pool = ordered[:MMR_POOL]
         with_signal = [i for i in pool if fused.get(i, 0.0) > 0]
@@ -265,6 +273,7 @@ def recommend(
             similarity,
             limit,
             tie_break=lambda i: (by_id[i].start_at, i),
+            preferred_ids=text_matches,
         )
         chosen += without_signal[: limit - len(chosen)]
     else:
