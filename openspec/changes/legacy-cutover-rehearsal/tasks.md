@@ -10,3 +10,5 @@
 The [runbook](../../../docs/H5-CUTOVER-ABORT-ROLLBACK-RUNBOOK.md) records the rehearsal matrix. Local verification: all six existing abort guard unit tests passed. The four-database migration and post-write recovery remain pending.
 
 On 2026-12-14 a new preflight was run against this change after incorporating main: six abort-guard tests and seven Identity backfill tests passed. The latter use SQLite fixtures, not the four PostgreSQL databases. See [the preflight record](../../../docs/evidencias/2026-12-14-legacy-rehearsal-preflight.md). Neither result completes task 1.3 or authorizes 1.4.
+
+A [four-database prototype](../../../docs/evidencias/2026-12-14-legacy-four-db-prototype.md) copied and reconciled synthetic records and exercised one HTTP purchase and replay, but did not demonstrate the complete rehearsal or production readiness. Task 1.3 remains open.
