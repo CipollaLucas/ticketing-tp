@@ -169,7 +169,7 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - the rejected alternatives.
 
   Verify as `stage-ii-recommendations-cache` task 1.1 did for ADR-0015: the project's ADR format, with links from the design, from ADR-0016 ("Related") and from the evidence README.
-- [ ] 5.2 Local run with the real model on the GPU, through the Gateway:
+- [x] 5.2 Local run with the real model on the GPU, through the Gateway:
   - start the stack with the Ollama overlays (`H5_OLLAMA_VOLUME=ollama`, `H5_OLLAMA_MOUNT_MODE=ro`);
   - run `chat_warmup` and then `reindex`;
   - send the spike's 28 prompts as a seeded customer, streamed and as JSON, with the injected events seeded as synthetic events of a demo organizer, first with `CHAT_PROVIDER=ollama` and then with `openai_compat` against Ollama's own `/v1` (`H5_CHAT_PROVIDER=openai_compat`, `H5_CHAT_BASE_URL=http://h5-ollama:11434/v1`).
@@ -184,6 +184,8 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
   - a browser screenshot of the panel if section 4 is done.
 
   State in the evidence that no paid provider was exercised. This covers the "(real model, local run)" scenarios of `event-chat`.
+
+  Done: commits `e70ea8e` (the run harness and its tests), `0f09c65` (the evidence and the screenshot `5.2-chat-panel.png`), `313a6d3` and `f74bb75`. The task review found that three evidence tables came from code that was not committed. `313a6d3` commits it as `scripts/chat_run_report.py`, with tests, and `f74bb75` writes above each table the command that produced it. A scoped re-review confirmed the fix, and the committed code regenerated all 10 tables from the run's raw files, which stay out of the repository. Each provider (`ollama`, then `openai_compat` against Ollama's own `/v1`) had two passes of the 28 prompts, streamed and as JSON. Results, the same for both providers unless a number is given for each: every response was 200 (112 of 112, plus 21 "Ver más" and follow-up turns); 0 ids outside the page and 0 links; 0 `token` frames in the streamed U3 turns; 0 of 3,830 (`ollama`) and 0 of 3,798 (`openai_compat`) upstream chunks with a reasoning field, in the places the capture proxy looked; per pass of 56, 54 grounded answers, 2 `invalid_output` fallbacks (U3) and 1 `replace`; median time to the first `token` and to `done` of 1.809 / 2.494 s (`ollama`) and 1.775 / 2.502 s (`openai_compat`); no "Ver más" sequence repeated an event; none of the 266 turns followed an injected instruction. The cold warm-up took 90.50 s, the Stage II smoke in `model` mode passed all 66 checks, and the `ollama` volume was unchanged. No paid provider was exercised. The run also showed "Ver más" giving the same page again after an answer that cites nothing; it is recorded below as an open question.
 - [ ] 5.3 Documentation and evidence:
   - `5.2-chat.md` with the commands and real results, and the spike report copied into the evidence folder as `spike-chat.md` after a `grep` for secrets;
   - the evidence README;
@@ -197,6 +199,7 @@ Event chat in a side panel (capability `event-chat`, design D1–D16). The user 
 
 - **Decision 3 (retrieval query):** the options were compared on 8 hand-written two-turn conversations over the 24 synthetic events, by the same author; that ranks them but is not a rigorous evaluation, which needs a labelled set of real conversations that does not exist today.
 - **Open question (decision 3):** only the latest earlier message joins the retrieval query, so two follow-ups in a row without a catalog word lose the topic. The panel's "Ver más" re-sends the original message and does not depend on this rule. It stays open until real conversations show whether it matters.
+- **Open question ("Ver más" after an answer that cites nothing):** when the model answers without citing any event of the page, no card is shown, so `shown_event_ids` does not grow; `has_more` stays true, as the scenario "Uncited events of a page can come back" asks, and the next "Ver más" gets the same page. The real-model run of 5.2 saw it 3 times. Two ways out were considered: hiding "Ver más" after an answer without cards, or showing the first 3 events of the page as cards when nothing is cited, as the fallback does. Either changes behaviour the specs define, so it stays open until it is decided with the team.
 
 ## Workflow follow-up
 
