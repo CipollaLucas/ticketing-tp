@@ -40,6 +40,10 @@ services:
       CHAT_BASE_URL: ${H5_CHAT_BASE_URL:-http://h5-ollama:11434}
       CHAT_MODEL: gemma4:e4b
       CHAT_API_KEY: ${H5_CHAT_API_KEY:-}
+      # Whole-turn chat time limit (design D11, D13): 10 s on a GPU. On a CPU-only machine export
+      # H5_CHAT_TIMEOUT_SECONDS=30 before `up`. The service refuses values above 30, so it always
+      # decides before the Gateway's 35 s read timeout of the chat location.
+      CHAT_TIMEOUT_SECONDS: ${H5_CHAT_TIMEOUT_SECONDS:-10}
     depends_on:
       h5-ollama:
         condition: service_healthy

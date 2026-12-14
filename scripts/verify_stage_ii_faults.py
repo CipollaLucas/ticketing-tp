@@ -27,6 +27,14 @@ was started with, plus DEMO_SEED_PASSWORD):
 `h5-gateway-ci` (the CI job); any other value is refused.
 
 `--seed` first runs the in-container smoke (`h5-recommendations-smoke`), which seeds the demo data.
+
+It targets the stack without a model: the three H5 files only, with `EMBEDDING_PROVIDER=disabled`
+and the chat provider `disabled`. Check 3 asserts the disabled embedding provider, so its checks fail
+on a stack started with `docker-compose.h5-ollama.yml`. The seeding smoke of `--seed` is also run with
+the three H5 files only, so it takes `H5_EXPECT_CHAT=disabled` from the preview overlay unless the
+shell exports a value: on a stack whose chat runs a model (the Ollama overlay), export
+`H5_EXPECT_CHAT=model` first, or the smoke's first chat check expects the disabled fallback. The
+script was not run on an Ollama stack.
 """
 
 import json
