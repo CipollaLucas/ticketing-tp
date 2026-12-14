@@ -18,4 +18,4 @@ Tracks #66.
 
 ## Rollback
 
-Revert the reviewed change on a branch. No data or routing changes are introduced by the rehearsal specification.
+Revert the reviewed change on a branch. The rehearsal changes only its own disposable databases and does not change live routing.
