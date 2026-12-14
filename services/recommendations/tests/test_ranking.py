@@ -714,3 +714,46 @@ def test_equal_mmr_values_with_a_different_fused_order_are_decided_by_the_start(
     scores = {item.event.id: item.score for item in result.items}
     assert scores["b"] > scores["a"]  # the fused order is b before a
     assert ids(result)[:2] == ["c", "a" if a_day < b_day else "b"]
+
+
+@pytest.mark.parametrize("history", [False, True])
+def test_text_matches_outrank_unrelated_bestsellers_without_dense_scores(history):
+    past = ev("past", name="Fútbol", days=-1)
+    matches = [ev(f"jazz-{n}", name="Jazz", venue="Club", owner_id="band") for n in range(2)]
+    football = ev("football", name="Fútbol")
+    result = recommend(
+        events=[football, *matches],
+        now=NOW,
+        purchases=[Purchase("past", 1, NOW)] if history else [],
+        purchased_events={"past": past} if history else {},
+        sales={"football": 100},
+        preference_text="Busco jazz en vivo",
+    )
+    assert ids(result) == ["jazz-0", "jazz-1", "football"]
+
+
+def test_text_match_enters_a_pool_crowded_with_bestsellers_matching_purchase_history():
+    past = ev("past", name="Fútbol", days=-1)
+    football = [ev(f"football-{n}", name="Fútbol") for n in range(MMR_POOL)]
+    jazz = ev("jazz", name="Jazz", venue="Club", owner_id="band")
+    result = recommend(
+        events=[*football, jazz],
+        now=NOW,
+        limit=1,
+        purchases=[Purchase("past", 10, NOW)],
+        purchased_events={"past": past},
+        sales={e.id: 50 for e in football},
+        preference_text="Busco jazz en vivo",
+    )
+    assert ids(result) == ["jazz"]
+
+
+def test_dense_signal_can_rank_an_event_without_shared_preference_terms_first():
+    result = recommend(
+        events=[ev("sax", name="Saxofón"), ev("jazz", name="Jazz")],
+        now=NOW,
+        preference_text="jazz",
+        sales={"sax": 8},
+        dense=DenseSignal(scores={"sax": 1.0, "jazz": 0.05}),
+    )
+    assert ids(result) == ["sax", "jazz"]
