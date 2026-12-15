@@ -178,7 +178,7 @@ export default function CoreWorkspace({ session, onSessionChange }: Props) {
       setResult({ order: outcome.data, replayed: outcome.replayed });
       setMessage(outcome.replayed
         ? 'Reintento reconocido. Se devolvió la misma orden, sin emitir entradas nuevas.'
-        : 'Compra simulada confirmada y registrada en PostgreSQL.');
+        : 'Compra de prueba confirmada.');
       setInventory(await getInventory(eventId));
       setTickets((await myTickets(token)).items);
     });
@@ -208,7 +208,7 @@ export default function CoreWorkspace({ session, onSessionChange }: Props) {
   );
 
   return <section className="inner-page core-workspace">
-    <p className="eyebrow">ETAPA I / RECORRIDO FUNCIONAL</p>
+    <p className="eyebrow">OPERAR TICKETERA</p>
     <h1 className="inner-title">La ticketera<br /><em>en acción.</em></h1>
     <p className="page-intro">Operaciones reales sobre la API de desarrollo. Las compras generan órdenes y tickets, pero no procesan pagos.</p>
     {message && <div className="notice" role="status">{message}</div>}

@@ -686,7 +686,7 @@ def main() -> None:
         expect(zone_option).to_have_count(1, timeout=15000)
         zone_select.select_option(label=zone_option.inner_text())
         page.get_by_role("button", name="Confirmar compra simulada").click()
-        expect(page.get_by_text("Compra simulada confirmada y registrada en PostgreSQL.")).to_be_visible(timeout=20000)
+        expect(page.get_by_text("Compra de prueba confirmada.")).to_be_visible(timeout=20000)
         expect(page.get_by_text("ORDEN CONFIRMADA")).to_be_visible()
         page.get_by_role("button", name="Mis tickets").click()
         expect(page.get_by_role("heading", name="Mis tickets emitidos")).to_be_visible()
