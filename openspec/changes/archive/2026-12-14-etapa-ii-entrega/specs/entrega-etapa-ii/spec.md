@@ -1,3 +1,7 @@
+## Purpose
+
+Defines what the Stage II delivery documents must cover so readers can reproduce the demonstration and trace the evidence for delivered changes.
+
 ## ADDED Requirements
 
 ### Requirement: Stage II delivery documentation

@@ -4,7 +4,7 @@
 
 | Fecha | Autor | Change | Evidencia | Estado |
 |---|---|---|---|---|
-| 2026-12-14 | Coordinación | Conciliación de entrega de Etapa II | [PR #127](https://github.com/CipollaLucas/ticketing-tp/pull/127) y [evidencia de validación](evidencias/2026-12-14-etapa-ii-entrega.md) | [Cierre OpenSpec en revisión](#cierre-openspec-de-la-entrega-de-etapa-ii) |
+| 2026-12-14 | Coordinación | Conciliación de entrega de Etapa II | [PR #127](https://github.com/CipollaLucas/ticketing-tp/pull/127) y [evidencia de validación](evidencias/2026-12-14-etapa-ii-entrega.md) | [Archivo en el PR #127](#cierre-openspec-de-la-entrega-de-etapa-ii) |
 | 2026-11-23 | Equipo | project-bootstrap | Estructura y archivos iniciales preparados | Pendiente de ejecución y CI |
 
 Registrar decisiones, enlace a PR, resultados de tests, fallos y correcciones por cada change.
@@ -48,7 +48,7 @@ Registrar decisiones, enlace a PR, resultados de tests, fallos y correcciones po
 
 ## Cierre OpenSpec de la entrega de Etapa II
 
-El [PR #127](https://github.com/CipollaLucas/ticketing-tp/pull/127) reúne el archivo de cuatro changes después de que sus PR de implementación se mergearan. El motivo de la conciliación es incorporar a la entrega las specs y la evidencia de changes ya aprobados y con CI verde. El archivo posmerge es un desvío del [requisito de archivo en la rama propia antes del merge](../openspec/specs/openspec-governance/spec.md#requirement-changes-are-archived-on-their-own-branch-before-merge) y su incorporación se revisa en el PR #127.
+El [PR #127](https://github.com/CipollaLucas/ticketing-tp/pull/127) reúne el archivo de cuatro changes después de que sus PR de implementación se mergearan. El motivo de la conciliación es incorporar a la entrega las specs y la evidencia de changes ya aprobados y con CI verde. El archivo posmerge es un desvío del [requisito de archivo en la rama propia antes del merge](../openspec/specs/openspec-governance/spec.md#requirement-changes-are-archived-on-their-own-branch-before-merge) y se documentó en la [revisión aprobada del PR #127](https://github.com/CipollaLucas/ticketing-tp/pull/127#pullrequestreview-6341871224).
 
 | Change | PR de implementación aprobado | CI del último commit |
 | --- | --- | --- |
@@ -57,4 +57,4 @@ El [PR #127](https://github.com/CipollaLucas/ticketing-tp/pull/127) reúne el ar
 | `legacy-purchase-role-lock` | [#125](https://github.com/CipollaLucas/ticketing-tp/pull/125) | [49241680839](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49241680839), `7c1ada2` |
 | `extract-zone-configuration` | [#126](https://github.com/CipollaLucas/ticketing-tp/pull/126) | [49241707502](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49241707502), `dcc5764` |
 
-Para `etapa-ii-entrega`, el proceso queda en el mismo PR #127. Tras su aprobación y CI verde, se agrega el archivo como último commit y se verifica la CI de esa cabeza antes del merge.
+El change [etapa-ii-entrega](../openspec/changes/archive/2026-12-14-etapa-ii-entrega/tasks.md) se archivó como último commit del PR #127, después de la [aprobación](https://github.com/CipollaLucas/ticketing-tp/pull/127#pullrequestreview-6341871224) y la [CI verde de la implementación](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49422999344). La CI del commit de archivo se verifica antes del merge.

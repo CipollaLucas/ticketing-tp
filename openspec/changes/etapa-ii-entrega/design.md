@@ -1,5 +1,0 @@
-## Approach
-
-El README presenta primero Etapa II y enlaza por separado el inicio Legacy y la demo H5. Los documentos históricos conservan sus decisiones fechadas; los documentos de entrega indican el estado actual de los PR sin atribuir verificaciones no ejecutadas. La guía prepara todos sus secretos descartables y usa un chequeo de espacio portátil; conserva los límites de la verificación en macOS. La conciliación de changes ya mergeados comprueba aprobación, CI de la cabeza final y tareas completas. El [registro en la bitácora](../../../docs/BITACORA.md#cierre-openspec-de-la-entrega-de-etapa-ii) identifica el archivo posmerge como desvío y documenta los PR que lo originan.
-
-La validación comprende OpenSpec estricto, enlaces y comprobaciones de consistencia documental, y una ejecución aislada de la demo si el entorno lo permite. Los resultados se registran tal como ocurren. El archivo de este change será el último commit del PR #127, después de su aprobación y CI verde. Se verificará la CI del commit de archivo antes del merge.
