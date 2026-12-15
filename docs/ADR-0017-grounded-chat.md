@@ -1,6 +1,6 @@
 # ADR-0017 — Grounded event chat: retrieval, validated citations and chat providers
 
-Status: Accepted (2026-12-14; proposed 2026-12-13). Implemented in [PR #121](https://github.com/CipollaLucas/ticketing-tp/pull/121), which CipollaLucas approved, with CI green on its head `fe694d3` ([run 49205530544](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49205530544)); accepted when the change was archived, in the last commit of that pull request (not merged when this line was written). Decided in the OpenSpec change `stage-ii-event-chat` (design D1–D16); implemented in that change. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md), [ADR-0015](ADR-0015-caching-strategy.md) and [ADR-0016](ADR-0016-hybrid-recommender.md). No production cutover (still NO-GO).
+Status: Accepted (2026-12-14; proposed 2026-12-13). Implemented in [PR #121](https://github.com/CipollaLucas/ticketing-tp/pull/121), which CipollaLucas approved, with CI green on its head `fe694d3` ([run 49205530544](https://github.com/CipollaLucas/ticketing-tp/actions/runs/49205530544)); accepted when the change was archived, in the last commit of that pull request (merged in #121). Decided in the OpenSpec change `stage-ii-event-chat` (design D1–D16); implemented in that change. Complements [ADR-0005](ADR-0005-microservices-hexagonal.md), [ADR-0015](ADR-0015-caching-strategy.md) and [ADR-0016](ADR-0016-hybrid-recommender.md). The project user approved GO for the synthetic TP deployment on 2026-12-14; see [decision](H5-TECHNICAL-ACCEPTANCE-DECISION.md).
 
 ## Context
 
