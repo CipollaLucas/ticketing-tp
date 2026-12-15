@@ -6,7 +6,7 @@ import App from './App';
 describe('Ticketing frontend with live catalog', () => {
   it('defaults to real events without displaying fictitious prices or tickets', () => {
     const markup = renderToStaticMarkup(createElement(App));
-    expect(markup).toContain('CATÁLOGO REAL');
+    expect(markup).toContain('CATÁLOGO CONECTADO');
     expect(markup).toContain('Eventos reales');
     expect(markup).toContain('Buscando experiencias');
     expect(markup).not.toContain('ARS 12.000');
